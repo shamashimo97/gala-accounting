@@ -6,16 +6,22 @@ use App\Http\Controllers\ChannelController;
 use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\CompletenessController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DiscrepancyController;
 use App\Http\Controllers\FeeAgreementController;
+use App\Http\Controllers\HostawayWebhookController;
 use App\Http\Controllers\ImportController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\LandlordController;
 use App\Http\Controllers\ListingController;
 use App\Http\Controllers\PeriodLockController;
 use App\Http\Controllers\PropertyController;
+use App\Http\Controllers\ReservationController;
 use App\Http\Controllers\SecurityController;
 use App\Http\Controllers\SettingsController;
+use App\Http\Controllers\SyncController;
 use App\Http\Controllers\UserController;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\Route;
 
 // Login, password reset and 2FA routes are registered by Fortify. There is no public sign-up.
@@ -85,6 +91,17 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::delete('/channel-mappings/{mapping}', [ChannelController::class, 'destroyMapping'])->name('channel-mappings.destroy');
         });
 
+        // Hostaway sync, reservations and discrepancies
+        Route::get('/reservations', [ReservationController::class, 'index'])->name('reservations.index');
+        Route::get('/reservations/{reservation}', [ReservationController::class, 'show'])->name('reservations.show');
+        Route::get('/reservations/{reservation}/snapshots/{snapshot}', [ReservationController::class, 'snapshot'])->name('reservations.snapshot')->middleware('can:view-raw-snapshots');
+        Route::post('/reservations/{reservation}/sync', [ReservationController::class, 'sync'])->name('reservations.sync')->middleware('can:run-sync');
+        Route::get('/sync', [SyncController::class, 'index'])->name('sync.index');
+        Route::post('/sync', [SyncController::class, 'store'])->name('sync.store')->middleware('can:run-sync');
+        Route::post('/finance-field-mappings', [SyncController::class, 'storeMapping'])->name('finance-field-mappings.store')->middleware('can:resolve-discrepancies');
+        Route::get('/discrepancies', [DiscrepancyController::class, 'index'])->name('discrepancies.index');
+        Route::put('/discrepancies/{discrepancy}', [DiscrepancyController::class, 'update'])->name('discrepancies.update')->middleware('can:resolve-discrepancies');
+
         Route::put('/company', [CompanyController::class, 'update'])->name('company.update')->middleware('can:manage-company');
 
         Route::get('/settings', [SettingsController::class, 'index'])->name('settings.index');
@@ -97,3 +114,6 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/audit-log', AuditLogController::class)->name('audit-log.index')->middleware('can:view-audit-log');
     });
 });
+
+// Called by Hostaway, not by a browser: HTTP basic auth, no session, no CSRF token.
+Route::post('/webhooks/hostaway', HostawayWebhookController::class)->name('webhooks.hostaway')->withoutMiddleware([ValidateCsrfToken::class, PreventRequestForgery::class])->middleware('throttle:120,1');

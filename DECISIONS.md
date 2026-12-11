@@ -40,8 +40,7 @@ numbering or the fee calculation is **not** decided here: it is asked first.
 10. **Settings:** the section 11 switches are defined in `config/gala.php` (type, allowed values,
     default) and overridden in the `settings` table through `App\Services\Settings`. `vat_rate` is
     stored as a decimal string (`"5.00"`), never a float. Pass-through fee rate tables are
-    effective-dated and arrive with the Hostaway sync in Phase 3 (moved from Phase 2: they are only
-    needed once reservations exist).
+    effective-dated. Not built yet: see Phase 3, decision 11.
 11. **Period locks:** a lock is a month (`YYYY-MM`, Dubai) plus an entity: Gala Guests' own ledger, or
     one landlord sub-ledger. The two are independent. Only a month that has already ended can be
     locked. Unlocking keeps the row (with who, when and why) so the history is never lost.
@@ -93,6 +92,65 @@ numbering or the fee calculation is **not** decided here: it is asked first.
 16. **Bank detail changes** are audited but do not yet need a second approval. Follow-up 2 requires a
     second human approval in the UI; that arrives with payouts (Phase 6), before any payout can be made.
 
+## Phase 3: Hostaway sync
+
+Built against Hostaway's public API documentation and a simulated API. **No live Hostaway call has
+been made yet** (no credentials in `.env`), so everything marked "verify live" below is unconfirmed.
+
+1. **Read-only.** The client only ever sends GET requests (plus the token request). Nothing writes to
+   Hostaway.
+2. **Token:** OAuth2 client credentials, cached encrypted, renewed at least every 30 days and
+   immediately when Hostaway answers 403. A 429 waits until the time in `X-RateLimit-Retry-After`.
+3. **Finance data comes from the `financeField` array** on the reservation (`includeResources=1`).
+   Hostaway's documentation shows no separate finance endpoint. Verify live that this account's plan
+   returns it; a booking with a total but no finance fields is flagged, not guessed.
+4. **Classification is a table, not code** (`finance_field_mappings`, on the Hostaway sync screen).
+   Only names that are unambiguous in Hostaway's documentation are seeded. Any other field arrives as
+   "not classified", flags the reservation, and waits for an accountant or super admin. Saving a
+   classification re-derives every reservation that uses the field. Tourism Dirham, municipality fee,
+   guest channel fee and discount names are deliberately **not** seeded: which Hostaway field means
+   which is a decision for a person looking at real data.
+5. **The two integrity checks** (integer fils): guest components must equal Hostaway's `totalPrice`;
+   total less OTA deductions must equal the channel's own payout figure when Hostaway carries one
+   (a finance field classified as expected payout, else `airbnbExpectedPayoutAmount`). When there is no
+   channel figure the expected payout is calculated and labelled "calculated", and the second check
+   has nothing to compare against until channel payout files are imported in Phase 7.
+6. **Discrepancies** from these checks are all high severity. One per reservation and type; re-detected
+   ones are refreshed, not duplicated. When a later snapshot passes the check they close themselves
+   with a note. A person needs a note to resolve or accept. An accepted discrepancy does not hide a
+   later, different failure. Never deleted.
+7. **Snapshots:** the brief says every fetch stores a snapshot. Implemented as: every fetch is hashed
+   (SHA-256 over the payload with keys sorted) and compared with the last snapshot; a new append-only
+   snapshot row is written **only when the content differs**. An identical fetch moves `last_synced_at`
+   and is counted in the sync run. Reason: a daily sync of every reservation for 485 days would store
+   thousands of identical copies a day. Fields that change without the booking changing (last message
+   time, stars, portal link) are kept in the stored JSON but left out of the hash.
+8. **Material change:** dates, nights, listing, channel, status, guest name, currency, totals or any
+   finance field. It fires `ReservationMateriallyChanged`; Phase 4 will regenerate the pro forma or
+   raise a discrepancy from it.
+9. **Sync window:** check-in from today − 120 days to today + 365 days (Dubai), daily at 02:00 Dubai,
+   by `arrivalStartDate` / `arrivalEndDate`, paged by `limit` / `offset`. Hostaway marks `offset` as
+   deprecated in favour of `afterId`; verify live and switch if needed. The first backfill is
+   `php artisan hostaway:sync --from=2026-10-01`.
+10. **Webhook:** `POST /webhooks/hostaway`, HTTP basic auth (`HOSTAWAY_WEBHOOK_USER` / `_PASSWORD`),
+    refuses everything until both are set. The body is used only to find the reservation ID; the
+    reservation is then fetched from the API. Registration is done by hand in Hostaway's dashboard
+    (Settings → Integrations), because the documentation does not confirm the API field names. The
+    delivery format is also undocumented: verify live.
+11. **Pass-through fee rate tables are still not built.** Using a rate table to calculate Tourism
+    Dirham or municipality fees that Hostaway does not supply would change the fee base, so it needs
+    sign-off first (see open items). The breakdown uses only figures Hostaway sends.
+12. **Reservation status:** `new` and `modified` are confirmed; `cancelled`; `ownerStay`; everything
+    else (inquiries, declined, expired, unknown) is stored but never checked or invoiced.
+13. **Property comes from the listing mapping at read time**, so mapping a listing later fixes its
+    reservations. Reservations of internal-only listings are not stored at all. Phase 4 freezes the
+    property and landlord on each document.
+14. **Raw snapshot JSON** contains guest contact details, so viewing it is limited to accountant and
+    super admin. Only the guest's name is copied onto the reservation.
+15. **Hostaway channel IDs:** the documentation's channel table is for guest portals and conflicts with
+    its own sample data (2001 vs 2018 for Airbnb). Mapping also matches on channel name; verify the
+    IDs on the first live sync and correct them on the Channels screen.
+
 ## Queued specs (received 2026-12-11)
 
 | Spec | File | Applies to |
@@ -119,6 +177,9 @@ rest of the design system come with the restyle after Phase 4.
 - Phase 1 period locks stay per month; filing a VAT quarter will lock its three months.
 
 ## Open items that need sign-off (do not decide in code)
+
+- Which Hostaway finance fields are Tourism Dirham, municipality fee, discounts and guest channel fees,
+  and whether pass-through fees Hostaway does not supply may be calculated from a rate table (Phase 3).
 
 - OTA host commission VAT: a service to Gala (reverse charge on Gala's return) or to the landlord. Per-channel
   setting, tax agent to decide (Follow-up 5 §3).

@@ -15,7 +15,7 @@ invoices each landlord for its management fee, per booking.
 |---|---|---|
 | 1 | Scaffold: auth, roles, 2FA, audit log, settings, period locks | Built, 43 tests passing |
 | 2 | Master data: landlords, properties, fee agreements, listing and channel mapping, documents, completeness report, CSV import | Built, 69 tests passing in total |
-| 3 | Hostaway sync | Not started |
+| 3 | Hostaway sync: API client, listings, reservations, snapshots, breakdown checks, discrepancies, webhook, daily schedule | Built against a simulated API, 83 tests passing in total. Not yet run against live Hostaway |
 | 4 | Invoice engine | Not started |
 | 5 | Ledger | Not started |
 | 6 | Company expenses, statements, payouts | Not started |

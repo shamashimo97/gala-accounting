@@ -1,0 +1,69 @@
+<x-layouts.app title="Discrepancies">
+    <x-slot:subtitle>{{ $activeCount }} open or under investigation. An open high-severity discrepancy blocks conversion of its reservation.</x-slot:subtitle>
+
+    <form method="GET" class="flex flex-wrap items-end gap-3">
+        <div class="w-48">
+            <label class="label" for="status">Status</label>
+            <select class="input" id="status" name="status">
+                <option value="active" @selected($status === 'active')>Open and investigating</option>
+                <option value="all" @selected($status === 'all')>All</option>
+                @foreach ($statuses as $option)<option value="{{ $option->value }}" @selected($status === $option->value)>{{ $option->label() }}</option>@endforeach
+            </select>
+        </div>
+        <div class="w-80">
+            <label class="label" for="type">Type</label>
+            <select class="input" id="type" name="type">
+                <option value="">All types</option>
+                @foreach (\App\Models\Discrepancy::TYPES as $key => $label)<option value="{{ $key }}" @selected($type === $key)>{{ $label }}</option>@endforeach
+            </select>
+        </div>
+        <button class="btn btn-secondary">Filter</button>
+    </form>
+
+    <div class="card overflow-x-auto">
+        <table class="table">
+            <thead><tr><th>Detected</th><th>Discrepancy</th><th>Reservation</th><th>Severity</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+            @forelse ($discrepancies as $discrepancy)
+                <tr>
+                    <td class="whitespace-nowrap">@dubai($discrepancy->detected_at)</td>
+                    <td>
+                        <div class="font-medium text-slate-900">{{ $discrepancy->typeLabel() }}</div>
+                        <div class="text-slate-600">{{ $discrepancy->summary }}</div>
+                        @if ($discrepancy->resolution_note)
+                            <div class="mt-1 text-xs text-slate-500">Note: {{ $discrepancy->resolution_note }}{{ $discrepancy->resolvedBy ? ' · '.$discrepancy->resolvedBy->name : '' }}</div>
+                        @endif
+                    </td>
+                    <td class="whitespace-nowrap">
+                        @if ($discrepancy->reservation)
+                            <a class="text-brand-600 hover:underline" href="{{ route('reservations.show', $discrepancy->reservation) }}">{{ $discrepancy->reservation->hostaway_reservation_id }}</a>
+                            <div class="text-xs text-slate-500">{{ $discrepancy->reservation->property()?->official_name ?? 'Unmapped listing' }} · {{ $discrepancy->reservation->check_in->format('d M Y') }}</div>
+                        @endif
+                    </td>
+                    <td><span @class(['badge', 'bg-red-100 text-red-800' => $discrepancy->severity === 'high', 'bg-amber-100 text-amber-800' => $discrepancy->severity !== 'high'])>{{ ucfirst($discrepancy->severity) }}</span></td>
+                    <td>
+                        <span @class(['badge', 'bg-red-100 text-red-800' => $discrepancy->status->isActive(), 'bg-slate-100 text-slate-600' => ! $discrepancy->status->isActive()])>{{ $discrepancy->status->label() }}</span>
+                        <div class="text-xs text-slate-500">{{ $discrepancy->owner?->name }}</div>
+                    </td>
+                    <td>
+                        @can('resolve-discrepancies')
+                            <form method="POST" action="{{ route('discrepancies.update', $discrepancy) }}" class="flex justify-end gap-2">
+                                @csrf @method('PUT')
+                                <select class="input w-36" name="status" aria-label="New status for discrepancy {{ $discrepancy->id }}">
+                                    @foreach ($statuses as $option)<option value="{{ $option->value }}" @selected($discrepancy->status === $option)>{{ $option->label() }}</option>@endforeach
+                                </select>
+                                <input class="input w-56" name="resolution_note" placeholder="Note (required to close)" aria-label="Note for discrepancy {{ $discrepancy->id }}">
+                                <button class="btn btn-secondary">Save</button>
+                            </form>
+                        @endcan
+                    </td>
+                </tr>
+            @empty
+                <tr><td colspan="6" class="text-slate-500">Nothing here. Every synced breakdown ties.</td></tr>
+            @endforelse
+            </tbody>
+        </table>
+    </div>
+
+    {{ $discrepancies->links() }}
+</x-layouts.app>
