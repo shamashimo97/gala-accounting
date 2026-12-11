@@ -5,8 +5,10 @@ use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\ChannelController;
 use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\CompletenessController;
+use App\Http\Controllers\ConversionController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DiscrepancyController;
+use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\FeeAgreementController;
 use App\Http\Controllers\HostawayWebhookController;
 use App\Http\Controllers\ImportController;
@@ -18,6 +20,7 @@ use App\Http\Controllers\PropertyController;
 use App\Http\Controllers\ReservationController;
 use App\Http\Controllers\SecurityController;
 use App\Http\Controllers\SettingsController;
+use App\Http\Controllers\StyleguideController;
 use App\Http\Controllers\SyncController;
 use App\Http\Controllers\UserController;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -101,6 +104,20 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::post('/finance-field-mappings', [SyncController::class, 'storeMapping'])->name('finance-field-mappings.store')->middleware('can:resolve-discrepancies');
         Route::get('/discrepancies', [DiscrepancyController::class, 'index'])->name('discrepancies.index');
         Route::put('/discrepancies/{discrepancy}', [DiscrepancyController::class, 'update'])->name('discrepancies.update')->middleware('can:resolve-discrepancies');
+
+        // Invoice engine: pro formas, tax invoices, credit notes, conversion calendar
+        Route::get('/documents', [DocumentController::class, 'index'])->name('documents.index');
+        Route::get('/documents/export', [DocumentController::class, 'export'])->name('documents.export');
+        Route::get('/documents/{document}', [DocumentController::class, 'show'])->name('documents.show');
+        Route::get('/documents/{document}/pdf', [DocumentController::class, 'pdf'])->name('documents.pdf');
+        Route::get('/documents/{document}/json', [DocumentController::class, 'json'])->name('documents.json');
+        Route::post('/reservations/{reservation}/pro-forma', [DocumentController::class, 'refreshProForma'])->name('reservations.pro-forma')->middleware('can:write');
+        Route::post('/reservations/{reservation}/credit', [DocumentController::class, 'credit'])->name('reservations.credit')->middleware('can:issue-documents');
+        Route::get('/conversions', [ConversionController::class, 'index'])->name('conversions.index');
+        Route::get('/conversions/export', [ConversionController::class, 'export'])->name('conversions.export');
+        Route::post('/conversions/run', [ConversionController::class, 'run'])->name('conversions.run')->middleware('can:issue-documents');
+        Route::get('/styleguide/invoices', [StyleguideController::class, 'invoices'])->name('styleguide.invoices');
+        Route::get('/styleguide/invoices/{sample}.pdf', [StyleguideController::class, 'sample'])->name('styleguide.invoices.sample');
 
         Route::put('/company', [CompanyController::class, 'update'])->name('company.update')->middleware('can:manage-company');
 

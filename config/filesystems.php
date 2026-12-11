@@ -38,6 +38,14 @@ return [
             'report' => false,
         ],
 
+        // Issued tax invoices and credit notes. Never publicly served; written once, never changed.
+        'documents' => [
+            'driver' => 'local',
+            'root' => env('DOCUMENTS_ROOT', storage_path('app/private/documents')),
+            'throw' => true,
+            'report' => false,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),

@@ -17,6 +17,7 @@ use App\Models\ReservationSnapshot;
 use App\Models\SyncRun;
 use App\Services\Hostaway\HostawayClient;
 use App\Services\Hostaway\HostawaySync;
+use App\Services\Hostaway\ReservationImporter;
 use App\Services\MasterData\ListingMappingService;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Scheduling\Schedule;
@@ -126,7 +127,10 @@ class HostawaySyncTest extends TestCase
         $this->assertSame('Test Guest', $reservation->guest_name);
         $this->assertSame('2026-09-20 08:15:00', $reservation->booked_at->format('Y-m-d H:i:s'));
         $this->assertSame(5, Reservation::where('breakdown_status', 'ties')->count());
-        $this->assertSame(0, Discrepancy::count());
+        // The breakdowns tie. (The sample bookings carry a VAT line for a landlord who is not VAT-registered,
+        // which the invoice engine flags separately: see InvoiceEngineTest.)
+        $this->assertSame(0, Discrepancy::whereIn('type', ReservationImporter::BREAKDOWN_CHECKS)->count());
+        $this->assertSame(5, Discrepancy::where('type', 'guest_vat_mismatch')->count());
     }
 
     /** [RULE] Components sum exactly to total guest paid; total less OTA deductions equals the expected payout. */

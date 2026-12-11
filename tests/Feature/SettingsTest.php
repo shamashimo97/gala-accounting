@@ -23,6 +23,8 @@ class SettingsTest extends TestCase
             'serial_scheme_gala' => 'per_landlord_with_master_register',
             'long_stay_invoicing' => 'periodic_monthly',
             'long_stay_threshold_nights' => 30,
+            'guest_vat_rule' => 'hostaway_line_else_inclusive',
+            'fee_base_guest_vat' => 'exclude',
             'fee_basis_default' => 'net_of_ota_and_pass_through',
             'vat_rate' => '5.00',
             'einvoicing_enabled' => false,

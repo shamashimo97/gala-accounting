@@ -4,6 +4,7 @@ namespace App\Services\Hostaway;
 
 use App\Enums\BreakdownCode;
 use App\Enums\ReservationStatus;
+use App\Events\ReservationImported;
 use App\Events\ReservationMateriallyChanged;
 use App\Exceptions\HostawayException;
 use App\Models\Discrepancy;
@@ -34,6 +35,9 @@ class ReservationImporter
     public const UNCHANGED = 'unchanged';
 
     public const SKIPPED_INTERNAL = 'skipped_internal';
+
+    /** The discrepancy types this importer raises and clears. */
+    public const BREAKDOWN_CHECKS = ['breakdown_sum_mismatch', 'payout_mismatch', 'unclassified_finance_field', 'no_finance_breakdown'];
 
     public function __construct(
         private BreakdownDeriver $deriver,
@@ -96,6 +100,8 @@ class ReservationImporter
                 ReservationMateriallyChanged::dispatch($reservation, $snapshot);
             }
 
+            ReservationImported::dispatch($reservation, $material);
+
             return $previous ? self::UPDATED : self::CREATED;
         });
     }
@@ -131,7 +137,7 @@ class ReservationImporter
                 : ($result['issues'] === [] ? Reservation::BREAKDOWN_TIES : Reservation::BREAKDOWN_FLAGGED),
         ]);
 
-        foreach (array_keys(Discrepancy::TYPES) as $type) {
+        foreach (self::BREAKDOWN_CHECKS as $type) {
             if (isset($result['issues'][$type])) {
                 $this->discrepancies->raise($type, Discrepancy::HIGH, $reservation, $this->summary($type, $result['issues'][$type]), $result['issues'][$type] + ['snapshot_id' => $snapshot->id]);
             } else {

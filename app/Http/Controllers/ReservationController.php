@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use App\Enums\ReservationStatus;
 use App\Exceptions\HostawayException;
 use App\Models\Channel;
+use App\Models\Document;
 use App\Models\Reservation;
 use App\Models\ReservationSnapshot;
+use App\Services\Documents\InvoiceReadiness;
 use App\Services\Hostaway\HostawaySync;
 use App\Services\Hostaway\ReservationImporter;
 use Illuminate\Http\JsonResponse;
@@ -53,13 +55,15 @@ class ReservationController extends Controller
         ]);
     }
 
-    public function show(Reservation $reservation): View
+    public function show(Reservation $reservation, InvoiceReadiness $readiness): View
     {
         $reservation->load(['listing.property.landlord', 'channel', 'lines', 'snapshots.syncRun', 'discrepancies']);
 
         return view('reservations.show', [
             'reservation' => $reservation,
             'subtotals' => ReservationImporter::subtotals($reservation),
+            'documents' => Document::where('reservation_id', $reservation->id)->withCount('creditNotes')->orderBy('id')->get(),
+            'assessment' => $readiness->assess($reservation),
         ]);
     }
 

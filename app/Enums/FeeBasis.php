@@ -11,6 +11,11 @@ enum FeeBasis: string
 
     public function label(): string
     {
-        return ucfirst(str_replace('_', ' ', $this->value));
+        return match ($this) {
+            self::NetOfOtaAndPassThrough => 'Net of OTA charges and pass-through fees',
+            self::GrossGuestPaid => 'Gross guest paid',
+            self::AccommodationOnly => 'Accommodation only',
+            self::NetPayout => 'Net payout',
+        };
     }
 }

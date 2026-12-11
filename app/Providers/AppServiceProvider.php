@@ -3,8 +3,10 @@
 namespace App\Providers;
 
 use App\Enums\Role;
+use App\Events\ReservationImported;
 use App\Models\AuditLog;
 use App\Models\User;
+use App\Services\Documents\ReservationChangeHandler;
 use App\Services\PeriodLocks;
 use App\Services\Settings;
 use App\Support\AuditContext;
@@ -38,12 +40,14 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('run-sync', fn (User $user) => $user->role->canWrite());
         Gate::define('resolve-discrepancies', fn (User $user) => $user->hasRole(Role::SuperAdmin, Role::Accountant));
         Gate::define('view-raw-snapshots', fn (User $user) => $user->hasRole(Role::SuperAdmin, Role::Accountant));
+        Gate::define('issue-documents', fn (User $user) => $user->hasRole(Role::SuperAdmin, Role::Accountant));
         Gate::define('manage-users', fn (User $user) => $user->hasRole(Role::SuperAdmin));
         Gate::define('manage-settings', fn (User $user) => $user->hasRole(Role::SuperAdmin));
         Gate::define('lock-periods', fn (User $user) => $user->hasRole(Role::SuperAdmin, Role::Accountant));
         Gate::define('unlock-periods', fn (User $user) => $user->hasRole(Role::SuperAdmin));
         Gate::define('view-audit-log', fn (User $user) => $user->hasRole(Role::SuperAdmin, Role::Accountant, Role::ReadOnly));
 
+        Event::listen(ReservationImported::class, ReservationChangeHandler::class);
         Event::listen(Login::class, fn (Login $e) => AuditLog::record('auth.login', $e->user, userId: $e->user->getAuthIdentifier()));
         Event::listen(Logout::class, fn (Logout $e) => $e->user && AuditLog::record('auth.logout', $e->user, userId: $e->user->getAuthIdentifier()));
         Event::listen(PasswordReset::class, fn (PasswordReset $e) => AuditLog::record('auth.password_reset', $e->user, userId: $e->user->getAuthIdentifier()));

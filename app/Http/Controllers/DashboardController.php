@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\DocumentType;
 use App\Models\AuditLog;
 use App\Models\Discrepancy;
+use App\Models\Document;
 use App\Models\FeeAgreement;
 use App\Models\HostawayListing;
 use App\Models\Landlord;
@@ -12,6 +14,7 @@ use App\Models\Property;
 use App\Models\Reservation;
 use App\Models\SyncRun;
 use App\Services\MasterData\MasterDataCompleteness;
+use App\Support\Dubai;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -26,6 +29,8 @@ class DashboardController extends Controller
             'blockedProperties' => $completeness->report()->where('blocking', '>', 0)->count(),
             'openDiscrepancies' => Discrepancy::active()->count(),
             'reservations' => Reservation::count(),
+            'dueProFormas' => Document::currentProForma()->where('type', DocumentType::ProFormaGuest)->whereDate('conversion_due_date', '<=', Dubai::today()->toDateString())->count(),
+            'taxInvoices' => Document::tax()->count(),
             'lastSync' => SyncRun::where('status', 'completed')->where('scope', 'window')->latest('id')->first(),
             'unconfirmedAgreements' => FeeAgreement::whereNull('confirmed_at')->count(),
             'activeLocks' => PeriodLock::active()->count(),

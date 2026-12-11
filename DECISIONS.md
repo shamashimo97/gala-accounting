@@ -151,6 +151,99 @@ been made yet** (no credentials in `.env`), so everything marked "verify live" b
     its own sample data (2001 vs 2018 for Airbnb). Mapping also matches on channel name; verify the
     IDs on the first live sync and correct them on the Channels screen.
 
+## Phase 4: invoice engine
+
+Tested against simulated bookings only. No live Hostaway data has been through it yet.
+
+### Confirmed by Mazen on 2026-12-11 (tax, numbering, fee)
+
+1. **Guest VAT, VAT-registered landlords** (setting `guest_vat_rule`, tax agent to confirm). If Hostaway
+   sends a VAT line, the other lines are net and that line is the VAT; it must be 5% of the taxable
+   lines (within one fil per line) or the booking is blocked with a high-severity discrepancy. If there
+   is no VAT line, accommodation, cleaning and other fees are treated as including 5% VAT. Tourism Dirham
+   and municipality fees never carry VAT.
+2. **Fee base excludes guest VAT** (setting `fee_base_guest_vat`, default `exclude`). Default basis:
+   accommodation + other revenue fees + discounts − OTA host commission − OTA payment processing.
+   Cleaning fee, Tourism Dirham, government fees and guest VAT are not in the base. Worked example:
+   2,360 − 354 − 300 − 60 = 1,646; 20% = 329.20; VAT 16.46; total 345.66.
+3. **Long stays (30+ nights) are held.** They get a pro forma but conversion is blocked with a clear
+   reason until the monthly invoicing rules are agreed. Setting `long_stay_invoicing = single` converts
+   them as one invoice.
+4. **Gala master register** `GG-{year}-000001` restarts each calendar year of issue. Fee credit notes have
+   their own yearly master series `GG-CN-{year}-000001`.
+
+### Decided here — please confirm the ones marked ⚠ (they touch numbering, tax or the fee)
+
+5. ⚠ **"Conversion date" in the serial order rule means the date the invoice is actually issued.** Each
+   run converts in order of due date, then check-in, then Hostaway reservation ID. A blocked booking is
+   skipped and does not hold up the ones behind it; when it is unblocked later it takes the next number
+   on that later day. Numbers and issue dates therefore always rise together, but a booking that was
+   blocked can carry a later number than a booking with a later check-in. The alternative (hold every
+   later invoice of that landlord until the blocked one clears) would stop invoicing on one bad booking.
+6. ⚠ **Issue date = the day of the conversion run** (Dubai). Date of supply is stored and printed
+   separately. Backfill mode (`documents:convert --backdate --as-of=…`, Phase 9) dates each invoice at
+   its conversion date instead, never earlier than the last document already issued.
+7. ⚠ **Credit notes credit the whole invoice**, dated today, with the reason printed. If the booking
+   still has revenue, a new pro forma version is drafted from current data and converts in the next
+   run as a new invoice. There are no partial credit notes. Both the guest invoice and the fee invoice
+   are credited together.
+8. ⚠ **Other fee bases** are calculated literally and need confirming before any agreement uses them:
+   `gross_guest_paid` = all guest lines (ex guest VAT); `accommodation_only` = accommodation less
+   discounts; `net_payout` = expected payout (less guest VAT).
+9. ⚠ **Inclusive fee agreements:** gross = base × %, net = gross ÷ 1.05, VAT = gross − net.
+   All rounding is half-up to the fil, done once per figure in integer fils.
+10. ⚠ **Tax codes:** fee invoice lines `SR-DXB`. Guest lines for a registered landlord `SR-DXB`, with
+    Tourism Dirham and municipality fees `OS` (outside scope). Guest lines for an unregistered landlord
+    carry no tax code. `OS` is my label; the FAF code table in Phase 7 decides the final codes.
+11. ⚠ **A cancellation that keeps revenue** (total guest paid above zero) is invoiced for what remains.
+    A cancellation with zero revenue voids the pro formas; no tax serial is used.
+12. ⚠ **Non-AED bookings are blocked** (no exchange-rate rule exists yet). The `payment_received` date of
+    supply rule is also blocked: payment dates only arrive in Phase 6.
+13. ⚠ **Guest invoice shows "Amount paid via {channel}" and balance 0.00** for OTA bookings. Direct
+    bookings show no payment line until bank matching exists (Phase 6).
+14. ⚠ **No fee document when the fee works out to zero.**
+
+### Decided here (no tax effect)
+
+15. **One table for all documents.** Pro formas, tax invoices and credit notes are rows of `documents`
+    with frozen content (`payload`), lines, and a type. Tax invoices and credit notes are immutable in
+    the model and by database triggers (SQLite, MySQL, PostgreSQL); lines are immutable for every type.
+    A pro forma row may only change status.
+16. **Serials:** one counter row per series in `serial_counters`. Every issuing transaction first takes
+    a global issuing lock row, then increments the series counter in the same transaction, so a rollback
+    returns the number. Unique index on (series, number, version) as a backstop. Proven with 50 separate
+    operating-system processes converting at once.
+17. **Pro forma numbers** (`PF-{LL}-000001`, `PF-GG-{LL}-000001`) are not tax serials. A regenerated pro
+    forma keeps its number and gets the next version; the old version is marked superseded and stays.
+    A pro forma is dated at booking time, or at the date of supply if the booking was first seen later.
+18. **Hash chain per series:** content hash = SHA-256 of the frozen document; chain hash = SHA-256 of the
+    previous chain hash + content hash. The PDF footer prints the chain hash, the position in the
+    series and the start of the previous hash. A PDF cannot contain its own hash, so the PDF's SHA-256 is
+    kept in the register (document page, JSON export) and checked every time the file is served.
+    `php artisan documents:verify` checks sequences, counters, chains, stored content and PDF files.
+19. **PDFs are rendered once, at issue, and stored** on the private `documents` disk. A tax invoice or
+    credit note is always served from that file, never rendered again. Pro formas are rendered on request.
+20. **Privacy:** documents are built by `DocumentDataFactory`, a whitelist that picks each value by name.
+    The PDF renderer, the JSON export and the CSV exports only ever see that array. Landlord phone, email
+    and ID number and guest phone, email and address are never read. A test checks every document type.
+21. **Who can do what:** everyone signed in can read documents. Operations can re-check a pro forma.
+    Only accountants and super admins can run a conversion by hand or issue credit notes (`issue-documents`).
+22. **Nightly jobs (Dubai time):** 02:00 Hostaway sync, 02:30 pro formas, 03:00 conversion. A sync also
+    updates the affected pro forma straight away; if that fails the sync still stands and 02:30 catches up.
+23. **Change after conversion:** nothing is changed automatically. A high-severity discrepancy
+    `changed_after_conversion` is raised; a person credits and re-issues from the reservation page.
+24. **Period locks:** an invoice or credit note cannot be dated inside a locked period (Gala's or the
+    landlord's). In normal runs the date is today, which is never locked; the check matters for backfill.
+25. **Discounts** appear in the Discount column of the accommodation line, not as a separate line.
+26. **PDF library:** dompdf 3 with its bundled DejaVu fonts (accents and Cyrillic render; Arabic letters
+    are not shaped correctly, so an Arabic guest name will not print properly yet). The PDF uses a text
+    wordmark; the logo, QR code and full brand layout come with the restyle (Follow-ups 1 and 3).
+27. **Sample PDFs** at `/styleguide/invoices` run made-up data through the real calculation and template.
+28. **Structured export:** `/documents/{id}/json` returns the register entry plus the frozen document,
+    with tax codes per line, ready to map to PINT-AE.
+29. **Not built yet, by plan:** journal entries for these documents (Phase 5), emailing documents,
+    partial credit notes, monthly invoices for long stays, QR code, MCP tools (Phase 8).
+
 ## Queued specs (received 2026-12-11)
 
 | Spec | File | Applies to |
@@ -177,6 +270,11 @@ rest of the design system come with the restyle after Phase 4.
 - Phase 1 period locks stay per month; filing a VAT quarter will lock its three months.
 
 ## Open items that need sign-off (do not decide in code)
+
+- Phase 4 items 5 to 14 above (marked ⚠): serial order when a booking is blocked, issue date, full-invoice
+  credit notes, the other fee bases, inclusive rounding, tax codes, cancellations with revenue.
+- Monthly invoicing rules for stays of 30+ nights (held for now).
+- Guest VAT rule for registered landlords (`guest_vat_rule`): tax agent to confirm.
 
 - Which Hostaway finance fields are Tourism Dirham, municipality fee, discounts and guest channel fees,
   and whether pass-through fees Hostaway does not supply may be calculated from a rate table (Phase 3).

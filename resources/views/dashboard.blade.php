@@ -1,12 +1,14 @@
 <x-layouts.app title="Dashboard">
     <x-slot:subtitle>{{ $properties }} {{ Str::plural('property', $properties) }} across {{ $landlords }} {{ Str::plural('landlord', $landlords) }} · {{ $blockedProperties }} blocked from invoicing</x-slot:subtitle>
 
-    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         @foreach ([
             ['Unmapped listings', $unmappedListings, 'Block invoicing until mapped', 'listings.index'],
             ['Properties blocked', $blockedProperties, 'Missing data needed for invoices', 'completeness.index'],
             ['Open discrepancies', $openDiscrepancies, 'Block conversion until resolved', 'discrepancies.index'],
             ['Reservations', $reservations, $lastSync ? 'Last full sync '.\App\Support\Dubai::format($lastSync->finished_at) : 'No full sync yet', 'reservations.index'],
+            ['Pro formas due to convert', $dueProFormas, 'Converted by the 03:00 job unless blocked', 'conversions.index'],
+            ['Tax invoices and credit notes', $taxInvoices, 'Issued, gapless and hash-chained', 'documents.index'],
             ['Fee agreements to confirm', $unconfirmedAgreements, 'Imported terms awaiting review', 'completeness.index'],
             ['Locked periods', $activeLocks, $latestLock ? 'Gala ledger locked to '.$latestLock : 'No period locked yet', 'period-locks.index'],
         ] as [$label, $value, $hint, $route])

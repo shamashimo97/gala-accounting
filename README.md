@@ -16,13 +16,25 @@ invoices each landlord for its management fee, per booking.
 | 1 | Scaffold: auth, roles, 2FA, audit log, settings, period locks | Built, 43 tests passing |
 | 2 | Master data: landlords, properties, fee agreements, listing and channel mapping, documents, completeness report, CSV import | Built, 69 tests passing in total |
 | 3 | Hostaway sync: API client, listings, reservations, snapshots, breakdown checks, discrepancies, webhook, daily schedule | Built against a simulated API, 83 tests passing in total. Not yet run against live Hostaway |
-| 4 | Invoice engine | Not started |
+| 4 | Invoice engine: pro formas, conversion to tax invoices with gapless per-landlord serials, Gala master register, credit notes, hash chain, PDFs, conversion calendar | Built, 115 tests passing in total (simulated bookings only). Items marked ⚠ in `DECISIONS.md` await confirmation |
 | 5 | Ledger | Not started |
 | 6 | Company expenses, statements, payouts | Not started |
 | 7 | Reconciliation & audit pack | Not started |
 | 8 | MCP server | Not started |
 | 9 | Backfill | Not started |
 | 10 | Scheduler, digest, deploy to Forge (`ss-2-mira-test`) | Not started |
+
+## Invoice engine commands
+
+```bash
+php artisan documents:proformas          # bring pro formas in line with synced bookings (nightly 02:30 Dubai)
+php artisan documents:convert --dry-run  # show what would convert or is blocked; issues nothing
+php artisan documents:convert            # convert due pro formas to tax invoices (nightly 03:00 Dubai)
+php artisan documents:verify             # check serial sequences, hash chains and stored PDFs
+```
+
+Issued PDFs are stored under `storage/app/private/documents` (override with `DOCUMENTS_ROOT`). Back this
+folder up with the database: the register records each file's SHA-256. Sample layouts: `/styleguide/invoices`.
 
 ## Local setup
 

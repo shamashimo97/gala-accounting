@@ -24,6 +24,8 @@ class Discrepancy extends Model
         'payout_mismatch' => 'OTA deductions do not tie to the channel payout',
         'unclassified_finance_field' => 'Hostaway finance field not classified',
         'no_finance_breakdown' => 'No finance breakdown from Hostaway',
+        'guest_vat_mismatch' => 'Guest VAT does not match the VAT rule',
+        'changed_after_conversion' => 'Reservation changed after its tax invoice was issued',
     ];
 
     protected $guarded = [];

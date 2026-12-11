@@ -102,6 +102,62 @@
         </div>
     @endif
 
+    <div class="card overflow-x-auto" id="documents">
+        <div class="card-header">
+            <h2 class="card-title">Documents</h2>
+            @can('write')
+                @if ($assessment['invoiceable'])
+                    <form method="POST" action="{{ route('reservations.pro-forma', $reservation) }}">@csrf
+                        <button class="btn btn-secondary">Re-check pro forma</button>
+                    </form>
+                @endif
+            @endcan
+        </div>
+        @if (! $assessment['invoiceable'])
+            <p class="px-5 py-3 text-sm text-slate-500">Not invoiced: {{ $reservation->status->label() }}{{ (float) $reservation->total_guest_paid == 0 ? ', no revenue' : '' }}.</p>
+        @elseif ($assessment['blockers'] !== [] && $documents->where('status', 'issued')->where('credit_notes_count', 0)->whereIn('type', [\App\Enums\DocumentType::TaxInvoiceGuest, \App\Enums\DocumentType::TaxInvoiceFee])->isEmpty())
+            <div class="border-b border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-900">
+                <div class="font-medium">Cannot be invoiced yet:</div>
+                <ul class="mt-1 list-disc pl-5">@foreach ($assessment['blockers'] as $blocker)<li>{{ $blocker['label'] }}</li>@endforeach</ul>
+            </div>
+        @endif
+        @if ($documents->isNotEmpty())
+            <table class="table">
+                <thead><tr><th>Serial</th><th>Type</th><th>Issued</th><th class="text-right">Net</th><th class="text-right">VAT</th><th class="text-right">Gross</th><th>Status</th><th></th></tr></thead>
+                <tbody>
+                @foreach ($documents as $document)
+                    <tr>
+                        <td class="whitespace-nowrap"><a class="font-medium text-brand-600 hover:underline" href="{{ route('documents.show', $document) }}">{{ $document->serial }}</a>@if ($document->type->isProForma()) <span class="text-xs text-slate-500">v{{ $document->version }}</span>@endif</td>
+                        <td>{{ $document->type->label() }}</td>
+                        <td class="whitespace-nowrap">{{ $document->issue_date->format('d M Y') }}@if ($document->status === 'current')<div class="text-xs text-slate-500">Converts {{ $document->conversion_due_date->format('d M Y') }}</div>@endif</td>
+                        <td class="text-right tabular-nums">{{ Money::format($document->net) }}</td>
+                        <td class="text-right tabular-nums">{{ Money::format($document->vat) }}</td>
+                        <td class="text-right tabular-nums">{{ Money::format($document->gross) }}</td>
+                        <td><x-document-status :document="$document" /></td>
+                        <td class="text-right"><a class="text-sm text-brand-600 hover:underline" href="{{ route('documents.pdf', $document) }}" target="_blank" rel="noopener">PDF</a></td>
+                    </tr>
+                @endforeach
+                </tbody>
+            </table>
+        @elseif ($assessment['invoiceable'])
+            <p class="px-5 py-3 text-sm text-slate-500">No pro forma yet.</p>
+        @endif
+        @can('issue-documents')
+            @if ($documents->whereIn('type', [\App\Enums\DocumentType::TaxInvoiceGuest, \App\Enums\DocumentType::TaxInvoiceFee])->where('credit_notes_count', 0)->isNotEmpty())
+                <form method="POST" action="{{ route('reservations.credit', $reservation) }}" class="flex flex-wrap items-end gap-3 border-t border-slate-200 px-5 py-4"
+                      onsubmit="return confirm('Issue credit notes for this reservation\'s tax invoices? Credit notes are final and cannot be undone.')">
+                    @csrf
+                    <div class="min-w-72 flex-1">
+                        <label class="label" for="reason">Credit and re-issue: reason (printed on the credit note)</label>
+                        <input class="input" id="reason" name="reason" value="{{ old('reason') }}" maxlength="255" required placeholder="e.g. Late cancellation refunded by the channel">
+                        @error('reason')<p class="mt-1 text-sm text-red-700">{{ $message }}</p>@enderror
+                    </div>
+                    <button class="btn btn-danger">Issue credit notes</button>
+                    <p class="w-full text-xs text-slate-500">Credits the tax invoices in full, dated today. If the booking still has revenue, a new pro forma is drafted from the current Hostaway data and converts in the next run.</p>
+                </form>
+            @endif
+        @endcan
+    </div>
     <div class="card overflow-hidden">
         <div class="card-header"><h2 class="card-title">Snapshot history</h2><span class="text-xs text-slate-500">Raw Hostaway data, append-only</span></div>
         <table class="table">

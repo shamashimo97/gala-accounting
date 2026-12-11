@@ -54,6 +54,24 @@ return [
             'max' => 365,
             'default' => 30,
         ],
+        'guest_vat_rule' => [
+            'label' => 'Guest invoice VAT (VAT-registered landlords)',
+            'help' => 'How VAT on a guest invoice is worked out from the Hostaway amounts. Tourism Dirham and municipality fees never carry VAT. Confirm with the tax agent.',
+            'type' => 'enum',
+            'options' => [
+                'hostaway_line_else_inclusive' => 'Use Hostaway\'s VAT line; if there is none, prices include VAT',
+                'hostaway_line_only' => 'Use Hostaway\'s VAT line only; block if there is none',
+                'hold' => 'Hold: do not invoice registered landlords yet',
+            ],
+            'default' => 'hostaway_line_else_inclusive',
+        ],
+        'fee_base_guest_vat' => [
+            'label' => 'Management fee base and guest VAT',
+            'help' => 'Whether VAT collected from the guest (registered landlords only) is part of the amount the management fee is calculated on.',
+            'type' => 'enum',
+            'options' => ['exclude' => 'Exclude guest VAT from the fee base', 'include' => 'Include guest VAT in the fee base'],
+            'default' => 'exclude',
+        ],
         'fee_basis_default' => [
             'label' => 'Default management fee basis',
             'help' => 'Used when a fee agreement does not choose its own basis.',
