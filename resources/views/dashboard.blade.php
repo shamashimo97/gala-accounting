@@ -1,18 +1,18 @@
 <x-layouts.app title="Dashboard">
-    <x-slot:subtitle>Phase 1 foundation: access, audit trail, compliance settings and period locks.</x-slot:subtitle>
+    <x-slot:subtitle>{{ $properties }} {{ Str::plural('property', $properties) }} across {{ $landlords }} {{ Str::plural('landlord', $landlords) }} · {{ $blockedProperties }} blocked from invoicing</x-slot:subtitle>
 
     <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         @foreach ([
-            ['Active users', $activeUsers, 'Invite-only accounts'],
-            ['Pending invitations', $pendingInvitations, 'Awaiting acceptance'],
-            ['Locked periods', $activeLocks, $latestLock ? 'Gala ledger locked to '.$latestLock : 'No period locked yet'],
-            ['Your access', auth()->user()->role->label(), auth()->user()->hasConfirmedTwoFactor() ? 'Two-factor on' : 'Two-factor off'],
-        ] as [$label, $value, $hint])
-            <div class="card p-5">
+            ['Unmapped listings', $unmappedListings, 'Block invoicing until mapped', 'listings.index'],
+            ['Properties blocked', $blockedProperties, 'Missing data needed for invoices', 'completeness.index'],
+            ['Fee agreements to confirm', $unconfirmedAgreements, 'Imported terms awaiting review', 'completeness.index'],
+            ['Locked periods', $activeLocks, $latestLock ? 'Gala ledger locked to '.$latestLock : 'No period locked yet', 'period-locks.index'],
+        ] as [$label, $value, $hint, $route])
+            <a href="{{ route($route) }}" class="card block p-5 transition hover:border-slate-300">
                 <div class="text-xs font-medium tracking-wide text-slate-500 uppercase">{{ $label }}</div>
                 <div class="mt-2 text-2xl font-semibold text-slate-900">{{ $value }}</div>
                 <div class="mt-1 text-xs text-slate-500">{{ $hint }}</div>
-            </div>
+            </a>
         @endforeach
     </div>
 

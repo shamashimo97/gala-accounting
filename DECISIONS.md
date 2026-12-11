@@ -40,7 +40,8 @@ numbering or the fee calculation is **not** decided here: it is asked first.
 10. **Settings:** the section 11 switches are defined in `config/gala.php` (type, allowed values,
     default) and overridden in the `settings` table through `App\Services\Settings`. `vat_rate` is
     stored as a decimal string (`"5.00"`), never a float. Pass-through fee rate tables are
-    effective-dated master data and arrive in Phase 2.
+    effective-dated and arrive with the Hostaway sync in Phase 3 (moved from Phase 2: they are only
+    needed once reservations exist).
 11. **Period locks:** a lock is a month (`YYYY-MM`, Dubai) plus an entity: Gala Guests' own ledger, or
     one landlord sub-ledger. The two are independent. Only a month that has already ended can be
     locked. Unlocking keeps the row (with who, when and why) so the history is never lost.
@@ -48,6 +49,49 @@ numbering or the fee calculation is **not** decided here: it is asked first.
     and statements call it as they are built (Phases 4–6).
 12. **Local development database:** SQLite (no MySQL on the dev machine). Production on Forge: MySQL 8
     and Redis. Tests run on in-memory SQLite.
+
+## Phase 2: master data
+
+1. **One set of service classes** (`App\Services\MasterData\*`) holds every rule. The screens and the
+   CSV import call them, and the MCP server (Phase 8) will call the same ones.
+2. **Landlord codes** are `LL0001`, `LL0002`, … in creation order, assigned by the system. An import
+   row may carry an explicit code. A code never changes (refused by the service and by the model).
+   These codes become the invoice serial prefix in Phase 4; the numbering scheme itself is untouched.
+3. **Landlord VAT status** has three states: registered, not registered, not confirmed. "Not
+   confirmed" blocks invoicing. A registered landlord must have a 15-digit TRN.
+4. **Landlord ID numbers** are stored encrypted, never shown back on screen, and written to the audit
+   log as `[redacted]`.
+5. **A property belongs to one landlord for good.** A change of owner is a new property record, so
+   past invoices keep the supplier they were issued under.
+6. **Invoice address:** `{Building} {Unit}, {Community}, Dubai, UAE`, skipping blanks, unless an
+   override is typed in. No building and no override = no address = blocks invoicing.
+7. **Management fee agreements are effective-dated and never deleted.** Adding a new one end-dates the
+   open-ended one the day before. Overlaps are refused. The agreement used is the one in force on the
+   reservation's check-in date (the brief's rule; tested day by day across a change of terms).
+8. **Unconfirmed agreements cannot be invoiced.** Agreements typed in by an accountant or super admin
+   are confirmed on entry. Agreements from the CSV import (and later from MCP or ShimyOps) stay
+   "needs confirmation" until an accountant or super admin confirms each one.
+9. **Fee basis** per agreement: the four bases from the brief; defaults to the `fee_basis_default`
+   setting at the moment the agreement is created. Nothing calculates a fee yet (Phase 4).
+10. **Who can change what:** operations, accountant and super admin edit landlords, properties, listing
+    mapping, documents and run imports. Only accountant and super admin add or confirm fee agreements
+    and edit channel mappings. Only super admin edits the company profile. Read-only sees everything.
+11. **Listings:** a property may have several Hostaway listings. A listing is unmapped, mapped, or
+    internal-only (with a reason; never mapped, never invoiced, not counted as unmapped).
+12. **Channels:** Airbnb, Booking.com, Expedia, Travel Station, Blueground, Direct, Other. Hostaway's
+    channel ID is matched first, then the channel name (case-insensitive); no match = Other. The seeded
+    Hostaway channel IDs are from memory of Hostaway's documentation and must be verified against live
+    data in Phase 3.
+13. **Documents:** private disk, 15 MB, PDF/JPG/PNG/HEIC/XLSX/CSV/EML. Same file on the same record is
+    stored once (SHA-256). Archived, never deleted.
+14. **Completeness report** separates items that block invoicing (listing, invoice address, title deed
+    no., DTCM permit no., landlord VAT status and TRN, confirmed fee agreement in force today) from
+    items that are only missing (documents, bank details, contact, ID document).
+15. **CSV import:** one row per property, landlord columns repeated. Landlord matched by code, else by
+    exact legal name; property by title deed no., else building + unit. Blank cells never overwrite.
+    Preview saves nothing; commit is all rows or none; re-running the same file changes nothing.
+16. **Bank detail changes** are audited but do not yet need a second approval. Follow-up 2 requires a
+    second human approval in the UI; that arrives with payouts (Phase 6), before any payout can be made.
 
 ## Queued specs (received 2026-12-11)
 

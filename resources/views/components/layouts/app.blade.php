@@ -1,11 +1,22 @@
 @props(['title'])
 @php
+    // [label, route, ability, pattern that marks it active]; null label = group heading
     $nav = [
-        ['Dashboard', 'dashboard', null],
-        ['Period locks', 'period-locks.index', null],
-        ['Settings', 'settings.index', null],
-        ['Audit log', 'audit-log.index', 'view-audit-log'],
-        ['Users', 'users.index', 'manage-users'],
+        ['Dashboard', 'dashboard', null, 'dashboard'],
+        [null, 'Master data', null, null],
+        ['Landlords', 'landlords.index', null, 'landlords.*'],
+        ['Properties', 'properties.index', null, 'properties.*'],
+        ['Listing mapping', 'listings.index', null, 'listings.*'],
+        ['Completeness', 'completeness.index', null, 'completeness.*'],
+        ['Channels', 'channels.index', null, 'channels.*'],
+        ['Import', 'import.show', 'manage-masterdata', 'import.*'],
+        [null, 'Ledgers', null, null],
+        ['Period locks', 'period-locks.index', null, 'period-locks.*'],
+        [null, 'System', null, null],
+        ['Company profile', 'company.edit', null, 'company.*'],
+        ['Settings', 'settings.index', null, 'settings.*'],
+        ['Audit log', 'audit-log.index', 'view-audit-log', 'audit-log.*'],
+        ['Users', 'users.index', 'manage-users', 'users.*'],
     ];
     $user = auth()->user();
 @endphp
@@ -20,18 +31,20 @@
 </head>
 <body class="h-full bg-ground font-sans text-slate-900 antialiased">
 <div class="flex min-h-full">
-    <aside class="hidden w-60 shrink-0 flex-col bg-brand-950 md:flex">
+    <aside class="sticky top-0 hidden h-screen w-60 shrink-0 flex-col bg-brand-950 md:flex">
         <div class="px-5 py-6">
             <div class="text-[11px] font-semibold tracking-[0.25em] text-brand-100/60 uppercase">Gala Guests</div>
             <div class="text-base font-semibold text-white">Accounting</div>
         </div>
-        <nav class="flex-1 space-y-0.5 px-3">
-            @foreach ($nav as [$label, $route, $ability])
-                @if (! $ability || $user->can($ability))
+        <nav class="flex-1 space-y-0.5 overflow-y-auto px-3">
+            @foreach ($nav as [$label, $route, $ability, $pattern])
+                @if ($label === null)
+                    <div class="px-3 pt-4 pb-1 text-[10px] font-semibold tracking-[0.18em] text-brand-100/40 uppercase">{{ $route }}</div>
+                @elseif (! $ability || $user->can($ability))
                     <a href="{{ route($route) }}" @class([
-                        'block rounded-lg px-3 py-2 text-sm font-medium transition',
-                        'bg-white/10 text-white' => request()->routeIs($route),
-                        'text-brand-100/70 hover:bg-white/5 hover:text-white' => ! request()->routeIs($route),
+                        'block rounded-lg px-3 py-1.5 text-sm font-medium transition',
+                        'bg-white/10 text-white' => request()->routeIs($pattern),
+                        'text-brand-100/70 hover:bg-white/5 hover:text-white' => ! request()->routeIs($pattern),
                     ])>{{ $label }}</a>
                 @endif
             @endforeach
@@ -59,7 +72,7 @@
                 <span class="hidden text-xs text-slate-400 sm:inline">{{ \App\Support\Dubai::now()->format('D d M Y, H:i') }} Dubai</span>
                 <nav class="flex gap-3 text-sm md:hidden">
                     @foreach ($nav as [$label, $route, $ability])
-                        @if (! $ability || $user->can($ability))<a class="text-brand-600" href="{{ route($route) }}">{{ $label }}</a>@endif
+                        @if ($label !== null && (! $ability || $user->can($ability)))<a class="text-brand-600" href="{{ route($route) }}">{{ $label }}</a>@endif
                     @endforeach
                 </nav>
             </div>

@@ -14,7 +14,7 @@ invoices each landlord for its management fee, per booking.
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Scaffold: auth, roles, 2FA, audit log, settings, period locks | Built, 43 tests passing |
-| 2 | Master data | Not started |
+| 2 | Master data: landlords, properties, fee agreements, listing and channel mapping, documents, completeness report, CSV import | Built, 69 tests passing in total |
 | 3 | Hostaway sync | Not started |
 | 4 | Invoice engine | Not started |
 | 5 | Ledger | Not started |

@@ -1,9 +1,18 @@
 <?php
 
+use App\Http\Controllers\AttachmentController;
 use App\Http\Controllers\AuditLogController;
+use App\Http\Controllers\ChannelController;
+use App\Http\Controllers\CompanyController;
+use App\Http\Controllers\CompletenessController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\FeeAgreementController;
+use App\Http\Controllers\ImportController;
 use App\Http\Controllers\InvitationController;
+use App\Http\Controllers\LandlordController;
+use App\Http\Controllers\ListingController;
 use App\Http\Controllers\PeriodLockController;
+use App\Http\Controllers\PropertyController;
 use App\Http\Controllers\SecurityController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\UserController;
@@ -29,6 +38,54 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::post('/invitations', [InvitationController::class, 'store'])->name('invitations.store');
             Route::delete('/invitations/{invitation}', [InvitationController::class, 'destroy'])->name('invitations.destroy');
         });
+
+        // Master data: everyone can read; writers per gate.
+        Route::get('/landlords', [LandlordController::class, 'index'])->name('landlords.index');
+        Route::get('/properties', [PropertyController::class, 'index'])->name('properties.index');
+        Route::get('/listings', [ListingController::class, 'index'])->name('listings.index');
+        Route::get('/channels', [ChannelController::class, 'index'])->name('channels.index');
+        Route::get('/completeness', [CompletenessController::class, 'index'])->name('completeness.index');
+        Route::get('/completeness/export', [CompletenessController::class, 'export'])->name('completeness.export');
+        Route::get('/attachments/{attachment}', [AttachmentController::class, 'download'])->name('attachments.download');
+        Route::get('/company', [CompanyController::class, 'edit'])->name('company.edit');
+
+        Route::middleware('can:manage-masterdata')->group(function () {
+            Route::get('/landlords/create', [LandlordController::class, 'create'])->name('landlords.create');
+            Route::post('/landlords', [LandlordController::class, 'store'])->name('landlords.store');
+            Route::get('/landlords/{landlord}/edit', [LandlordController::class, 'edit'])->name('landlords.edit');
+            Route::put('/landlords/{landlord}', [LandlordController::class, 'update'])->name('landlords.update');
+
+            Route::get('/properties/create', [PropertyController::class, 'create'])->name('properties.create');
+            Route::post('/properties', [PropertyController::class, 'store'])->name('properties.store');
+            Route::get('/properties/{property}/edit', [PropertyController::class, 'edit'])->name('properties.edit');
+            Route::put('/properties/{property}', [PropertyController::class, 'update'])->name('properties.update');
+            Route::post('/properties/{property}/status', [PropertyController::class, 'status'])->name('properties.status');
+
+            Route::post('/listings', [ListingController::class, 'store'])->name('listings.store');
+            Route::post('/listings/{listing}/map', [ListingController::class, 'map'])->name('listings.map');
+            Route::post('/listings/{listing}/unmap', [ListingController::class, 'unmap'])->name('listings.unmap');
+            Route::post('/listings/{listing}/internal-only', [ListingController::class, 'internalOnly'])->name('listings.internal-only');
+
+            Route::post('/attachments/{targetType}/{targetId}', [AttachmentController::class, 'store'])->name('attachments.store')->whereNumber('targetId');
+            Route::post('/attachments/{attachment}/archive', [AttachmentController::class, 'archive'])->name('attachments.archive');
+
+            Route::get('/import', [ImportController::class, 'show'])->name('import.show');
+            Route::get('/import/template', [ImportController::class, 'template'])->name('import.template');
+            Route::post('/import/preview', [ImportController::class, 'preview'])->name('import.preview');
+            Route::post('/import/commit', [ImportController::class, 'commit'])->name('import.commit');
+        });
+
+        Route::get('/landlords/{landlord}', [LandlordController::class, 'show'])->name('landlords.show');
+        Route::get('/properties/{property}', [PropertyController::class, 'show'])->name('properties.show');
+
+        Route::middleware('can:manage-fee-agreements')->group(function () {
+            Route::post('/properties/{property}/fee-agreements', [FeeAgreementController::class, 'store'])->name('fee-agreements.store');
+            Route::post('/fee-agreements/{feeAgreement}/confirm', [FeeAgreementController::class, 'confirm'])->name('fee-agreements.confirm');
+            Route::post('/channel-mappings', [ChannelController::class, 'storeMapping'])->name('channel-mappings.store');
+            Route::delete('/channel-mappings/{mapping}', [ChannelController::class, 'destroyMapping'])->name('channel-mappings.destroy');
+        });
+
+        Route::put('/company', [CompanyController::class, 'update'])->name('company.update')->middleware('can:manage-company');
 
         Route::get('/settings', [SettingsController::class, 'index'])->name('settings.index');
         Route::put('/settings', [SettingsController::class, 'update'])->name('settings.update')->middleware('can:manage-settings');

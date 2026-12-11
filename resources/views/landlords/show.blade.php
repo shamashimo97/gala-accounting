@@ -1,0 +1,62 @@
+<x-layouts.app :title="$landlord->legal_name">
+    <x-slot:subtitle>{{ $landlord->code }} · {{ $landlord->type->label() }} · {{ $landlord->status->label() }}</x-slot:subtitle>
+    <x-slot:actions>
+        @can('manage-masterdata')
+            <a class="btn btn-secondary" href="{{ route('properties.create', ['landlord_id' => $landlord->id]) }}">Add property</a>
+            <a class="btn btn-primary" href="{{ route('landlords.edit', $landlord) }}">Edit</a>
+        @endcan
+    </x-slot:actions>
+
+    <div class="grid gap-6 lg:grid-cols-3">
+        <div class="card p-5">
+            <h2 class="card-title mb-3">VAT</h2>
+            <dl class="space-y-2 text-sm">
+                <div class="flex justify-between gap-4"><dt class="text-slate-500">Registered</dt><dd>{{ $landlord->vat_registered === null ? 'Not confirmed' : ($landlord->vat_registered ? 'Yes' : 'No') }}</dd></div>
+                <div class="flex justify-between gap-4"><dt class="text-slate-500">TRN</dt><dd class="font-mono">{{ $landlord->trn ?? '—' }}</dd></div>
+                <div class="flex justify-between gap-4"><dt class="text-slate-500">Return period</dt><dd>{{ $landlord->vat_period_type ? ucfirst($landlord->vat_period_type) : '—' }}</dd></div>
+                <div class="flex justify-between gap-4"><dt class="text-slate-500">Gala files return</dt><dd>{{ $landlord->gala_files_return ? 'Yes' : 'No' }}</dd></div>
+            </dl>
+        </div>
+        <div class="card p-5">
+            <h2 class="card-title mb-3">Contact (internal only)</h2>
+            <dl class="space-y-2 text-sm">
+                <div class="flex justify-between gap-4"><dt class="text-slate-500">Email</dt><dd>{{ $landlord->email ?? '—' }}</dd></div>
+                <div class="flex justify-between gap-4"><dt class="text-slate-500">Phone</dt><dd>{{ $landlord->phone ?? '—' }}</dd></div>
+                <div class="flex justify-between gap-4"><dt class="text-slate-500">ID document</dt><dd>{{ $landlord->id_document_type ? str_replace('_', ' ', ucfirst($landlord->id_document_type)) : '—' }}{{ filled($landlord->id_document_ref) ? ' · reference stored' : '' }}</dd></div>
+            </dl>
+        </div>
+        <div class="card p-5">
+            <h2 class="card-title mb-3">Payout bank details</h2>
+            <dl class="space-y-2 text-sm">
+                <div class="flex justify-between gap-4"><dt class="text-slate-500">Account name</dt><dd>{{ $landlord->bank_account_name ?? '—' }}</dd></div>
+                <div class="flex justify-between gap-4"><dt class="text-slate-500">Bank</dt><dd>{{ $landlord->bank_name ?? '—' }}</dd></div>
+                <div class="flex justify-between gap-4"><dt class="text-slate-500">IBAN</dt><dd class="font-mono">{{ $landlord->bank_iban ? substr($landlord->bank_iban, 0, 4).' •••• '.substr($landlord->bank_iban, -4) : '—' }}</dd></div>
+            </dl>
+        </div>
+    </div>
+
+    <div class="card overflow-hidden">
+        <div class="card-header"><h2 class="card-title">Properties</h2></div>
+        <table class="table">
+            <thead><tr><th>Official name</th><th>Invoice address</th><th>Listings</th><th>Status</th></tr></thead>
+            <tbody>
+            @forelse ($landlord->properties as $property)
+                <tr>
+                    <td><a class="font-medium text-brand-600 hover:underline" href="{{ route('properties.show', $property) }}">{{ $property->official_name }}</a></td>
+                    <td>{{ $property->invoiceAddress() ?? '—' }}</td>
+                    <td>{{ $property->listings->pluck('hostaway_listing_id')->implode(', ') ?: '—' }}</td>
+                    <td><span class="badge bg-slate-100 text-slate-600">{{ $property->status->label() }}</span></td>
+                </tr>
+            @empty
+                <tr><td colspan="4" class="text-slate-500">No properties yet.</td></tr>
+            @endforelse
+            </tbody>
+        </table>
+    </div>
+
+    <x-attachments :attachments="$landlord->attachments" target-type="landlord" :target-id="$landlord->id" :types="$attachmentTypes" />
+
+    @if ($landlord->notes)
+        <div class="card p-5 text-sm whitespace-pre-line text-slate-700">{{ $landlord->notes }}</div>
+    @endif
+</x-layouts.app>

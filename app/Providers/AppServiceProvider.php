@@ -32,6 +32,9 @@ class AppServiceProvider extends ServiceProvider
         Password::defaults(fn () => Password::min(12)->mixedCase()->numbers());
 
         Gate::define('write', fn (User $user) => $user->role->canWrite());
+        Gate::define('manage-masterdata', fn (User $user) => $user->role->canWrite());
+        Gate::define('manage-fee-agreements', fn (User $user) => $user->hasRole(Role::SuperAdmin, Role::Accountant));
+        Gate::define('manage-company', fn (User $user) => $user->hasRole(Role::SuperAdmin));
         Gate::define('manage-users', fn (User $user) => $user->hasRole(Role::SuperAdmin));
         Gate::define('manage-settings', fn (User $user) => $user->hasRole(Role::SuperAdmin));
         Gate::define('lock-periods', fn (User $user) => $user->hasRole(Role::SuperAdmin, Role::Accountant));
