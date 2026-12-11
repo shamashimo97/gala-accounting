@@ -1,0 +1,56 @@
+# Gala Guests Accounting
+
+Internal, login-only accounting system for Gala Guests Vacation Homes (Dubai). Gala Guests acts as a
+disclosed agent for landlords: guest invoices are issued in the landlord's name, and Gala Guests
+invoices each landlord for its management fee, per booking.
+
+- Build brief phases and status: see below.
+- Decisions taken along the way: [DECISIONS.md](DECISIONS.md)
+- Design spec (match SwiftStay): [docs/DESIGN_SPEC.md](docs/DESIGN_SPEC.md)
+- Queued follow-up specs: [docs/specs/](docs/specs/) (the latest one wins where they conflict)
+
+## Status
+
+| Phase | Scope | Status |
+|---|---|---|
+| 1 | Scaffold: auth, roles, 2FA, audit log, settings, period locks | Built, 43 tests passing |
+| 2 | Master data | Not started |
+| 3 | Hostaway sync | Not started |
+| 4 | Invoice engine | Not started |
+| 5 | Ledger | Not started |
+| 6 | Company expenses, statements, payouts | Not started |
+| 7 | Reconciliation & audit pack | Not started |
+| 8 | MCP server | Not started |
+| 9 | Backfill | Not started |
+| 10 | Scheduler, digest, deploy to Forge (`ss-2-mira-test`) | Not started |
+
+## Local setup
+
+Requires PHP 8.3, Composer and Node 20+.
+
+```sh
+composer install
+cp .env.example .env
+php artisan key:generate
+php artisan migrate
+npm install
+npm run build
+php artisan gala:create-admin
+php artisan serve
+```
+
+Sign in, then set up two-factor authentication when prompted. Invite everyone else from **Users**.
+Locally, emails (invitations, password resets) are written to `storage/logs/laravel.log`.
+
+## Tests
+
+```sh
+php artisan test
+```
+
+## Conventions
+
+- Money: integer fils or `DECIMAL(14,2)`; shown with 2 decimals. Never floats.
+- Timestamps are stored in UTC; business dates are Dubai calendar dates.
+- Gala's cut is the "management fee", never "commission".
+- Secrets live in `.env` only.

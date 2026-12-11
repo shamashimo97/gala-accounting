@@ -1,0 +1,54 @@
+<?php
+
+namespace App\Providers;
+
+use App\Enums\Role;
+use App\Models\AuditLog;
+use App\Models\User;
+use App\Services\PeriodLocks;
+use App\Services\Settings;
+use App\Support\AuditContext;
+use Illuminate\Auth\Events\Failed;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\Logout;
+use Illuminate\Auth\Events\PasswordReset;
+use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\ServiceProvider;
+use Illuminate\Validation\Rules\Password;
+
+class AppServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        $this->app->scoped(AuditContext::class);
+        $this->app->scoped(Settings::class);
+        $this->app->singleton(PeriodLocks::class);
+    }
+
+    public function boot(): void
+    {
+        Password::defaults(fn () => Password::min(12)->mixedCase()->numbers());
+
+        Gate::define('write', fn (User $user) => $user->role->canWrite());
+        Gate::define('manage-users', fn (User $user) => $user->hasRole(Role::SuperAdmin));
+        Gate::define('manage-settings', fn (User $user) => $user->hasRole(Role::SuperAdmin));
+        Gate::define('lock-periods', fn (User $user) => $user->hasRole(Role::SuperAdmin, Role::Accountant));
+        Gate::define('unlock-periods', fn (User $user) => $user->hasRole(Role::SuperAdmin));
+        Gate::define('view-audit-log', fn (User $user) => $user->hasRole(Role::SuperAdmin, Role::Accountant, Role::ReadOnly));
+
+        Event::listen(Login::class, fn (Login $e) => AuditLog::record('auth.login', $e->user, userId: $e->user->getAuthIdentifier()));
+        Event::listen(Logout::class, fn (Logout $e) => $e->user && AuditLog::record('auth.logout', $e->user, userId: $e->user->getAuthIdentifier()));
+        Event::listen(PasswordReset::class, fn (PasswordReset $e) => AuditLog::record('auth.password_reset', $e->user, userId: $e->user->getAuthIdentifier()));
+        Event::listen(Failed::class, fn (Failed $e) => AuditLog::record(
+            'auth.login_failed',
+            $e->user,
+            meta: ['email' => $e->credentials['email'] ?? null],
+            userId: $e->user?->getAuthIdentifier(),
+        ));
+
+        // @dubai($timestamp, 'd M Y H:i') renders a UTC timestamp in Dubai time.
+        Blade::directive('dubai', fn (string $expression) => "<?php echo e(\\App\\Support\\Dubai::format({$expression})); ?>");
+    }
+}

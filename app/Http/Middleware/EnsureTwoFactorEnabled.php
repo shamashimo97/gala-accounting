@@ -1,0 +1,20 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use Closure;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
+
+/** Anyone who can write must have confirmed 2FA before using the system. */
+class EnsureTwoFactorEnabled
+{
+    public function handle(Request $request, Closure $next): Response
+    {
+        if ($request->user()?->mustSetUpTwoFactor()) {
+            return redirect()->route('security')->with('warning', 'Two-factor authentication is required for your role. Set it up to continue.');
+        }
+
+        return $next($request);
+    }
+}
