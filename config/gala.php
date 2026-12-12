@@ -72,6 +72,13 @@ return [
             'options' => ['exclude' => 'Exclude guest VAT from the fee base', 'include' => 'Include guest VAT in the fee base'],
             'default' => 'exclude',
         ],
+        'cleaning_fee_treatment' => [
+            'label' => 'Cleaning fee in the ledger',
+            'help' => 'The guest\'s cleaning fee is always the landlord\'s revenue first. This decides whether Gala Guests then recovers it from client money at conversion (no VAT, no invoice line) or the landlord keeps it. Confirm with the tax agent.',
+            'type' => 'enum',
+            'options' => ['gala_recovers' => 'Gala Guests recovers the cleaning fee', 'landlord_keeps' => 'The landlord keeps the cleaning fee'],
+            'default' => 'gala_recovers',
+        ],
         'fee_basis_default' => [
             'label' => 'Default management fee basis',
             'help' => 'Used when a fee agreement does not choose its own basis.',

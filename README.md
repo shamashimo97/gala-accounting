@@ -17,7 +17,7 @@ invoices each landlord for its management fee, per booking.
 | 2 | Master data: landlords, properties, fee agreements, listing and channel mapping, documents, completeness report, CSV import | Built, 69 tests passing in total |
 | 3 | Hostaway sync: API client, listings, reservations, snapshots, breakdown checks, discrepancies, webhook, daily schedule | Built against a simulated API, 83 tests passing in total. Not yet run against live Hostaway |
 | 4 | Invoice engine: pro formas, conversion to tax invoices with gapless per-landlord serials, Gala master register, credit notes, hash chain, PDFs, conversion calendar | Built, 115 tests passing in total (simulated bookings only). Items marked ⚠ in `DECISIONS.md` await confirmation |
-| 5 | Ledger | Not started |
+| 5 | Ledger: two sets of books (Gala Guests and one per landlord), mirrored client money, journal at every stage, memorandum ledger, reversals, trial balance, manual journals | Built, 138 tests passing in total. Items marked ⚠ in `DECISIONS.md` await confirmation |
 | 6 | Company expenses, statements, payouts | Not started |
 | 7 | Reconciliation & audit pack | Not started |
 | 8 | MCP server | Not started |
@@ -31,6 +31,8 @@ php artisan documents:proformas          # bring pro formas in line with synced 
 php artisan documents:convert --dry-run  # show what would convert or is blocked; issues nothing
 php artisan documents:convert            # convert due pro formas to tax invoices (nightly 03:00 Dubai)
 php artisan documents:verify             # check serial sequences, hash chains and stored PDFs
+php artisan ledger:verify                # every journal balances, both books balance, every mirror holds
+php artisan ledger:post                  # post any journals that are missing (safe to run twice)
 ```
 
 Issued PDFs are stored under `storage/app/private/documents` (override with `DOCUMENTS_ROOT`). Back this

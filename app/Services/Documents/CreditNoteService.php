@@ -6,6 +6,7 @@ use App\Enums\DocumentType;
 use App\Models\Document;
 use App\Models\Reservation;
 use App\Services\DiscrepancyService;
+use App\Services\Ledger\ReservationLedger;
 use App\Services\Settings;
 use App\Support\Dubai;
 use Illuminate\Support\Facades\DB;
@@ -26,6 +27,7 @@ class CreditNoteService
         private ProFormaService $proFormas,
         private DiscrepancyService $discrepancies,
         private Settings $settings,
+        private ReservationLedger $ledger,
     ) {}
 
     /** @return list<Document> the credit notes issued */
@@ -95,6 +97,9 @@ class CreditNoteService
                     'issued_by' => auth()->id(),
                 ]);
             }
+
+            // S11: everything posted for the reservation is reversed on the credit note date.
+            $this->ledger->credited($reservation, $issued);
 
             return $issued;
         }, 3);

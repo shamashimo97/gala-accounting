@@ -14,6 +14,7 @@ use App\Http\Controllers\HostawayWebhookController;
 use App\Http\Controllers\ImportController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\LandlordController;
+use App\Http\Controllers\LedgerController;
 use App\Http\Controllers\ListingController;
 use App\Http\Controllers\PeriodLockController;
 use App\Http\Controllers\PropertyController;
@@ -113,6 +114,16 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/documents/{document}/json', [DocumentController::class, 'json'])->name('documents.json');
         Route::post('/reservations/{reservation}/pro-forma', [DocumentController::class, 'refreshProForma'])->name('reservations.pro-forma')->middleware('can:write');
         Route::post('/reservations/{reservation}/credit', [DocumentController::class, 'credit'])->name('reservations.credit')->middleware('can:issue-documents');
+        Route::get('/ledger', [LedgerController::class, 'index'])->name('ledger.index');
+        Route::get('/ledger/journals', [LedgerController::class, 'journals'])->name('ledger.journals');
+        Route::middleware('can:post-journals')->group(function () {
+            Route::get('/ledger/journals/create', [LedgerController::class, 'create'])->name('ledger.create');
+            Route::post('/ledger/journals', [LedgerController::class, 'store'])->name('ledger.store');
+        });
+        Route::get('/ledger/journals/{entry}', [LedgerController::class, 'entry'])->name('ledger.entry');
+        Route::get('/ledger/trial-balance', [LedgerController::class, 'trialBalance'])->name('ledger.trial-balance');
+        Route::get('/ledger/accounts/{account}', [LedgerController::class, 'account'])->name('ledger.account');
+        Route::get('/ledger/landlords/{landlord}', [LedgerController::class, 'landlord'])->name('ledger.landlord');
         Route::get('/conversions', [ConversionController::class, 'index'])->name('conversions.index');
         Route::get('/conversions/export', [ConversionController::class, 'export'])->name('conversions.export');
         Route::post('/conversions/run', [ConversionController::class, 'run'])->name('conversions.run')->middleware('can:issue-documents');

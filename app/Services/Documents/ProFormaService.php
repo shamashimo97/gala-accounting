@@ -7,6 +7,7 @@ use App\Models\Discrepancy;
 use App\Models\Document;
 use App\Models\Reservation;
 use App\Services\DiscrepancyService;
+use App\Services\Ledger\ReservationLedger;
 use App\Support\Dubai;
 use Illuminate\Support\Facades\DB;
 
@@ -40,6 +41,7 @@ class ProFormaService
         private DocumentIssuer $issuer,
         private SerialAllocator $serials,
         private DiscrepancyService $discrepancies,
+        private ReservationLedger $ledger,
     ) {}
 
     public function sync(Reservation $reservation): string
@@ -48,80 +50,95 @@ class ProFormaService
             $this->serials->lock();
             $reservation->refresh();
 
-            if (Document::where('reservation_id', $reservation->id)->liveInvoices()->exists()) {
-                return self::INVOICED;
-            }
+            $outcome = $this->syncDocuments($reservation);
 
-            $assessment = $this->readiness->assess($reservation);
-            $current = Document::where('reservation_id', $reservation->id)->currentProForma()->get()->keyBy(fn (Document $d) => $d->type->value);
-
-            if (! $assessment['invoiceable']) {
-                return $this->void($current, 'Reservation is no longer an invoiceable booking ('.$reservation->status->label().')') ? self::VOIDED : self::NOT_APPLICABLE;
-            }
-
-            $this->trackVatMismatch($reservation, $assessment);
-
-            if (collect($assessment['blockers'])->contains(fn ($b) => $b['stage'] === 'proforma')) {
-                // Whatever exists is stale but stays visible; it cannot convert while the blocker stands.
-                return self::BLOCKED;
-            }
-
-            [$property, $landlord] = [$assessment['property'], $assessment['landlord']];
-            $supply = $assessment['date_of_supply']->toDateString();
-
-            $payloads = [DocumentType::ProFormaGuest->value => $this->data->guest($reservation, $property, $landlord, $assessment['guest'], $supply)];
-
-            if ($assessment['fee']['fils']['gross'] > 0) {
-                $payloads[DocumentType::ProFormaFee->value] = $this->data->fee($reservation, $property, $landlord, $assessment['fee'], $supply);
-            }
-
-            $outcome = self::UNCHANGED;
-
-            foreach ([DocumentType::ProFormaGuest, DocumentType::ProFormaFee] as $type) {
-                $existing = $current->get($type->value);
-                $payload = $payloads[$type->value] ?? null;
-
-                if ($payload === null) {
-                    $existing && $this->void(collect([$existing]), 'No management fee is due');
-
-                    continue;
-                }
-
-                $basis = hash('sha256', $this->issuer->canonical($payload).'|'.$assessment['conversion_due']->toDateString());
-
-                if ($existing && $existing->basis_hash === $basis) {
-                    continue;
-                }
-
-                $latest = Document::where('reservation_id', $reservation->id)->where('type', $type)->orderByDesc('version')->first();
-                $series = ($type === DocumentType::ProFormaGuest ? 'PF-' : 'PF-GG-').$landlord->code;
-                $number = $latest?->number ?? $this->serials->next($series);
-
-                $existing?->update(['status' => Document::SUPERSEDED, 'reason' => 'Superseded by a newer version']);
-
-                $this->issuer->issue($type, $payload, [
-                    'series' => $series,
-                    'number' => $number,
-                    'version' => ($latest?->version ?? 0) + 1,
-                    'serial' => sprintf('%s-%06d', $series, $number),
-                    'status' => Document::CURRENT,
-                    'reservation_id' => $reservation->id,
-                    'landlord_id' => $landlord->id,
-                    'property_id' => $property->id,
-                    'fee_agreement_id' => $type === DocumentType::ProFormaFee ? $assessment['agreement']->id : null,
-                    'reservation_snapshot_id' => $reservation->latest_snapshot_id,
-                    // On or before the date of supply; a booking first seen late is dated at its date of supply.
-                    'issue_date' => min(Dubai::today()->toDateString(), $supply),
-                    'conversion_due_date' => $assessment['conversion_due']->toDateString(),
-                    'basis_hash' => $basis,
-                    'issued_by' => auth()->id(),
-                ]);
-
-                $outcome = $latest ? self::REGENERATED : ($outcome === self::REGENERATED ? $outcome : self::CREATED);
+            // The journals follow the documents (S0, S1, S2, S9, S10). A blocked booking is left alone:
+            // its amounts are not trusted yet, and conversion catches up once it is unblocked.
+            if ($outcome !== self::BLOCKED) {
+                $this->ledger->sync($reservation);
             }
 
             return $outcome;
         });
+    }
+
+    private function syncDocuments(Reservation $reservation): string
+    {
+
+        if (Document::where('reservation_id', $reservation->id)->liveInvoices()->exists()) {
+            return self::INVOICED;
+        }
+
+        $assessment = $this->readiness->assess($reservation);
+        $current = Document::where('reservation_id', $reservation->id)->currentProForma()->get()->keyBy(fn (Document $d) => $d->type->value);
+
+        if (! $assessment['invoiceable']) {
+            return $this->void($current, 'Reservation is no longer an invoiceable booking ('.$reservation->status->label().')') ? self::VOIDED : self::NOT_APPLICABLE;
+        }
+
+        $this->trackVatMismatch($reservation, $assessment);
+
+        if (collect($assessment['blockers'])->contains(fn ($b) => $b['stage'] === 'proforma')) {
+            // Whatever exists is stale but stays visible; it cannot convert while the blocker stands.
+            return self::BLOCKED;
+        }
+
+        [$property, $landlord] = [$assessment['property'], $assessment['landlord']];
+        $supply = $assessment['date_of_supply']->toDateString();
+
+        $payloads = [DocumentType::ProFormaGuest->value => $this->data->guest($reservation, $property, $landlord, $assessment['guest'], $supply)];
+
+        if ($assessment['fee']['fils']['gross'] > 0) {
+            $payloads[DocumentType::ProFormaFee->value] = $this->data->fee($reservation, $property, $landlord, $assessment['fee'], $supply);
+        }
+
+        $outcome = self::UNCHANGED;
+
+        foreach ([DocumentType::ProFormaGuest, DocumentType::ProFormaFee] as $type) {
+            $existing = $current->get($type->value);
+            $payload = $payloads[$type->value] ?? null;
+
+            if ($payload === null) {
+                $existing && $this->void(collect([$existing]), 'No management fee is due');
+
+                continue;
+            }
+
+            $basis = hash('sha256', $this->issuer->canonical($payload).'|'.$assessment['conversion_due']->toDateString());
+
+            if ($existing && $existing->basis_hash === $basis) {
+                continue;
+            }
+
+            $latest = Document::where('reservation_id', $reservation->id)->where('type', $type)->orderByDesc('version')->first();
+            $series = ($type === DocumentType::ProFormaGuest ? 'PF-' : 'PF-GG-').$landlord->code;
+            $number = $latest?->number ?? $this->serials->next($series);
+
+            $existing?->update(['status' => Document::SUPERSEDED, 'reason' => 'Superseded by a newer version']);
+
+            $this->issuer->issue($type, $payload, [
+                'series' => $series,
+                'number' => $number,
+                'version' => ($latest?->version ?? 0) + 1,
+                'serial' => sprintf('%s-%06d', $series, $number),
+                'status' => Document::CURRENT,
+                'reservation_id' => $reservation->id,
+                'landlord_id' => $landlord->id,
+                'property_id' => $property->id,
+                'fee_agreement_id' => $type === DocumentType::ProFormaFee ? $assessment['agreement']->id : null,
+                'reservation_snapshot_id' => $reservation->latest_snapshot_id,
+                // On or before the date of supply; a booking first seen late is dated at its date of supply.
+                'issue_date' => min(Dubai::today()->toDateString(), $supply),
+                'conversion_due_date' => $assessment['conversion_due']->toDateString(),
+                'basis_hash' => $basis,
+                'issued_by' => auth()->id(),
+            ]);
+
+            $outcome = $latest ? self::REGENERATED : ($outcome === self::REGENERATED ? $outcome : self::CREATED);
+        }
+
+        return $outcome;
+
     }
 
     /** Sync every reservation that could need a pro forma. Used by the 02:30 job. */

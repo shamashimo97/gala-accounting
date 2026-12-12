@@ -25,6 +25,7 @@ class SettingsTest extends TestCase
             'long_stay_threshold_nights' => 30,
             'guest_vat_rule' => 'hostaway_line_else_inclusive',
             'fee_base_guest_vat' => 'exclude',
+            'cleaning_fee_treatment' => 'gala_recovers',
             'fee_basis_default' => 'net_of_ota_and_pass_through',
             'vat_rate' => '5.00',
             'einvoicing_enabled' => false,

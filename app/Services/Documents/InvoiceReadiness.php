@@ -7,6 +7,7 @@ use App\Exceptions\MissingFeeAgreementException;
 use App\Models\Company;
 use App\Models\PeriodLock;
 use App\Models\Reservation;
+use App\Services\Ledger\LedgerReports;
 use App\Services\MasterData\FeeAgreementService;
 use App\Services\PeriodLocks;
 use App\Services\Settings;
@@ -27,6 +28,7 @@ class InvoiceReadiness
         private GuestInvoiceBuilder $guestBuilder,
         private FeeCalculator $feeCalculator,
         private PeriodLocks $locks,
+        private LedgerReports $ledger,
     ) {}
 
     /**
@@ -135,6 +137,11 @@ class InvoiceReadiness
 
         if (blank($company->trn) || blank($company->address)) {
             $block('conversion', 'company_profile', 'Gala Guests\' own TRN or address is missing');
+        }
+
+        // [RULE] A landlord whose two books disagree is frozen until the difference is explained.
+        if (! $this->ledger->mirror($landlord)['ok']) {
+            $block('conversion', 'ledger_mirror', 'Client money for '.$landlord->code.' does not match the landlord\'s ledger (mirror check)');
         }
 
         return $result;

@@ -6,6 +6,7 @@ use App\Enums\ReservationStatus;
 use App\Exceptions\HostawayException;
 use App\Models\Channel;
 use App\Models\Document;
+use App\Models\JournalEntry;
 use App\Models\Reservation;
 use App\Models\ReservationSnapshot;
 use App\Services\Documents\InvoiceReadiness;
@@ -64,6 +65,7 @@ class ReservationController extends Controller
             'subtotals' => ReservationImporter::subtotals($reservation),
             'documents' => Document::where('reservation_id', $reservation->id)->withCount('creditNotes')->orderBy('id')->get(),
             'assessment' => $readiness->assess($reservation),
+            'journal' => JournalEntry::where('reservation_id', $reservation->id)->with(['lines.account', 'reversal'])->orderBy('id')->get(),
         ]);
     }
 

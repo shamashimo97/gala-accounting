@@ -244,6 +244,63 @@ Tested against simulated bookings only. No live Hostaway data has been through i
 29. **Not built yet, by plan:** journal entries for these documents (Phase 5), emailing documents,
     partial credit notes, monthly invoices for long stays, QR code, MCP tools (Phase 8).
 
+## Phase 5: ledger
+
+Built to Follow-up 4 (journal at every stage) as narrowed by Follow-up 5 (no landlord expenses, no stage S5).
+
+### Confirmed by Mazen on 2026-12-11 (tax)
+
+1. **Cleaning fee.** It is the landlord's revenue at the date of supply; Gala Guests then recovers it from
+   client money at conversion (stage S3c), with no VAT and no invoice line, exactly as in the worked example.
+   For a VAT-registered landlord the recovery is the cleaning fee net of guest VAT. Setting
+   `cleaning_fee_treatment` (`gala_recovers` | `landlord_keeps`). **Still to confirm with the tax agent:**
+   Gala keeping the cleaning fee with no VAT charged on it may be challenged.
+2. **Guest VAT of a registered landlord.** Revenue is recorded at the date of supply, but the VAT sits in
+   `2610 VAT Accrued, Not Yet Invoiced` until the tax invoice is issued, then moves to `2600 Output VAT` on
+   the tax invoice date (stage S3a). The ledger therefore ties to the VAT return by invoice date (Follow-up 5).
+
+### Decided here — please confirm the ones marked ⚠
+
+3. ⚠ **VAT on the management fee in the landlord's books.** A registered landlord posts it to
+   `1600 Input VAT on Management Fee` (recoverable); an unregistered one to `5610 VAT on Management Fee` (a cost).
+4. ⚠ **Date of the S2 entry.** Dated at the date of supply. If that month is already locked (or the entry is a
+   re-post after a change), it is dated on the day it is posted, and the date of supply is kept on the entry.
+5. ⚠ **Blocked bookings post nothing.** A booking whose pro forma is blocked gets no S2 at check-in; S2 is
+   posted when it is unblocked (dated at the date of supply if that period is still open).
+6. ⚠ **OTA charges at S2.** Host commission, payment processing and resolutions from Hostaway are each the
+   landlord's expense at the date of supply, and reduce what the channel owes Gala. No VAT is posted on them
+   (the reverse-charge question in Follow-up 5 §3 is still open with the tax agent).
+7. ⚠ **Channel payout differences** (S4) go to `6900 OTA Variance` in Gala's books; client money is unchanged.
+8. **A credit note reverses everything** posted for the reservation (S2, S3a–d) on the credit note date,
+   because Phase 4 credit notes credit the whole invoice. The re-issued pro forma then posts S2 afresh.
+
+### Decided here (no tax effect)
+
+9. **Two books, one chart table.** `accounts.book` is `gala` or `landlord`. "Client Money – Landlord X" and
+   "OTA Receivable – Airbnb" are one account each with a landlord or channel on the journal line, so new
+   landlords and channels need no new accounts.
+10. **Mirror rule is structural.** `JournalPairService` is the only writer. `postGala()` refuses Client Money,
+    `postLandlord()` refuses Due from Gala Guests, `postPair()` requires both to move by the same amount in
+    one transaction and re-checks the landlord's mirror before committing. A reversal of one side always
+    reverses the other.
+11. **Immutability** is enforced three times: no update/delete path in the service, model guards, and database
+    triggers on `journal_entries` and `journal_lines` (SQLite, MySQL, PostgreSQL).
+12. **Journal numbers** are gapless per book and kind: `GG-JE-000001`, `LL0001-JE-000001`, `GG-MEMO-…`,
+    `LL0001-MEMO-…`. They use their own counter table so the document serial audit is not affected.
+13. **Journals are written in the same transaction as the documents.** A failed posting issues no invoice and
+    uses no serial. Posting is state-based (`ReservationLedger::sync`), so a missed night is caught up by the
+    next run and running twice writes nothing. `ledger:post` catches up anything missing.
+14. **A failed mirror check freezes that landlord**: nothing more is posted for them and their conversions are
+    blocked (`ledger_mirror`). `ledger:verify` runs nightly at 03:30 Dubai. The Phase 7 reconciliation will
+    raise it as a critical discrepancy and extend the block to statements and payouts.
+15. **S4, S6 and S8** (channel payout in, govt fees out, landlord payout) are posting services with tests but
+    no screens yet: their screens and bank matching are Phase 6. A payout above the client money held needs
+    an override reason. **S7** (statement memo) and **S12** (VAT return paid) arrive with statements (Phase 6)
+    and the VAT module.
+16. **Manual journals (S13)**: accountant or super admin only (`post-journals`), reason mandatory, not
+    future-dated, open period only, and both books at once whenever client money is touched.
+17. **Opening balances / equity** accounts (`3000`, `3500`) exist for manual entries; nothing posts to them
+    automatically.
 ## Queued specs (received 2026-12-11)
 
 | Spec | File | Applies to |
@@ -283,8 +340,10 @@ rest of the design system come with the restyle after Phase 4.
   setting, tax agent to decide (Follow-up 5 §3).
 - FAF tax codes to be verified against the FTA's current FAF user guide before go-live.
 
-- Every ⚙ item in Follow-up 4: date of supply rule, cleaning fee as landlord revenue with Gala recovery,
-  OTA receivable ageing thresholds. Needs Mazen and the tax agent before the backfill.
+- ⚙ items in Follow-up 4 still open: date of supply rule (tax agent) and OTA receivable ageing thresholds.
+  Cleaning fee treatment was confirmed by Mazen on 2026-12-11; the tax agent still has to confirm that Gala
+  may keep it without charging VAT.
+- Phase 5 items 3–7 above (⚠).
 - Each property's fee percent, fee basis and VAT mode. ShimyOps "Revenue Share 95%" converts to a 5% fee,
   which does not match the standard 18–20%; every imported agreement is flagged for human confirmation.
 - The section 11 compliance switches (tax agent).

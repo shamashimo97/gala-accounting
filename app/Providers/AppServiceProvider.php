@@ -40,6 +40,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('run-sync', fn (User $user) => $user->role->canWrite());
         Gate::define('resolve-discrepancies', fn (User $user) => $user->hasRole(Role::SuperAdmin, Role::Accountant));
         Gate::define('view-raw-snapshots', fn (User $user) => $user->hasRole(Role::SuperAdmin, Role::Accountant));
+        Gate::define('post-journals', fn (User $user) => $user->hasRole(Role::SuperAdmin, Role::Accountant));
         Gate::define('issue-documents', fn (User $user) => $user->hasRole(Role::SuperAdmin, Role::Accountant));
         Gate::define('manage-users', fn (User $user) => $user->hasRole(Role::SuperAdmin));
         Gate::define('manage-settings', fn (User $user) => $user->hasRole(Role::SuperAdmin));

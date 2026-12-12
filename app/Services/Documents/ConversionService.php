@@ -6,6 +6,7 @@ use App\Enums\DocumentType;
 use App\Models\AuditLog;
 use App\Models\Document;
 use App\Models\Reservation;
+use App\Services\Ledger\ReservationLedger;
 use App\Services\Settings;
 use App\Support\Dubai;
 use Illuminate\Support\Facades\DB;
@@ -30,6 +31,7 @@ class ConversionService
         private DocumentIssuer $issuer,
         private SerialAllocator $serials,
         private Settings $settings,
+        private ReservationLedger $ledger,
     ) {}
 
     /**
@@ -178,6 +180,10 @@ class ConversionService
                 ]);
                 $feePf->update(['status' => Document::CONVERTED]);
             }
+
+            // S2 (if not yet posted), S3a, S3b, S3c, S3d: in this same transaction, so an invoice never
+            // exists without its journals and a journal failure issues no invoice and burns no number.
+            $this->ledger->converted($reservation, $guest, $fee);
 
             return $base + [
                 'outcome' => 'converted', 'due' => $due, 'issue_date' => $issueDate,

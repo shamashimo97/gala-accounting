@@ -158,6 +158,8 @@
             @endif
         @endcan
     </div>
+
+    @include('ledger._lifecycle', ['journal' => $journal])
     <div class="card overflow-hidden">
         <div class="card-header"><h2 class="card-title">Snapshot history</h2><span class="text-xs text-slate-500">Raw Hostaway data, append-only</span></div>
         <table class="table">

@@ -1,6 +1,7 @@
 <x-layouts.app :title="$landlord->legal_name">
     <x-slot:subtitle>{{ $landlord->code }} · {{ $landlord->type->label() }} · {{ $landlord->status->label() }}</x-slot:subtitle>
     <x-slot:actions>
+        <a class="btn btn-secondary" href="{{ route('ledger.landlord', $landlord) }}">Ledger</a>
         @can('manage-masterdata')
             <a class="btn btn-secondary" href="{{ route('properties.create', ['landlord_id' => $landlord->id]) }}">Add property</a>
             <a class="btn btn-primary" href="{{ route('landlords.edit', $landlord) }}">Edit</a>
