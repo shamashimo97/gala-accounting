@@ -11,6 +11,9 @@ enum AttachmentType: string
     case TradeLicence = 'trade_licence';
     case SupplierInvoice = 'supplier_invoice';
     case PayoutProof = 'payout_proof';
+    case VatAcknowledgment = 'vat_acknowledgment';
+    case VatPaymentProof = 'vat_payment_proof';
+    case VatAdjustment = 'vat_adjustment';
     case Other = 'other';
 
     public function label(): string

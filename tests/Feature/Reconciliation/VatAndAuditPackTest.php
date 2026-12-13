@@ -172,7 +172,7 @@ class VatAndAuditPackTest extends TestCase
         $this->quarter();
         $this->at('2027-01-13 09:00');
 
-        $this->get(route('vat.index'))->assertRedirect(route('vat.gala', '2027-Q1'));
+        $this->get(route('vat.index'))->assertOk()->assertSee('Current quarter 2027-Q1')->assertSee('Returns to file');
         $this->get(route('vat.gala', '2026-Q4'))->assertOk()
             ->assertSee('Standard rated supplies in Dubai')->assertSee('Every figure ties to the ledger')
             ->assertSee('host commissions of')->assertSee('reported in 2027-Q1')->assertSee('28 Jan 2027');

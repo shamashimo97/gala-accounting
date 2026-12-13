@@ -1,7 +1,7 @@
 @php use App\Support\Money; @endphp
 <x-layouts.app :title="($box === 'not-reported' ? 'Not reported' : 'Box '.$box).' · VAT return '.$r['period']">
     <x-slot:subtitle>{{ $label }} · {{ $r['label'] }}. Each line opens its invoice or expense, and from there its journal.</x-slot:subtitle>
-    <x-slot:actions><a class="btn btn-secondary" href="{{ route('vat.gala', $r['period']) }}">Back to the return</a></x-slot:actions>
+    <x-slot:actions><a class="btn btn-secondary" href="{{ $landlord ? route('vat.landlord', [$landlord, $r['period']]) : route('vat.gala', $r['period']) }}">Back to the return</a></x-slot:actions>
 
     <div class="card overflow-x-auto">
         <table class="table">

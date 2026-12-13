@@ -1,6 +1,24 @@
 <x-layouts.app title="Dashboard">
     <x-slot:subtitle>{{ $properties }} {{ Str::plural('property', $properties) }} across {{ $landlords }} {{ Str::plural('landlord', $landlords) }} · {{ $blockedProperties }} blocked from invoicing</x-slot:subtitle>
 
+    @if ($vatReminders || $vatThresholdAlerts)
+        <div class="card divide-y divide-slate-100">
+            <div class="card-header"><h2 class="card-title">VAT today</h2><a class="text-sm text-brand-600 hover:underline" href="{{ route('vat.index') }}">VAT overview</a></div>
+            @foreach ($vatReminders as $reminder)
+                <a class="flex items-center justify-between gap-4 px-5 py-3 text-sm hover:bg-slate-50" href="{{ $reminder['landlord_id'] ? route('vat.landlord', [$reminder['landlord_id'], $reminder['period']]) : route('vat.gala', $reminder['period']) }}">
+                    <span><strong>{{ $reminder['entity_name'] }}:</strong> {{ $reminder['message'] }}</span>
+                    <span class="badge {{ $reminder['overdue'] ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800' }}">{{ $reminder['overdue'] ? 'Overdue' : 'Due soon' }}</span>
+                </a>
+            @endforeach
+            @foreach ($vatThresholdAlerts as $alert)
+                <a class="flex items-center justify-between gap-4 px-5 py-3 text-sm hover:bg-slate-50" href="{{ route('vat.index') }}">
+                    <span><strong>{{ $alert['code'] }} {{ $alert['name'] }}:</strong> {{ $alert['message'] }} Taxable supplies {{ \App\Support\Money::format($alert['rolling_12_months']) }} over 12 months.</span>
+                    <span class="badge {{ str_starts_with($alert['level'], 'mandatory') ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800' }}">VAT registration</span>
+                </a>
+            @endforeach
+        </div>
+    @endif
+
     <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         @foreach ([
             ['Unmapped listings', $unmappedListings, 'Block invoicing until mapped', 'listings.index'],

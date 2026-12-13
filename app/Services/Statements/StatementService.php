@@ -74,7 +74,7 @@ class StatementService
         $closing = $this->reports->dueFromGala($landlord, $to);
 
         $entries = JournalEntry::posted()->where('book', Account::LANDLORD)->where('landlord_id', $landlord->id)
-            ->whereBetween('entry_date', [$from->toDateString(), $to])
+            ->whereBetween('entry_date', [$from->toDateString(), $to.' 23:59:59'])
             ->with(['lines.account', 'reverses'])->orderBy('entry_date')->orderBy('id')->get();
 
         $rows = [];

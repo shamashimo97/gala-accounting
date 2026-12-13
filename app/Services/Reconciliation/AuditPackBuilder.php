@@ -11,6 +11,7 @@ use App\Models\Landlord;
 use App\Models\Payout;
 use App\Models\ReconciliationRun;
 use App\Models\Statement;
+use App\Models\VatReturn;
 use App\Services\Ledger\LedgerReports;
 use App\Services\Statements\StatementService;
 use App\Services\Vat\VatReturnBuilder;
@@ -99,7 +100,7 @@ class AuditPackBuilder
     /** Every tax invoice and credit note PDF, and the serial register of each series. */
     private function documents(ZipArchive $zip, string $from, string $to, ?Landlord $landlord): void
     {
-        $documents = Document::tax()->whereBetween('issue_date', [$from, $to])->when($landlord, fn ($q) => $q->where('landlord_id', $landlord->id))
+        $documents = Document::tax()->whereBetween('issue_date', [$from, $to.' 23:59:59'])->when($landlord, fn ($q) => $q->where('landlord_id', $landlord->id))
             ->with(['landlord', 'reservation', 'creditedDocument'])->orderBy('series')->orderBy('number')->get();
 
         $header = ['Serial', 'Master register no.', 'Type', 'Issue date', 'Date of supply', 'Landlord', 'Reservation', 'Net', 'VAT', 'Gross', 'Credits', 'Content hash', 'Chain hash', 'PDF SHA-256', 'PDF file'];
@@ -141,7 +142,7 @@ class AuditPackBuilder
 
         $rows = function ($query) use ($from, $to) {
             $out = [];
-            $entries = $query->whereBetween('entry_date', [$from, $to])->with(['lines.account', 'lines.landlord', 'lines.channel', 'reservation', 'document', 'reverses'])->orderBy('entry_date')->orderBy('id')->get();
+            $entries = $query->whereBetween('entry_date', [$from, $to.' 23:59:59'])->with(['lines.account', 'lines.landlord', 'lines.channel', 'reservation', 'document', 'reverses'])->orderBy('entry_date')->orderBy('id')->get();
 
             foreach ($entries as $entry) {
                 $base = [$entry->ref, $entry->entry_date->format('Y-m-d'), $entry->kind, $entry->stage, $entry->description, $entry->pair_id, $entry->reverses?->ref,
@@ -227,7 +228,7 @@ class AuditPackBuilder
     private function payoutProofs(ZipArchive $zip, string $from, string $to, ?Landlord $landlord): void
     {
         $rows = [['Ref', 'Paid on', 'Landlord', 'Amount', 'Bank reference', 'Status', 'Override reason', 'Reversal reason', 'Proof file', 'Proof SHA-256']];
-        $payouts = Payout::whereBetween('paid_on', [$from, $to])->when($landlord, fn ($q) => $q->where('landlord_id', $landlord->id))->with(['landlord', 'attachments'])->orderBy('paid_on')->orderBy('id')->get();
+        $payouts = Payout::whereBetween('paid_on', [$from, $to.' 23:59:59'])->when($landlord, fn ($q) => $q->where('landlord_id', $landlord->id))->with(['landlord', 'attachments'])->orderBy('paid_on')->orderBy('id')->get();
 
         foreach ($payouts as $payout) {
             $files = $this->attachments($zip, $payout->attachments, 'payout-proofs', $payout->ref);
@@ -265,12 +266,28 @@ class AuditPackBuilder
             }
             $period = $this->vat->periodFor(CarbonImmutable::parse($return['to'], 'UTC')->addDay());
         }
+
+        // What was actually filed in the range, exactly as filed.
+        foreach (VatReturn::whereIn('status', [VatReturn::FILED, VatReturn::PAID])->where('entity_type', VatReturn::GALA)->where('to_date', '>=', $from)->where('from_date', '<=', $to)->get() as $filed) {
+            foreach (['json' => $filed->payload_path, 'pdf' => $filed->pdf_path] as $extension => $path) {
+                if ($path && Storage::disk('local')->exists($path)) {
+                    $this->add($zip, "vat/filed/vat201-{$filed->period}.{$extension}", Storage::disk('local')->get($path));
+                } else {
+                    $this->missing[] = "VAT return {$filed->period}: the filed {$extension} is missing";
+                }
+            }
+            foreach ($filed->attachments as $attachment) {
+                if (Storage::disk($attachment->disk)->exists($attachment->path)) {
+                    $this->add($zip, "vat/filed/{$filed->period}_{$attachment->type->value}_".preg_replace('/[^A-Za-z0-9._-]+/', '_', $attachment->original_name), Storage::disk($attachment->disk)->get($attachment->path));
+                }
+            }
+        }
     }
 
     private function expenses(ZipArchive $zip, string $from, string $to): void
     {
         $rows = [['Ref', 'Posted on', 'Supplier', 'Supplier TRN', 'Invoice no.', 'Invoice date', 'Status', 'Line', 'Category', 'VAT treatment', 'Tax code', 'Net', 'VAT', 'Paid on', 'Payment reference', 'Attachment', 'Attachment SHA-256']];
-        $expenses = CompanyExpense::whereIn('status', [CompanyExpense::POSTED, CompanyExpense::REVERSED])->whereBetween('posted_on', [$from, $to])
+        $expenses = CompanyExpense::whereIn('status', [CompanyExpense::POSTED, CompanyExpense::REVERSED])->whereBetween('posted_on', [$from, $to.' 23:59:59'])
             ->with(['supplier', 'lines.account', 'attachments'])->orderBy('posted_on')->orderBy('id')->get();
 
         foreach ($expenses as $expense) {

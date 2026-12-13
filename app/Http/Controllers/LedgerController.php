@@ -44,7 +44,7 @@ class LedgerController extends Controller
             ->when($filters['pair_id'] ?? null, fn ($q, $pair) => $q->where('pair_id', $pair))
             ->when(($filters['reversals'] ?? '') === 'only', fn ($q) => $q->where(fn ($w) => $w->whereNotNull('reverses_id')->orWhereHas('reversal')))
             ->when(($filters['reversals'] ?? '') === 'hide', fn ($q) => $q->standing())
-            ->when(preg_match('/^\d{4}-\d{2}$/', $filters['month'] ?? ''), fn ($q) => $q->whereBetween('entry_date', [$filters['month'].'-01', date('Y-m-t', strtotime($filters['month'].'-01'))]))
+            ->when(preg_match('/^\d{4}-\d{2}$/', $filters['month'] ?? ''), fn ($q) => $q->whereBetween('entry_date', [$filters['month'].'-01', date('Y-m-t', strtotime($filters['month'].'-01')).' 23:59:59']))
             ->when($filters['q'] ?? null, fn ($q, $term) => $q->where(fn ($w) => $w->where('ref', 'like', "%{$term}%")
                 ->orWhereHas('reservation', fn ($r) => $r->where('hostaway_reservation_id', $term))))
             ->orderByDesc('entry_date')->orderByDesc('id');

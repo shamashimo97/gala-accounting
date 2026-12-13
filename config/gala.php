@@ -104,6 +104,18 @@ return [
             'options' => ['jan_mar' => 'Jan–Mar, Apr–Jun, Jul–Sep, Oct–Dec', 'feb_apr' => 'Feb–Apr, May–Jul, Aug–Oct, Nov–Jan', 'mar_may' => 'Mar–May, Jun–Aug, Sep–Nov, Dec–Feb'],
             'default' => 'jan_mar',
         ],
+        'vat_threshold_mandatory' => [
+            'label' => 'Mandatory VAT registration threshold (AED)',
+            'help' => 'Taxable supplies over 12 months above which a landlord must register for VAT. Used by the threshold monitor.',
+            'type' => 'money',
+            'default' => '375000.00',
+        ],
+        'vat_threshold_voluntary' => [
+            'label' => 'Voluntary VAT registration threshold (AED)',
+            'help' => 'Taxable supplies over 12 months above which a landlord may register for VAT.',
+            'type' => 'money',
+            'default' => '187500.00',
+        ],
         'payout_tolerance' => [
             'label' => 'Channel payout tolerance (AED)',
             'help' => 'A channel payout within this amount of the expected payout counts as paid in full.',

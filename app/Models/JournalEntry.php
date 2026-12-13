@@ -40,6 +40,8 @@ class JournalEntry extends Model
         'S10' => 'Changed after supply',
         'S11' => 'Credit note',
         'S12' => 'VAT return paid',
+        'VATC' => 'VAT return filed',
+        'VATA' => 'VAT adjustment',
         'S13' => 'Manual adjustment',
         'EXP' => 'Company expense',
         'PAY' => 'Supplier payment',

@@ -140,6 +140,24 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/vat/gala/{period}', [VatController::class, 'gala'])->name('vat.gala')->where('period', '\d{4}-Q[1-4]');
         Route::get('/vat/gala/{period}/export', [VatController::class, 'export'])->name('vat.gala.export')->where('period', '\d{4}-Q[1-4]');
         Route::get('/vat/gala/{period}/box/{box}', [VatController::class, 'box'])->name('vat.gala.box')->where('period', '\d{4}-Q[1-4]');
+        Route::get('/vat/gala/{period}/file', [VatController::class, 'assistant'])->name('vat.gala.file')->where('period', '\d{4}-Q[1-4]')->middleware('can:manage-vat');
+        Route::prefix('/vat/landlords/{landlord}/{period}')->where(['period' => '\d{4}-(Q[1-4]|\d{2})'])->group(function () {
+            Route::get('/', [VatController::class, 'landlord'])->name('vat.landlord');
+            Route::get('/export', [VatController::class, 'landlordExport'])->name('vat.landlord.export');
+            Route::get('/box/{box}', [VatController::class, 'landlordBox'])->name('vat.landlord.box');
+            Route::middleware('can:manage-vat')->group(function () {
+                Route::get('/file', [VatController::class, 'landlordAssistant'])->name('vat.landlord.file');
+                Route::get('/pack', [VatController::class, 'landlordPack'])->name('vat.landlord.pack');
+                Route::post('/pack/send', [VatController::class, 'sendLandlordPack'])->name('vat.landlord.pack.send');
+            });
+        });
+        Route::get('/vat/returns/{return}/download/{kind}', [VatController::class, 'download'])->name('vat.returns.download');
+        Route::middleware('can:manage-vat')->group(function () {
+            Route::post('/vat/returns/{return}/adjustments', [VatController::class, 'storeAdjustment'])->name('vat.adjustments.store');
+            Route::delete('/vat/adjustments/{adjustment}', [VatController::class, 'destroyAdjustment'])->name('vat.adjustments.destroy');
+            Route::post('/vat/returns/{return}/{action}', [VatController::class, 'advance'])->name('vat.returns.advance')->whereIn('action', ['review', 'ready', 'reopen', 'filed', 'paid']);
+            Route::post('/vat/faf', [VatController::class, 'faf'])->name('vat.faf');
+        });
 
         Route::get('/ledger', [LedgerController::class, 'index'])->name('ledger.index');
         Route::get('/ledger/journals', [LedgerController::class, 'journals'])->name('ledger.journals');

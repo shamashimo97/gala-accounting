@@ -28,7 +28,7 @@ class ExpenseController extends Controller
             ->when($filters['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
             ->when($filters['supplier_id'] ?? null, fn ($q, $id) => $q->where('supplier_id', $id))
             ->when(($filters['paid'] ?? '') === 'no', fn ($q) => $q->where('status', CompanyExpense::POSTED)->whereNull('paid_on'))
-            ->when(preg_match('/^\d{4}-\d{2}$/', $filters['month'] ?? ''), fn ($q) => $q->whereBetween('invoice_date', [$filters['month'].'-01', date('Y-m-t', strtotime($filters['month'].'-01'))]))
+            ->when(preg_match('/^\d{4}-\d{2}$/', $filters['month'] ?? ''), fn ($q) => $q->whereBetween('invoice_date', [$filters['month'].'-01', date('Y-m-t', strtotime($filters['month'].'-01')).' 23:59:59']))
             ->orderByDesc('id');
 
         return view('expenses.index', [

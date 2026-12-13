@@ -287,7 +287,7 @@ class ReconciliationRunner
         $to = CarbonImmutable::parse(BankLine::max('booked_on'));
         $matched = fn (string $type) => BankLine::where('match_type', $type)->pluck('match_id')->all();
 
-        $payouts = Payout::where('status', 'recorded')->whereBetween('paid_on', [$from, $to->subDays(BankMatcher::PAYMENT_DAYS)->toDateString()])
+        $payouts = Payout::where('status', 'recorded')->whereBetween('paid_on', [$from, $to->subDays(BankMatcher::PAYMENT_DAYS)->toDateString().' 23:59:59'])
             ->whereNotIn('id', $matched('landlord_payout'))->with('landlord')->get();
 
         foreach ($payouts as $payout) {
@@ -301,7 +301,7 @@ class ReconciliationRunner
             ->where(fn ($q) => $q->whereIn('id', $matched('channel_payout'))->orWhereIn('payout_reference', $batches))->pluck('journal_entry_id')->all();
 
         $receipts = JournalEntry::standing()->posted()->where('book', Account::GALA)->where('stage', 'S4')
-            ->whereBetween('entry_date', [$from, $to->subDays(BankMatcher::CHANNEL_DAYS)->toDateString()])
+            ->whereBetween('entry_date', [$from, $to->subDays(BankMatcher::CHANNEL_DAYS)->toDateString().' 23:59:59'])
             ->whereNotIn('id', array_merge($matched('ledger_receipt'), $viaLines))->with('reservation')->get();
 
         foreach ($receipts as $entry) {

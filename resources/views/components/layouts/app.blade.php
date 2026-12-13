@@ -24,7 +24,7 @@
         ['Payouts and bank', 'payouts.index', null, 'payouts.*'],
         [null, 'Control', null, null],
         ['Reconciliation', 'reconciliation.index', null, 'reconciliation.*'],
-        ['VAT return', 'vat.index', null, 'vat.*'],
+        ['VAT', 'vat.index', null, 'vat.*'],
         ['Audit pack', 'audit-pack.form', 'export-audit-pack', 'audit-pack.*'],
         [null, 'Ledgers', null, null],
         ['Ledgers', 'ledger.index', null, ['ledger.index', 'ledger.landlord', 'ledger.account']],

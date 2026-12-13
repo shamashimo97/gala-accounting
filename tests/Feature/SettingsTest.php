@@ -29,6 +29,8 @@ class SettingsTest extends TestCase
             'fee_basis_default' => 'net_of_ota_and_pass_through',
             'vat_rate' => '5.00',
             'vat_stagger' => 'jan_mar',
+            'vat_threshold_mandatory' => '375000.00',
+            'vat_threshold_voluntary' => '187500.00',
             'payout_tolerance' => '1.00',
             'einvoicing_enabled' => false,
             'einvoicing_format' => 'pint_ae_json',

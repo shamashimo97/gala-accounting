@@ -412,6 +412,63 @@ registration threshold monitor and deadline reminders.
     in the README inside the pack.
 12. **Roles.** Super admin and accountant can run the checks, import statements and download the audit
     pack. Everyone can read the reconciliation page and the VAT return.
+## Phase 7b: VAT filing, adjustments, landlord VAT, FTA audit file, registration watch, reminders
+
+Built from `docs/specs/05-vat-fta-company-expenses.md` §2 and §5–§8. Nothing here changes how an invoice is
+taxed, numbered or how the fee is calculated, so nothing was asked. Items marked ⚠ are for the tax agent.
+
+1. **Nothing is sent to the FTA.** The system prepares the figures, a filing sheet with a copy button per box,
+   `vat201.json` and a PDF. A person submits on EmaraTax and pays. The system only records that it was done.
+2. **Status flow** `draft → reviewed → ready to file → filed → paid`, each with user and time. "Ready" needs:
+   reviewed, period ended, a 15-digit TRN, and every tie-out check passing. "Filed" needs the FTA reference and
+   the acknowledgment PDF. "Paid" needs a payment reference and the amount must equal Box 14 as filed.
+3. **Figures are re-checked at filing.** A hash of the figures is stored at "ready". If anything changed since,
+   filing is refused and the return goes back to draft. After filing, the screen warns if the live figures no
+   longer equal what was filed.
+4. **Filing locks the quarter**: the three months are period-locked for Gala Guests (for a landlord return, for
+   that landlord only). A filed return is never reopened or adjusted, in the UI or anywhere else.
+5. **Closing entry** (§8) is dated on the filing date, stage `VATC`: Dr Output VAT 2200 and 2210, Cr Input VAT
+   1300 and 1310, net to VAT Control 2300. It is dated on the filing date because the quarter's months may
+   already be locked. `VATC` entries are left out of the tie-out, so both quarters still tie afterwards.
+6. ⚠ **Excess recoverable tax** stays in 2300 and is carried forward, unless "refund requested" is ticked when
+   recording the filing, in which case it moves to 1320 VAT Refundable.
+7. **Payment entry**: Dr 2300, Cr Bank 1000, stage S12, dated on the payment date.
+8. **Adjustments** are for Gala Guests' return only, on boxes that carry VAT (1a–1g, 3, 6, 7, 9, 10). Each needs
+   a reason, a correction route (`not_a_correction`, `next_return_adjustment`, `voluntary_disclosure`), a note,
+   a supporting file and the account for the other side. It posts a `VATA` journal dated today that belongs to
+   its return whatever its date. Adding or removing one sends the return back to draft; removing reverses the
+   journal and needs a reason. A prior-period correction must name the period.
+9. **A supplier invoice dated in a filed quarter** that arrives later is posted on the day it is entered (the
+   Phase 6 rule for locked months), so it falls in the next return. What was filed does not move.
+10. **Landlord returns** use the landlord's own period type (quarterly or monthly) and stagger. Outputs are the
+    guest tax invoices in the landlord's name, inputs are Gala Guests' fee invoices (Box 9). The page says that
+    the landlord's other supplies and purchases are not known here.
+11. **Gala Guests does not file for landlords** unless `gala_files_return` is on for that landlord. Then the same
+    workflow applies, but no journal is posted (the landlord pays the FTA from his own bank) and only that
+    landlord's months are locked.
+12. **Landlord VAT pack**: ZIP with the summary (PDF and CSV), the line listing, a copy of every guest invoice
+    and fee invoice, and a README. Emailed to the landlord's address on file, or to an address typed for that
+    send. Every send is in the audit log. The ZIP is deleted after sending.
+13. ⚠ **Registration watch** for landlords who are not VAT-registered: taxable supplies are accommodation,
+    cleaning, other guest fees and discounts on guest invoices, less credit notes; Tourism Dirham and other
+    government fees are left out. Measured two ways, the last 12 months and the next 30 days (bookings due for
+    invoicing), against AED 375,000 and AED 187,500 (both editable in Settings). Alerts at 80% and 100% of each.
+    It only alerts: registering is the landlord's decision.
+14. **Deadline reminders** on the dashboard and the VAT page at 30, 14, 7, 3 and 1 days before the due date, on
+    the due date, and every day once overdue. A filed return with tax still unpaid keeps reminding until the
+    payment is recorded. The daily digest (Phase 9) will read the same list.
+15. ⚠ **FTA audit file (FAF)**: one CSV, seven tables, commas inside text replaced by semicolons, one file per
+    taxable person. Tax codes used: SR, ZR, EX, OA, RC, IM. Customer country is left empty for landlords
+    because master data holds no address. Customer and supplier names and TRNs only: no phone, email or guest
+    contact details. The file is validated before download; a file with a problem is not handed out.
+16. **Reverse charge on OTA commissions is not automated.** While the per-channel setting is undecided the
+    return shows a warning; if a channel is set to reverse charge, the warning says to enter it as an adjustment.
+17. **Audit pack** now also carries each filed return in the range: `vat201.json`, the PDF and the
+    acknowledgment.
+18. **Bug fixed (found by a 7b test)**: on SQLite, date ranges left out anything dated on the last day of the
+    range, because dates are stored with a time. Affected the VAT figures, the audit pack, landlord statement
+    lines and two list filters. MySQL (production) was not affected. Ranges now include the whole last day,
+    and a test covers an invoice issued on 31 December.
 ## Queued specs (received 2026-12-11)
 
 | Spec | File | Applies to |
@@ -458,3 +515,5 @@ rest of the design system come with the restyle after Phase 4.
 - Each property's fee percent, fee basis and VAT mode. ShimyOps "Revenue Share 95%" converts to a 5% fee,
   which does not match the standard 18–20%; every imported agreement is flagged for human confirmation.
 - The section 11 compliance switches (tax agent).
+- Phase 7b items 6, 13 and 15 (⚠): excess recoverable tax carried forward or refunded, which guest charges
+  count towards a landlord's registration threshold, and the FAF tax codes and customer country.
