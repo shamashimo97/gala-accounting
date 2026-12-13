@@ -62,6 +62,7 @@ class Settings
             'enum' => ['required', 'string', 'in:'.implode(',', array_keys($definition['options']))],
             'int' => ['required', 'integer', 'min:'.($definition['min'] ?? 0), 'max:'.($definition['max'] ?? PHP_INT_MAX)],
             'percent' => ['required', 'string', 'regex:/^\d{1,2}\.\d{2}$/'],
+            'money' => ['required', 'regex:/^\d{1,6}(\.\d{1,2})?$/'],
             'bool' => ['required', 'boolean'],
         };
     }
@@ -70,7 +71,7 @@ class Settings
     {
         return match ($definition['type']) {
             'int' => is_numeric($value) && (string) (int) $value === (string) $value ? (int) $value : $value,
-            'percent' => is_numeric($value) ? number_format((float) $value, 2, '.', '') : $value,
+            'percent', 'money' => is_numeric($value) ? number_format((float) $value, 2, '.', '') : $value,
             'bool' => filter_var($value, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? $value,
             default => $value,
         };

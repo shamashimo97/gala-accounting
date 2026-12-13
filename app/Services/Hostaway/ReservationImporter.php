@@ -146,7 +146,7 @@ class ReservationImporter
         }
     }
 
-    private function summary(string $type, array $details): string
+    public function summary(string $type, array $details): string
     {
         return match ($type) {
             'breakdown_sum_mismatch' => "Components add up to {$details['components_sum']} but total guest paid is {$details['total_guest_paid']} (difference {$details['difference']}).",

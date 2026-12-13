@@ -25,6 +25,9 @@ class DiscrepancyService
 
         return Discrepancy::create([
             'type' => $type,
+            'check_code' => $type === 'changed_after_conversion' ? 'hostaway' : 'breakdown',
+            'period' => $reservation?->check_in?->format('Y-m'),
+            'landlord_id' => $reservation?->property()?->landlord_id,
             'severity' => $severity,
             'reservation_id' => $reservation?->id,
             'summary' => $summary,
@@ -32,6 +35,47 @@ class DiscrepancyService
             'status' => DiscrepancyStatus::Open,
             'detected_at' => now(),
             'last_detected_at' => now(),
+        ]);
+    }
+
+    /**
+     * Raise or refresh a discrepancy found by a reconciliation check. The thing it is about is a
+     * reservation, a `subject` (a serial, a bank line, a landlord-month), or both.
+     *
+     * A discrepancy a person has accepted for the same thing is left alone and not raised again.
+     *
+     * @param  array{reservation?: ?Reservation, subject?: ?string, landlord_id?: ?int, period?: ?string, link?: ?string, details?: array}  $options
+     */
+    public function flag(string $check, string $type, string $severity, string $summary, array $options = []): ?Discrepancy
+    {
+        $reservation = $options['reservation'] ?? null;
+        $subject = $options['subject'] ?? null;
+        $same = fn () => Discrepancy::where('type', $type)->where('reservation_id', $reservation?->id)->where('subject', $subject);
+
+        if ($same()->where('status', DiscrepancyStatus::Accepted)->exists()) {
+            return null;
+        }
+
+        $attributes = [
+            'check_code' => $check,
+            'severity' => $severity,
+            'summary' => mb_substr($summary, 0, 255),
+            'details' => $options['details'] ?? [],
+            'landlord_id' => $options['landlord_id'] ?? $reservation?->property()?->landlord_id,
+            'period' => $options['period'] ?? $reservation?->check_in?->format('Y-m'),
+            'link' => $options['link'] ?? null,
+            'last_detected_at' => now(),
+        ];
+
+        if ($existing = $same()->active()->first()) {
+            $existing->update($attributes);
+
+            return $existing;
+        }
+
+        return Discrepancy::create($attributes + [
+            'type' => $type, 'reservation_id' => $reservation?->id, 'subject' => $subject,
+            'status' => DiscrepancyStatus::Open, 'detected_at' => now(),
         ]);
     }
 

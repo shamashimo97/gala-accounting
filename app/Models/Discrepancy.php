@@ -26,6 +26,27 @@ class Discrepancy extends Model
         'no_finance_breakdown' => 'No finance breakdown from Hostaway',
         'guest_vat_mismatch' => 'Guest VAT does not match the VAT rule',
         'changed_after_conversion' => 'Reservation changed after its tax invoice was issued',
+        'breakdown_stale' => 'Stored totals differ from the latest Hostaway snapshot',
+        'hostaway_drift' => 'Invoiced amount differs from Hostaway',
+        'ledger_behind_hostaway' => 'Ledger differs from Hostaway\'s expected payout',
+        'payout_missing' => 'Channel payout not received',
+        'payout_partial' => 'Channel payout is short',
+        'payout_overpaid' => 'Channel paid more than expected',
+        'payout_duplicate' => 'Channel payout appears twice',
+        'payout_late' => 'Channel payout was late',
+        'payout_unmatched_line' => 'Channel statement line matches no reservation',
+        'bank_unmatched' => 'Bank movement not explained',
+        'payout_not_in_bank' => 'Recorded landlord payout is not on the bank statement',
+        'receipt_not_in_bank' => 'Recorded channel payout is not on the bank statement',
+        'serial_problem' => 'Serial, hash chain or PDF problem',
+        'serial_date_order' => 'Document dated before an earlier number',
+        'converted_without_invoice' => 'Converted without a tax invoice',
+        'invoice_without_reservation' => 'Tax invoice without a reservation',
+        'ledger_problem' => 'Ledger does not balance',
+        'mirror_broken' => 'Client money does not match the landlord\'s ledger',
+        'vat_tie_out' => 'VAT return does not tie to the ledger',
+        'statement_tie_out' => 'Owner statement does not tie to the ledger',
+        'statement_stale' => 'Ledger changed after the statement was finalised',
     ];
 
     protected $guarded = [];
@@ -59,6 +80,11 @@ class Discrepancy extends Model
     public function reservation(): BelongsTo
     {
         return $this->belongsTo(Reservation::class);
+    }
+
+    public function landlord(): BelongsTo
+    {
+        return $this->belongsTo(Landlord::class);
     }
 
     public function owner(): BelongsTo

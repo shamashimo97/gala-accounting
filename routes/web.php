@@ -20,6 +20,7 @@ use App\Http\Controllers\ListingController;
 use App\Http\Controllers\PayoutController;
 use App\Http\Controllers\PeriodLockController;
 use App\Http\Controllers\PropertyController;
+use App\Http\Controllers\ReconciliationController;
 use App\Http\Controllers\ReservationController;
 use App\Http\Controllers\SecurityController;
 use App\Http\Controllers\SettingsController;
@@ -28,6 +29,7 @@ use App\Http\Controllers\StyleguideController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\SyncController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\VatController;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\Route;
@@ -118,6 +120,27 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/documents/{document}/json', [DocumentController::class, 'json'])->name('documents.json');
         Route::post('/reservations/{reservation}/pro-forma', [DocumentController::class, 'refreshProForma'])->name('reservations.pro-forma')->middleware('can:write');
         Route::post('/reservations/{reservation}/credit', [DocumentController::class, 'credit'])->name('reservations.credit')->middleware('can:issue-documents');
+        // Reconciliation, statement imports and the audit pack
+        Route::get('/reconciliation', [ReconciliationController::class, 'index'])->name('reconciliation.index');
+        Route::get('/reconciliation/imports/{import}', [ReconciliationController::class, 'showImport'])->name('reconciliation.imports.show');
+        Route::post('/reconciliation/run', [ReconciliationController::class, 'run'])->name('reconciliation.run')->middleware('can:run-reconciliation');
+        Route::middleware('can:import-statements')->group(function () {
+            Route::post('/reconciliation/imports/channel', [ReconciliationController::class, 'importChannel'])->name('reconciliation.imports.channel');
+            Route::post('/reconciliation/imports/bank', [ReconciliationController::class, 'importBank'])->name('reconciliation.imports.bank');
+        });
+        Route::post('/reconciliation/imports/{import}/record', [ReconciliationController::class, 'record'])->name('reconciliation.imports.record')->middleware('can:record-payouts');
+        Route::middleware('can:export-audit-pack')->group(function () {
+            Route::get('/audit-pack', [ReconciliationController::class, 'auditPackForm'])->name('audit-pack.form');
+            Route::post('/audit-pack', [ReconciliationController::class, 'auditPack'])->name('audit-pack.export');
+        });
+        Route::put('/channels/{channel}', [ChannelController::class, 'update'])->name('channels.update')->middleware('can:manage-fee-agreements');
+
+        // VAT
+        Route::get('/vat', [VatController::class, 'index'])->name('vat.index');
+        Route::get('/vat/gala/{period}', [VatController::class, 'gala'])->name('vat.gala')->where('period', '\d{4}-Q[1-4]');
+        Route::get('/vat/gala/{period}/export', [VatController::class, 'export'])->name('vat.gala.export')->where('period', '\d{4}-Q[1-4]');
+        Route::get('/vat/gala/{period}/box/{box}', [VatController::class, 'box'])->name('vat.gala.box')->where('period', '\d{4}-Q[1-4]');
+
         Route::get('/ledger', [LedgerController::class, 'index'])->name('ledger.index');
         Route::get('/ledger/journals', [LedgerController::class, 'journals'])->name('ledger.journals');
         Route::middleware('can:post-journals')->group(function () {

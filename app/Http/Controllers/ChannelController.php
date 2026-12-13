@@ -17,6 +17,18 @@ class ChannelController extends Controller
         return view('channels.index', ['channels' => Channel::with('mappings')->orderBy('sort')->get()]);
     }
 
+    /** When the channel pays, and whose VAT return its commission belongs on. */
+    public function update(Request $request, Channel $channel): RedirectResponse
+    {
+        $channel->update($request->validate([
+            'payout_basis' => ['required', Rule::in(['check_in', 'check_out'])],
+            'payout_days' => ['required', 'integer', 'min:0', 'max:120'],
+            'commission_vat_treatment' => ['required', Rule::in(array_keys(Channel::COMMISSION_VAT))],
+        ]));
+
+        return back()->with('status', "{$channel->name} updated.");
+    }
+
     public function storeMapping(Request $request, ChannelResolver $resolver): RedirectResponse
     {
         $data = $request->validate([

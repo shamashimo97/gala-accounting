@@ -1,5 +1,5 @@
 <x-layouts.app title="Discrepancies">
-    <x-slot:subtitle>{{ $activeCount }} open or under investigation. An open high-severity discrepancy blocks conversion of its reservation.</x-slot:subtitle>
+    <x-slot:subtitle>{{ $activeCount }} open or under investigation. An open high-severity discrepancy blocks conversion of its reservation and locking of its month.</x-slot:subtitle>
 
     <form method="GET" class="flex flex-wrap items-end gap-3">
         <div class="w-48">
@@ -17,12 +17,19 @@
                 @foreach (\App\Models\Discrepancy::TYPES as $key => $label)<option value="{{ $key }}" @selected($type === $key)>{{ $label }}</option>@endforeach
             </select>
         </div>
+        <div class="w-64">
+            <label class="label" for="check">Check</label>
+            <select class="input" id="check" name="check">
+                <option value="">All checks</option>
+                @foreach (\App\Services\Reconciliation\ReconciliationRunner::CHECKS as $key => $label)<option value="{{ $key }}" @selected($check === $key)>{{ $label }}</option>@endforeach
+            </select>
+        </div>
         <button class="btn btn-secondary">Filter</button>
     </form>
 
     <div class="card overflow-x-auto">
         <table class="table">
-            <thead><tr><th>Detected</th><th>Discrepancy</th><th>Reservation</th><th>Severity</th><th>Status</th><th></th></tr></thead>
+            <thead><tr><th>Detected</th><th>Discrepancy</th><th>About</th><th>Severity</th><th>Status</th><th></th></tr></thead>
             <tbody>
             @forelse ($discrepancies as $discrepancy)
                 <tr>
@@ -35,6 +42,10 @@
                         @endif
                     </td>
                     <td class="whitespace-nowrap">
+                        @if (! $discrepancy->reservation)
+                            @if ($discrepancy->link)<a class="text-brand-600 hover:underline" href="{{ url($discrepancy->link) }}">Open source</a>@endif
+                            <div class="text-xs text-slate-500">{{ collect([$discrepancy->landlord?->code, $discrepancy->period])->filter()->implode(' · ') }}</div>
+                        @endif
                         @if ($discrepancy->reservation)
                             <a class="text-brand-600 hover:underline" href="{{ route('reservations.show', $discrepancy->reservation) }}">{{ $discrepancy->reservation->hostaway_reservation_id }}</a>
                             <div class="text-xs text-slate-500">{{ $discrepancy->reservation->property()?->official_name ?? 'Unmapped listing' }} · {{ $discrepancy->reservation->check_in->format('d M Y') }}</div>

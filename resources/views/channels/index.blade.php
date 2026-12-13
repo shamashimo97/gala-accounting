@@ -42,4 +42,31 @@
             </tbody>
         </table>
     </div>
+    <div class="card overflow-x-auto">
+        <div class="card-header"><h2 class="card-title">Payout timing and commission VAT</h2><span class="text-xs text-slate-500">Used by the reconciliation checks and the VAT return. Provisional until confirmed.</span></div>
+        <table class="table">
+            <thead><tr><th>Channel</th><th>Pays</th><th>Days after</th><th>Host commission is, for VAT</th><th></th></tr></thead>
+            <tbody>
+            @foreach ($channels as $channel)
+                <tr>
+                    <td class="font-medium text-slate-900">{{ $channel->name }}</td>
+                    @can('manage-fee-agreements')
+                        <td><select class="input w-40" name="payout_basis" form="channel-{{ $channel->id }}" aria-label="{{ $channel->name }} pays after">
+                            <option value="check_in" @selected($channel->payout_basis === 'check_in')>After check-in</option>
+                            <option value="check_out" @selected($channel->payout_basis === 'check_out')>After check-out</option>
+                        </select></td>
+                        <td><input class="input w-20" type="number" min="0" max="120" name="payout_days" value="{{ $channel->payout_days }}" form="channel-{{ $channel->id }}" aria-label="{{ $channel->name }} payout days"></td>
+                        <td><select class="input" name="commission_vat_treatment" form="channel-{{ $channel->id }}" aria-label="{{ $channel->name }} commission VAT">
+                            @foreach (\App\Models\Channel::COMMISSION_VAT as $key => $label)<option value="{{ $key }}" @selected($channel->commission_vat_treatment === $key)>{{ $label }}</option>@endforeach
+                        </select></td>
+                        <td class="text-right"><form method="POST" id="channel-{{ $channel->id }}" action="{{ route('channels.update', $channel) }}">@csrf @method('PUT')<button class="btn btn-secondary">Save</button></form></td>
+                    @else
+                        <td>{{ $channel->payout_basis === 'check_in' ? 'After check-in' : 'After check-out' }}</td><td>{{ $channel->payout_days }}</td>
+                        <td>{{ \App\Models\Channel::COMMISSION_VAT[$channel->commission_vat_treatment] ?? $channel->commission_vat_treatment }}</td><td></td>
+                    @endcan
+                </tr>
+            @endforeach
+            </tbody>
+        </table>
+    </div>
 </x-layouts.app>

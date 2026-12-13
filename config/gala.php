@@ -97,6 +97,19 @@ return [
             'type' => 'percent',
             'default' => '5.00',
         ],
+        'vat_stagger' => [
+            'label' => 'VAT quarters (Gala Guests)',
+            'help' => 'Which months make up Gala Guests\' VAT quarters, as assigned by the FTA. The return and payment are due by the 28th day after the quarter ends.',
+            'type' => 'enum',
+            'options' => ['jan_mar' => 'Jan–Mar, Apr–Jun, Jul–Sep, Oct–Dec', 'feb_apr' => 'Feb–Apr, May–Jul, Aug–Oct, Nov–Jan', 'mar_may' => 'Mar–May, Jun–Aug, Sep–Nov, Dec–Feb'],
+            'default' => 'jan_mar',
+        ],
+        'payout_tolerance' => [
+            'label' => 'Channel payout tolerance (AED)',
+            'help' => 'A channel payout within this amount of the expected payout counts as paid in full.',
+            'type' => 'money',
+            'default' => '1.00',
+        ],
         'einvoicing_enabled' => [
             'label' => 'E-invoicing (ASP integration)',
             'help' => 'Send invoices through an Accredited Service Provider. Off until an ASP is chosen.',

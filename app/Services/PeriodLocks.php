@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Exceptions\PeriodLockedException;
+use App\Models\Discrepancy;
 use App\Models\PeriodLock;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -56,6 +57,19 @@ class PeriodLocks
         return DB::transaction(function () use ($period, $by, $reason, $entityType, $entityId) {
             if ($this->isPeriodLocked($period, $entityType, $entityId)) {
                 throw ValidationException::withMessages(['period' => "Period {$period} is already locked."]);
+            }
+
+            // [RULE] An open high-severity discrepancy blocks locking its period. One that belongs to no
+            // particular month (a broken hash chain, a ledger that does not balance) blocks every period.
+            $blocking = Discrepancy::active()->where('severity', Discrepancy::HIGH)
+                ->where(fn ($q) => $q->where('period', $period)->orWhereNull('period'))
+                ->when($entityType === PeriodLock::ENTITY_LANDLORD, fn ($q) => $q->where(fn ($w) => $w->where('landlord_id', $entityId)->orWhereNull('landlord_id')))
+                ->count();
+
+            if ($blocking > 0) {
+                throw ValidationException::withMessages(['period' => $blocking === 1
+                    ? "Period {$period} cannot be locked: 1 open high-severity discrepancy has to be resolved or accepted first."
+                    : "Period {$period} cannot be locked: {$blocking} open high-severity discrepancies have to be resolved or accepted first."]);
             }
 
             return PeriodLock::create([

@@ -28,6 +28,8 @@ class SettingsTest extends TestCase
             'cleaning_fee_treatment' => 'gala_recovers',
             'fee_basis_default' => 'net_of_ota_and_pass_through',
             'vat_rate' => '5.00',
+            'vat_stagger' => 'jan_mar',
+            'payout_tolerance' => '1.00',
             'einvoicing_enabled' => false,
             'einvoicing_format' => 'pint_ae_json',
         ], app(Settings::class)->all());

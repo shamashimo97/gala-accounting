@@ -15,15 +15,18 @@ class DiscrepancyController extends Controller
     {
         $status = $request->query('status', 'active');
         $type = $request->query('type');
+        $check = $request->query('check');
 
         return view('discrepancies.index', [
-            'discrepancies' => Discrepancy::with(['reservation.listing.property', 'owner', 'resolvedBy'])
+            'discrepancies' => Discrepancy::with(['reservation.listing.property', 'landlord', 'owner', 'resolvedBy'])
                 ->when($status === 'active', fn ($q) => $q->active())
                 ->when(in_array($status, ['resolved', 'accepted', 'open', 'investigating'], true), fn ($q) => $q->where('status', $status))
                 ->when($type, fn ($q) => $q->where('type', $type))
+                ->when($check, fn ($q) => $q->where('check_code', $check))
                 ->orderByDesc('id')->paginate(50)->withQueryString(),
             'status' => $status,
             'type' => $type,
+            'check' => $check,
             'statuses' => DiscrepancyStatus::cases(),
             'activeCount' => Discrepancy::active()->count(),
         ]);

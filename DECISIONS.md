@@ -353,6 +353,65 @@ are no landlord or property expenses, and owner statements carry no expense colu
     what is held in 2100.
 17. **Not in this phase**: VAT return (VAT201) summaries, the FTA audit file and the filing workflow from
     spec 05. They are planned with Phase 7 (reconciliation and audit pack).
+## Phase 7a: reconciliation, statement imports, audit pack, Gala's VAT return figures
+
+Phase 7 is split in two at Mazen's choice (2026-12-13). **7a** (this section): the eight checks, channel
+payout and bank statement imports, discrepancy blocking, the audit pack, and Gala Guests' VAT201 figures
+with their tie-out. **7b** (next): filing workflow (draft → reviewed → ready to file → filed → paid, with
+the lock on filing), VAT adjustments, landlord VAT summaries and packs, the FTA audit file, the
+registration threshold monitor and deadline reminders.
+
+### Confirmed by Mazen on 2026-12-13 (tax)
+
+1. **OTA host commissions are on no VAT return until the tax agent decides.** Each channel has a setting
+   (Channels page) that starts at "Not decided yet". While it is undecided, the VAT return shows a warning
+   with the amount of that channel's commissions in the quarter. Nothing is reverse-charged by assumption.
+
+### Decided here (no tax, numbering or fee effect)
+
+2. **The eight checks** run nightly at 04:00 Dubai (`reconcile:run`, after conversion at 03:00 and the
+   ledger check at 03:30) and on demand from the Reconciliation page. A check that throws is reported as
+   "could not run" and does not stop the others.
+3. **A discrepancy is refreshed, not duplicated**, when the same problem is found again. When the problem
+   is gone, the next run closes it with the note "Cleared automatically". One that a person **accepted**
+   is not raised again. One that a person marked **resolved** while the problem is still there is raised
+   again as a new discrepancy.
+4. **Locking is blocked by open high-severity discrepancies** of that month, and by those with no month
+   (for example a broken hash chain). A landlord's month is blocked only by that landlord's discrepancies
+   and by those that belong to no landlord. Conversion is blocked per reservation, as before.
+5. **Severities.** High: serial gaps, duplicates, out-of-order dates, changed PDFs, broken hash chain,
+   missing tax invoices, ledger, VAT and statement tie-outs, and a landlord payout that never appears on
+   the bank statement. Medium: channel payout missing, partial, overpaid, duplicated or unmatched, and
+   bank movements nothing explains. Low: a channel payout that arrived late.
+6. **When a channel payout is due** is a per-channel setting, provisional until the "OTA ageing
+   thresholds" item is signed off: Airbnb 5 days after check-in, Direct on check-in, everything else
+   35 days after check-out. A payout within AED 1.00 of the expected amount counts as paid in full
+   (setting "Channel payout tolerance").
+7. **Statement files.** Channel payout statements are read as CSV; bank statements as CSV or MT940. The
+   columns are found from their headings, and can be named by hand when a file uses unusual ones.
+   Channel-specific presets will be added once real Airbnb, Booking.com and Expedia files are available.
+   Only AED files are accepted. The same file cannot be imported twice; a bank statement that overlaps an
+   earlier one adds only the new movements. Files are kept as imported.
+8. **Importing never posts to the ledger by itself.** A person presses "Record payouts in the ledger" on
+   the imported statement; that posts one channel receipt (S4) per matched reservation. A booking that
+   appears twice with the same amount is left for a person.
+9. **Bank matching.** Money in is matched to a channel payout batch, a single payout line or a recorded
+   channel receipt (same amount, within 7 days). Money out is matched to a landlord payout, government
+   fees paid over, or a paid company expense (same amount, within 5 days; a matching reference wins).
+   Matching is re-tried on every run.
+10. **VAT return figures.** Outputs are Gala Guests' management fee invoices less fee credit notes, by
+    date of issue, placed by emirate of the property (Dubai → Box 1b). Guest invoices are the landlords'
+    supplies and are never on Gala's return. Inputs come from company expenses by the date they were
+    posted. Quarters follow the setting "VAT quarters" (default Jan–Mar); the due date is the 28th day
+    after the quarter ends. The adjustment column is zero until 7b. The tax-code-to-box table is
+    provisional until the FAF tax codes are signed off.
+11. **Audit pack.** A pack for one landlord has that landlord's documents, registers, journals, trial
+    balance, statements and payout proofs. Gala Guests' VAT figures and company expenses are only in the
+    all-landlords pack. The pack is built on request, sent, and deleted from the server; the download is
+    written to the audit log with the pack's SHA-256. A file that should be there but is missing is named
+    in the README inside the pack.
+12. **Roles.** Super admin and accountant can run the checks, import statements and download the audit
+    pack. Everyone can read the reconciliation page and the VAT return.
 ## Queued specs (received 2026-12-11)
 
 | Spec | File | Applies to |
