@@ -54,6 +54,23 @@
         </div>
     @endif
 
+    @if ($bank['months'] !== [])
+        <div class="card overflow-x-auto">
+            <div class="card-header"><h2 class="card-title">Bank: received against expected</h2>
+                <span class="text-xs text-slate-500">Channel payouts for this landlord's reservations · outstanding {{ \App\Support\Money::format($bank['outstanding']) }}@if (\App\Support\Money::fils($bank['overdue'])) · <span class="text-red-700">{{ \App\Support\Money::format($bank['overdue']) }} overdue</span>@endif</span></div>
+            <table class="table">
+                <thead><tr><th>Month expected</th><th class="text-right">Reservations</th><th class="text-right">Expected</th><th class="text-right">Received</th><th class="text-right">Variances</th><th class="text-right">Outstanding</th></tr></thead>
+                <tbody>
+                @foreach ($bank['months'] as $month => $row)
+                    <tr><td>{{ \Carbon\CarbonImmutable::parse($month.'-01')->format('F Y') }}</td><td class="text-right tabular-nums">{{ $row['count'] }}</td><td class="text-right tabular-nums">{{ \App\Support\Money::format($row['expected']) }}</td>
+                        <td class="text-right tabular-nums">{{ \App\Support\Money::format($row['received']) }}</td><td class="text-right tabular-nums">{{ \App\Support\Money::fils($row['variance']) ? \App\Support\Money::format($row['variance']) : '' }}</td>
+                        <td class="text-right font-medium tabular-nums">{{ \App\Support\Money::format($row['outstanding']) }}</td></tr>
+                @endforeach
+                </tbody>
+            </table>
+        </div>
+    @endif
+
     <div class="card overflow-hidden">
         <div class="card-header"><h2 class="card-title">Properties</h2></div>
         <table class="table">

@@ -3,6 +3,8 @@
 namespace App\Services\Reconciliation;
 
 use App\Models\Account;
+use App\Models\BankAccount;
+use App\Models\BankCycle;
 use App\Models\CompanyExpense;
 use App\Models\Discrepancy;
 use App\Models\Document;
@@ -11,7 +13,9 @@ use App\Models\Landlord;
 use App\Models\Payout;
 use App\Models\ReconciliationRun;
 use App\Models\Statement;
+use App\Models\StatementImport;
 use App\Models\VatReturn;
+use App\Services\Bank\BankReports;
 use App\Services\Ledger\LedgerReports;
 use App\Services\Statements\StatementService;
 use App\Services\Vat\VatReturnBuilder;
@@ -39,7 +43,7 @@ class AuditPackBuilder
 
     private array $missing = [];
 
-    public function __construct(private LedgerReports $reports, private StatementService $statements, private VatReturnBuilder $vat) {}
+    public function __construct(private LedgerReports $reports, private StatementService $statements, private VatReturnBuilder $vat, private BankReports $bank) {}
 
     /**
      * @return array{path: string, name: string, files: int, missing: list<string>} path is on the local disk
@@ -79,6 +83,7 @@ class AuditPackBuilder
         if ($landlord === null) {
             $this->vatSummaries($zip, $from, $to);
             $this->expenses($zip, $from, $to);
+            $this->bank($zip, $from, $to);
         }
 
         $this->reconciliation($zip, $from, $to, $landlord);
@@ -303,6 +308,53 @@ class AuditPackBuilder
         $this->add($zip, 'expense-attachments/expenses.csv', $this->csv($rows));
     }
 
+    /**
+     * The bank: for every account the reconciliation statement of the range (PDF and workbook), the cycles
+     * with who locked them, the statement files exactly as uploaded, and the reports that tie income to the bank.
+     */
+    private function bank(ZipArchive $zip, string $from, string $to): void
+    {
+        $accounts = BankAccount::orderBy('id')->get();
+        if ($accounts->isEmpty()) {
+            return;
+        }
+
+        foreach ($accounts as $account) {
+            $name = 'bank/reconciliation/'.str($account->name)->slug()."_{$from}_to_{$to}";
+            $this->add($zip, $name.'.pdf', $this->bank->reconciliationPdf($account, $from, $to));
+            $this->add($zip, $name.'.xlsx', $this->bank->reconciliationXlsx($account, $from, $to));
+        }
+
+        $rows = [['Account', 'IBAN (masked)', 'Cycle', 'From', 'To', 'Status', 'Statement opening', 'Statement closing', 'Uploaded', 'Locked', 'Locked by', 'Last unlocked', 'Unlock reason']];
+        $cycles = BankCycle::whereDate('to_date', '>=', $from)->whereDate('from_date', '<=', $to)->with(['account', 'lockedBy'])->orderBy('bank_account_id')->orderBy('from_date')->get();
+        foreach ($cycles as $c) {
+            $rows[] = [$c->account->name, $c->account->maskedIban(), $c->label(), $c->from_date->format('Y-m-d'), $c->to_date->format('Y-m-d'), $c->statusLabel(), $c->statement_opening, $c->statement_closing,
+                $c->uploaded_at ? Dubai::format($c->uploaded_at, 'Y-m-d H:i') : '', $c->locked_at ? Dubai::format($c->locked_at, 'Y-m-d H:i') : '', $c->lockedBy?->name,
+                $c->unlocked_at ? Dubai::format($c->unlocked_at, 'Y-m-d H:i') : '', $c->unlock_reason];
+        }
+        $this->add($zip, 'bank/cycles.csv', $this->csv($rows));
+
+        $rows = [['File in this pack', 'Original name', 'Account', 'Covers from', 'Covers to', 'Lines', 'Read as', 'Uploaded (Dubai)', 'Uploaded by', 'Committed (Dubai)', 'SHA-256']];
+        $imports = StatementImport::where('kind', StatementImport::BANK)->whereNotNull('bank_account_id')->where('status', 'committed')
+            ->whereDate('to_date', '>=', $from)->whereDate('from_date', '<=', $to)->with(['bankAccount', 'importedBy'])->orderBy('id')->get();
+        foreach ($imports as $import) {
+            $file = sprintf('bank/statements/%05d_%s', $import->id, preg_replace('/[^A-Za-z0-9._-]+/', '_', $import->original_name));
+            if (Storage::disk('local')->exists($import->path)) {
+                $this->add($zip, $file, Storage::disk('local')->get($import->path));
+            } else {
+                $this->missing[] = "Bank statement {$import->original_name} (upload {$import->id})";
+                $file = 'MISSING';
+            }
+            $rows[] = [$file, $import->original_name, $import->bankAccount?->name, $import->from_date?->format('Y-m-d'), $import->to_date?->format('Y-m-d'), $import->rows, $import->parser,
+                Dubai::format($import->created_at, 'Y-m-d H:i'), $import->importedBy?->name, $import->confirmed_at ? Dubai::format($import->confirmed_at, 'Y-m-d H:i') : '', $import->sha256];
+        }
+        $this->add($zip, 'bank/statements/statements.csv', $this->csv($rows));
+
+        foreach (array_keys(BankReports::REPORTS) as $report) {
+            $this->add($zip, "bank/{$report}.csv", $this->csv($this->bank->rows($report, $from, $to)));
+        }
+    }
+
     /** Every discrepancy raised in the range or still open, and the result of the latest run. */
     private function reconciliation(ZipArchive $zip, string $from, string $to, ?Landlord $landlord): void
     {
@@ -393,6 +445,7 @@ class AuditPackBuilder
             'payout-proofs/        Payouts to landlords in the range, with the proof of each transfer.',
             $landlord ? '' : 'vat/                  Gala Guests\' VAT return figures per quarter, the lines behind each box, and the tie-out to the ledger.',
             $landlord ? '' : 'expense-attachments/  Gala Guests\' company expenses posted in the range, with the supplier invoices.',
+            $landlord ? '' : 'bank/                 Per bank account: the reconciliation statement (PDF and workbook), the cycles and who locked them, every statement file as uploaded, expected vs received, OTA ageing, the income audit, missing money and variances.',
             'reconciliation/       Discrepancies raised in the range or still open, and the latest run of the checks.',
             'manifest.csv          Every file in this pack with its size and SHA-256.',
             '',

@@ -6,11 +6,14 @@ use App\Enums\DiscrepancyStatus;
 use App\Enums\DocumentType;
 use App\Enums\ReservationStatus;
 use App\Models\Account;
+use App\Models\BankAccount;
 use App\Models\BankLine;
+use App\Models\BankLineMatch;
 use App\Models\ChannelPayoutLine;
 use App\Models\CompanyExpense;
 use App\Models\Discrepancy;
 use App\Models\Document;
+use App\Models\ExpectedMovement;
 use App\Models\JournalEntry;
 use App\Models\Landlord;
 use App\Models\Payout;
@@ -18,6 +21,8 @@ use App\Models\ReconciliationRun;
 use App\Models\Reservation;
 use App\Models\Statement;
 use App\Models\User;
+use App\Services\Bank\BankCycles;
+use App\Services\Bank\ExpectedMovements;
 use App\Services\DiscrepancyService;
 use App\Services\Documents\DocumentVerifier;
 use App\Services\Hostaway\BreakdownDeriver;
@@ -58,7 +63,7 @@ class ReconciliationRunner
         'breakdown' => [...ReservationImporter::BREAKDOWN_CHECKS, 'breakdown_stale'],
         'hostaway' => ['hostaway_drift', 'ledger_behind_hostaway'],
         'channel_payouts' => ['payout_missing', 'payout_partial', 'payout_overpaid', 'payout_duplicate', 'payout_late', 'payout_unmatched_line'],
-        'bank' => ['bank_unmatched', 'payout_not_in_bank', 'receipt_not_in_bank'],
+        'bank' => ['bank_unmatched', 'payout_not_in_bank', 'receipt_not_in_bank', 'missing_money', 'bank_cycle_overdue'],
         'serials' => ['serial_problem', 'serial_date_order', 'converted_without_invoice', 'invoice_without_reservation'],
         'ledger' => ['ledger_problem', 'mirror_broken'],
         'vat' => ['vat_tie_out'],
@@ -272,23 +277,29 @@ class ReconciliationRunner
     {
         $this->matcher->matchAll();
 
-        if (BankLine::count() === 0) {
-            return ['checked' => 0, 'note' => 'No bank statement has been imported yet.'];
+        $module = $this->checkBankModule();
+
+        if (BankLine::legacy()->count() === 0) {
+            return $module > 0 || BankAccount::exists() ? ['checked' => $module] : ['checked' => 0, 'note' => 'No bank statement has been imported yet.'];
         }
 
-        foreach (BankLine::whereNull('match_type')->get() as $line) {
+        // Journals the Bank module has tied to a bank line are on the bank by definition.
+        $tied = BankLineMatch::whereNull('reversed_at')->whereNotNull('journal_entry_id')->pluck('journal_entry_id')->all();
+
+        foreach (BankLine::legacy()->whereNull('match_type')->get() as $line) {
             $this->flag('bank', 'bank_unmatched', Discrepancy::MEDIUM,
                 sprintf('Bank movement of %s on %s (%s) matches nothing in the system.', $line->amount, $line->booked_on->format('d M Y'), mb_substr(trim($line->reference.' '.$line->description), 0, 80) ?: 'no description'),
                 ['subject' => "bank:{$line->id}", 'period' => $line->booked_on->format('Y-m'), 'link' => route('reconciliation.imports.show', $line->statement_import_id, false)]);
         }
 
         // Only judge what the imported statements cover, leaving a few days for a transfer to clear.
-        $from = BankLine::min('booked_on');
-        $to = CarbonImmutable::parse(BankLine::max('booked_on'));
-        $matched = fn (string $type) => BankLine::where('match_type', $type)->pluck('match_id')->all();
+        $from = BankLine::legacy()->min('booked_on');
+        $to = CarbonImmutable::parse(BankLine::legacy()->max('booked_on'));
+        $matched = fn (string $type) => BankLine::legacy()->where('match_type', $type)->pluck('match_id')->all();
 
         $payouts = Payout::where('status', 'recorded')->whereBetween('paid_on', [$from, $to->subDays(BankMatcher::PAYMENT_DAYS)->toDateString().' 23:59:59'])
-            ->whereNotIn('id', $matched('landlord_payout'))->with('landlord')->get();
+            ->whereNotIn('id', $matched('landlord_payout'))
+            ->whereNotIn('pair_id', JournalEntry::whereIn('id', $tied)->whereNotNull('pair_id')->pluck('pair_id'))->with('landlord')->get();
 
         foreach ($payouts as $payout) {
             $this->flag('bank', 'payout_not_in_bank', Discrepancy::HIGH,
@@ -296,13 +307,13 @@ class ReconciliationRunner
                 ['subject' => "payout:{$payout->id}", 'landlord_id' => $payout->landlord_id, 'period' => $payout->paid_on->format('Y-m'), 'link' => route('payouts.index', [], false)]);
         }
 
-        $batches = BankLine::where('match_type', 'channel_batch')->pluck('match_ref')->all();
+        $batches = BankLine::legacy()->where('match_type', 'channel_batch')->pluck('match_ref')->all();
         $viaLines = ChannelPayoutLine::whereNotNull('journal_entry_id')
             ->where(fn ($q) => $q->whereIn('id', $matched('channel_payout'))->orWhereIn('payout_reference', $batches))->pluck('journal_entry_id')->all();
 
         $receipts = JournalEntry::standing()->posted()->where('book', Account::GALA)->where('stage', 'S4')
             ->whereBetween('entry_date', [$from, $to->subDays(BankMatcher::CHANNEL_DAYS)->toDateString().' 23:59:59'])
-            ->whereNotIn('id', array_merge($matched('ledger_receipt'), $viaLines))->with('reservation')->get();
+            ->whereNotIn('id', array_merge($matched('ledger_receipt'), $viaLines, $tied))->with('reservation')->get();
 
         foreach ($receipts as $entry) {
             $this->flag('bank', 'receipt_not_in_bank', Discrepancy::MEDIUM,
@@ -310,7 +321,47 @@ class ReconciliationRunner
                 ['reservation' => $entry->reservation, 'subject' => "entry:{$entry->id}", 'period' => $entry->entry_date->format('Y-m'), 'link' => route('ledger.entry', $entry->id, false)]);
         }
 
-        return ['checked' => BankLine::count()];
+        return ['checked' => BankLine::legacy()->count() + $module];
+    }
+
+    /**
+     * The Bank module's side of the check: lines left unexplained, money that has not arrived, payouts
+     * recorded that the statements do not show, and statements that were never uploaded.
+     */
+    private function checkBankModule(): int
+    {
+        if (! BankAccount::exists()) {
+            return 0;
+        }
+        app(ExpectedMovements::class)->sync();
+        $cycles = app(BankCycles::class);
+
+        foreach (BankLine::whereNotNull('bank_account_id')->where('status', '!=', 'matched')->where('created_at', '<', now()->subDays(2))->with('account')->get() as $line) {
+            $this->flag('bank', 'bank_unmatched', Discrepancy::MEDIUM,
+                sprintf('%s: bank movement of %s on %s (%s) has not been matched or explained.', $line->account->name, $line->amount, $line->booked_on->format('d M Y'), mb_substr($line->narrative(), 0, 80) ?: 'no description'),
+                ['subject' => "bank:{$line->id}", 'period' => $line->booked_on->format('Y-m'), 'link' => route('bank.review', ['queue' => 'all', 'line' => $line->id], false)]);
+        }
+
+        foreach (ExpectedMovement::where('status', ExpectedMovement::OVERDUE)->with(['reservation', 'channel'])->get() as $m) {
+            if ($m->direction === 'in') {
+                $this->flag('bank', 'missing_money', Discrepancy::MEDIUM,
+                    sprintf('%s of %s expected on %s has not reached the bank.', $m->description, Money::decimal(Money::fils($m->bankAmount()) - Money::fils($m->matched_amount)), $m->expected_date->format('d M Y')),
+                    ['reservation' => $m->reservation, 'subject' => "expected:{$m->id}", 'landlord_id' => $m->landlord_id, 'period' => $m->expected_date->format('Y-m'), 'link' => route('bank.missing', [], false)]);
+            } elseif ($m->source === 'owner_payout' && $m->journal_entry_id
+                && BankLine::whereNotNull('bank_account_id')->whereDate('booked_on', '>=', $m->expected_date->toDateString())->whereHas('account', fn ($q) => $q->where('type', BankAccount::CLIENT_MONEY))->exists()) {
+                $this->flag('bank', 'payout_not_in_bank', Discrepancy::HIGH,
+                    "{$m->description}, recorded on {$m->expected_date->format('d M Y')}, is not on the bank statement.",
+                    ['subject' => "expected:{$m->id}", 'landlord_id' => $m->landlord_id, 'period' => $m->expected_date->format('Y-m'), 'link' => route('bank.expected', [], false)]);
+            }
+        }
+
+        foreach ($cycles->due()->where('overdue', true) as $cycle) {
+            $this->flag('bank', 'bank_cycle_overdue', Discrepancy::MEDIUM,
+                "{$cycle->account->name} {$cycle->label()}: no statement uploaded {$cycle->days_late} days after the cycle ended.",
+                ['subject' => "cycle:{$cycle->id}", 'period' => $cycle->period, 'link' => route('bank.cycles.show', $cycle->id, false)]);
+        }
+
+        return BankLine::whereNotNull('bank_account_id')->count() + ExpectedMovement::count();
     }
 
     // ---- 5. Serial audit ----------------------------------------------------------------------

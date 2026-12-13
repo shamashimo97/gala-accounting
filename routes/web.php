@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AttachmentController;
 use App\Http\Controllers\AuditLogController;
+use App\Http\Controllers\BankController;
 use App\Http\Controllers\ChannelController;
 use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\CompletenessController;
@@ -132,6 +133,46 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::middleware('can:export-audit-pack')->group(function () {
             Route::get('/audit-pack', [ReconciliationController::class, 'auditPackForm'])->name('audit-pack.form');
             Route::post('/audit-pack', [ReconciliationController::class, 'auditPack'])->name('audit-pack.export');
+        });
+        // Bank: cycles, statement uploads, matching, expected payouts and reports
+        Route::prefix('/bank')->name('bank.')->group(function () {
+            Route::get('/', [BankController::class, 'index'])->name('index');
+            Route::get('/cycles/{cycle}', [BankController::class, 'cycle'])->name('cycles.show');
+            Route::get('/accounts', [BankController::class, 'accounts'])->name('accounts');
+            Route::get('/accounts/{account}/statement.{format}', [BankController::class, 'statement'])->name('statement')->whereIn('format', ['pdf', 'xlsx']);
+            Route::get('/upload', [BankController::class, 'upload'])->name('upload');
+            Route::get('/imports/{import}', [BankController::class, 'showImport'])->name('imports.show');
+            Route::get('/imports/{import}/file', [BankController::class, 'file'])->name('imports.file');
+            Route::get('/review', [BankController::class, 'review'])->name('review');
+            Route::get('/expected', [BankController::class, 'expected'])->name('expected');
+            Route::get('/missing', [BankController::class, 'missing'])->name('missing');
+            Route::get('/variances', [BankController::class, 'variances'])->name('variances');
+            Route::get('/rules', [BankController::class, 'rules'])->name('rules');
+            Route::get('/reports', [BankController::class, 'reportsIndex'])->name('reports');
+            Route::get('/reports/{report}/export', [BankController::class, 'export'])->name('reports.export');
+
+            Route::middleware('can:manage-bank')->group(function () {
+                Route::post('/accounts', [BankController::class, 'storeAccount'])->name('accounts.store');
+                Route::put('/accounts/{account}', [BankController::class, 'updateAccount'])->name('accounts.update');
+                Route::post('/upload', [BankController::class, 'preview'])->name('upload.preview');
+                Route::post('/imports/{import}/remap', [BankController::class, 'remap'])->name('imports.remap');
+                Route::post('/imports/{import}/confirm', [BankController::class, 'confirmImport'])->name('imports.confirm');
+                Route::post('/imports/{import}/discard', [BankController::class, 'discardImport'])->name('imports.discard');
+                Route::post('/cycles/{cycle}/lock', [BankController::class, 'lock'])->name('cycles.lock');
+                Route::post('/cycles/{cycle}/no-movement', [BankController::class, 'noMovement'])->name('cycles.no-movement');
+                Route::post('/cycles/{cycle}/closing', [BankController::class, 'closing'])->name('cycles.closing');
+                Route::post('/lines/confirm', [BankController::class, 'confirmMany'])->name('lines.confirm-many');
+                Route::post('/lines/suggest', [BankController::class, 'suggest'])->name('lines.suggest');
+                Route::post('/lines/{line}/confirm', [BankController::class, 'confirmLine'])->name('lines.confirm');
+                Route::post('/lines/{line}/unmatch', [BankController::class, 'unmatch'])->name('lines.unmatch');
+                Route::post('/lines/{line}/expect', [BankController::class, 'expectFromLine'])->name('lines.expect');
+                Route::post('/expected', [BankController::class, 'storeExpected'])->name('expected.store');
+                Route::post('/expected/{movement}/write-off', [BankController::class, 'writeOff'])->name('expected.write-off');
+                Route::post('/rules', [BankController::class, 'storeRule'])->name('rules.store');
+                Route::post('/rules/{rule}/toggle', [BankController::class, 'toggleRule'])->name('rules.toggle');
+            });
+            // [RULE] Unlocking a bank cycle is the Owner's alone.
+            Route::post('/cycles/{cycle}/unlock', [BankController::class, 'unlock'])->name('cycles.unlock')->middleware('can:unlock-bank-cycles');
         });
         Route::put('/channels/{channel}', [ChannelController::class, 'update'])->name('channels.update')->middleware('can:manage-fee-agreements');
 

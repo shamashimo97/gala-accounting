@@ -13,6 +13,7 @@ use App\Models\PeriodLock;
 use App\Models\Property;
 use App\Models\Reservation;
 use App\Models\SyncRun;
+use App\Services\Bank\BankCycles;
 use App\Services\MasterData\MasterDataCompleteness;
 use App\Services\Vat\VatMonitor;
 use App\Support\Dubai;
@@ -21,11 +22,14 @@ use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    public function __invoke(Request $request, MasterDataCompleteness $completeness, VatMonitor $vat): View
+    public function __invoke(Request $request, MasterDataCompleteness $completeness, VatMonitor $vat, BankCycles $cycles): View
     {
+        $bankDue = $cycles->due();
+
         return view('dashboard', [
             'vatReminders' => $vat->reminders(),
             'vatThresholdAlerts' => $vat->thresholdAlerts(),
+            'bankDue' => $bankDue,
             'landlords' => Landlord::count(),
             'properties' => Property::count(),
             'unmappedListings' => HostawayListing::unmapped()->count(),

@@ -199,7 +199,7 @@ class ExpectedMovements
     {
         $recorded = Payout::where('status', Payout::RECORDED)->with('landlord')->get()->toBase()->map(fn (Payout $p) => [
             'key' => "payout:{$p->id}", 'source' => 'owner_payout', 'direction' => 'out', 'account_type' => BankAccount::CLIENT_MONEY,
-            'landlord_id' => $p->landlord_id, 'reference' => $p->bank_reference, 'description' => "Payout {$p->ref} to {$p->landlord->name}",
+            'landlord_id' => $p->landlord_id, 'reference' => $p->bank_reference, 'description' => "Payout {$p->ref} to {$p->landlord->code}",
             'gross' => $p->amount, 'deductions' => '0.00', 'expected_net' => $p->amount, 'expected_date' => $p->paid_on->toDateString(),
             'journal_entry_id' => JournalEntry::where('pair_id', $p->pair_id)->where('book', Account::GALA)->value('id'),
             'details' => ['payout_id' => $p->id],
@@ -214,7 +214,7 @@ class ExpectedMovements
 
                 return $amount <= 0 ? null : [
                     'key' => "owed:{$latest->landlord_id}:{$latest->period}", 'source' => 'owner_payout', 'direction' => 'out', 'account_type' => BankAccount::CLIENT_MONEY,
-                    'landlord_id' => $latest->landlord_id, 'reference' => $latest->number, 'description' => "Payout due to {$latest->landlord->name}, statement {$latest->number}",
+                    'landlord_id' => $latest->landlord_id, 'reference' => $latest->number, 'description' => "Payout due to {$latest->landlord->code}, statement {$latest->number}",
                     'gross' => Money::decimal($amount), 'deductions' => '0.00', 'expected_net' => Money::decimal($amount),
                     'expected_date' => ($latest->finalised_at ? CarbonImmutable::parse($latest->finalised_at)->max($from) : $from)->toDateString(),
                 ];

@@ -36,6 +36,8 @@ class Discrepancy extends Model
         'payout_late' => 'Channel payout was late',
         'payout_unmatched_line' => 'Channel statement line matches no reservation',
         'bank_unmatched' => 'Bank movement not explained',
+        'missing_money' => 'Money expected and not received',
+        'bank_cycle_overdue' => 'Bank statement not uploaded',
         'payout_not_in_bank' => 'Recorded landlord payout is not on the bank statement',
         'receipt_not_in_bank' => 'Recorded channel payout is not on the bank statement',
         'serial_problem' => 'Serial, hash chain or PDF problem',

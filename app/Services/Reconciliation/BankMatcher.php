@@ -27,7 +27,7 @@ class BankMatcher
     {
         $matched = 0;
 
-        foreach (BankLine::whereNull('match_type')->orderBy('booked_on')->orderBy('id')->get() as $line) {
+        foreach (BankLine::legacy()->whereNull('match_type')->orderBy('booked_on')->orderBy('id')->get() as $line) {
             $match = Money::fils($line->amount) > 0 ? $this->moneyIn($line) : $this->moneyOut($line);
 
             if ($match) {
@@ -44,7 +44,7 @@ class BankMatcher
     {
         $text = $this->text($line);
         $window = $this->window($line, self::CHANNEL_DAYS);
-        $usedBatches = BankLine::where('match_type', 'channel_batch')->pluck('match_ref')->all();
+        $usedBatches = BankLine::legacy()->where('match_type', 'channel_batch')->pluck('match_ref')->all();
 
         // A whole payout batch: the channel paid several bookings in one transfer.
         // Summed in fils here, not in SQL: databases disagree on how a decimal sum compares to a bound number.

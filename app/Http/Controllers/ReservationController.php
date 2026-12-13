@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Enums\ReservationStatus;
 use App\Exceptions\HostawayException;
+use App\Models\BankLineMatch;
 use App\Models\Channel;
 use App\Models\Document;
+use App\Models\ExpectedMovement;
 use App\Models\JournalEntry;
 use App\Models\Reservation;
 use App\Models\ReservationSnapshot;
@@ -66,6 +68,9 @@ class ReservationController extends Controller
             'documents' => Document::where('reservation_id', $reservation->id)->withCount('creditNotes')->orderBy('id')->get(),
             'assessment' => $readiness->assess($reservation),
             'journal' => JournalEntry::where('reservation_id', $reservation->id)->with(['lines.account', 'reversal'])->orderBy('id')->get(),
+            'bankMovement' => ExpectedMovement::where('source', 'channel_payout')->where('reservation_id', $reservation->id)->with(['matches.line.account', 'matches.line.cycle', 'matches.line.import'])->first(),
+            'bankVariances' => BankLineMatch::whereNull('reversed_at')->where('kind', 'variance')
+                ->whereHas('expected', fn ($q) => $q->where('reservation_id', $reservation->id))->with('journalEntry')->get(),
         ]);
     }
 

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\AttachmentType;
 use App\Models\Landlord;
 use App\Models\LandlordBankChange;
+use App\Services\Bank\BankReports;
 use App\Services\MasterData\LandlordService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -41,6 +42,7 @@ class LandlordController extends Controller
     {
         return view('landlords.show', [
             'landlord' => $landlord->load(['properties.listings', 'attachments.uploader']),
+            'bank' => app(BankReports::class)->landlordPosition($landlord),
             'bankChange' => LandlordBankChange::where('landlord_id', $landlord->id)->where('status', 'pending')->with('requestedBy')->first(),
             'attachmentTypes' => [AttachmentType::LandlordId, AttachmentType::TradeLicence, AttachmentType::ManagementAgreement, AttachmentType::Other],
         ]);

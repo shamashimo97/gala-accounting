@@ -21,6 +21,7 @@
 
     <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         @foreach ([
+            ['Bank cycles due', $bankDue->count(), $bankDue->where('overdue', true)->count() ? $bankDue->where('overdue', true)->count().' overdue: upload the bank statement' : ($bankDue->count() ? 'Bank statements to upload' : 'Every bank statement is in'), 'bank.index'],
             ['Unmapped listings', $unmappedListings, 'Block invoicing until mapped', 'listings.index'],
             ['Properties blocked', $blockedProperties, 'Missing data needed for invoices', 'completeness.index'],
             ['Open discrepancies', $openDiscrepancies, 'Block conversion until resolved', 'discrepancies.index'],

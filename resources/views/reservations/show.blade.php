@@ -160,6 +160,33 @@
     </div>
 
     @include('ledger._lifecycle', ['journal' => $journal])
+    @if ($bankMovement)
+        <div class="card overflow-x-auto">
+            <div class="card-header"><h2 class="card-title">S4 · Channel payout on the bank</h2>
+                <span class="text-xs text-slate-500">Expected {{ \App\Support\Money::format($bankMovement->expected_net) }} around {{ $bankMovement->expected_date->format('d M Y') }} · {{ $bankMovement->statusLabel() }}@if ($bankMovement->estimate) · estimate until the date of supply @endif</span></div>
+            <table class="table">
+                <thead><tr><th>Bank date</th><th>Bank line</th><th class="text-right">Amount</th><th>Account and cycle</th><th>Statement file</th><th>Journal</th></tr></thead>
+                <tbody>
+                @forelse ($bankMovement->matches->where('kind', 'expected') as $match)
+                    <tr>
+                        <td class="whitespace-nowrap">{{ \Carbon\CarbonImmutable::parse($match->line->bankDate())->format('d M Y') }}</td>
+                        <td><a class="font-medium text-brand-600 hover:underline" href="{{ route('bank.review', ['queue' => 'all', 'line' => $match->bank_line_id]) }}">{{ $match->line->narrative() ?: 'Bank line' }}</a></td>
+                        <td class="text-right tabular-nums">{{ \App\Support\Money::format($match->amount) }}</td>
+                        <td>{{ $match->line->account?->name }} · @if ($match->line->cycle)<a class="text-brand-600 hover:underline" href="{{ route('bank.cycles.show', $match->line->cycle) }}">{{ $match->line->cycle->label() }}</a> ({{ $match->line->cycle->statusLabel() }})@endif</td>
+                        <td>@if ($match->line->import)<a class="text-brand-600 hover:underline" href="{{ route('bank.imports.show', $match->line->import) }}">{{ $match->line->import->original_name }}</a>@endif</td>
+                        <td class="whitespace-nowrap">@if ($match->journal_entry_id)<a class="text-brand-600 hover:underline" href="{{ route('ledger.entry', $match->journal_entry_id) }}">Open entry</a>@endif</td>
+                    </tr>
+                @empty
+                    <tr><td colspan="6" class="text-slate-500">Not on a bank statement yet.</td></tr>
+                @endforelse
+                @foreach ($bankVariances as $variance)
+                    <tr><td></td><td><span class="badge bg-amber-100 text-amber-800">{{ $variance->categoryLabel() }}</span> {{ $variance->note }}</td><td class="text-right tabular-nums">{{ \App\Support\Money::format($variance->amount) }}</td><td colspan="2"></td>
+                        <td class="whitespace-nowrap">@if ($variance->journalEntry)<a class="text-brand-600 hover:underline" href="{{ route('ledger.entry', $variance->journalEntry) }}">{{ $variance->journalEntry->ref }}</a>@endif</td></tr>
+                @endforeach
+                </tbody>
+            </table>
+        </div>
+    @endif
     <div class="card overflow-hidden">
         <div class="card-header"><h2 class="card-title">Snapshot history</h2><span class="text-xs text-slate-500">Raw Hostaway data, append-only</span></div>
         <table class="table">

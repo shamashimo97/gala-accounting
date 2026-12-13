@@ -43,6 +43,12 @@ class BankLine extends Model
         return $this->belongsTo(BankCycle::class, 'bank_cycle_id');
     }
 
+    /** Lines imported on the old Reconciliation screen, before bank accounts existed. */
+    public function scopeLegacy($query): void
+    {
+        $query->whereNull('bank_account_id');
+    }
+
     /** The confirmed parts of this line. Reversed ones stay in the table as history. */
     public function matches(): HasMany
     {

@@ -738,7 +738,7 @@ class BankMatching
             throw ValidationException::withMessages(['category' => 'A rule can explain bank charges, a ledger account of your choice, a refund or suspense.']);
         }
 
-        $rule = BankMatchRule::updateOrCreate(['pattern' => mb_substr($pattern, 0, 120), 'direction' => $input['direction'] ?? null], [
+        $rule = BankMatchRule::updateOrCreate(['pattern' => mb_substr($pattern, 0, 100), 'direction' => $input['direction'] ?? null], [
             'category' => $input['category'], 'gl_account' => $input['gl_account'] ?? null, 'note' => mb_substr((string) ($input['note'] ?? ''), 0, 255) ?: null,
             'active' => true, 'created_by' => $by->id,
         ]);

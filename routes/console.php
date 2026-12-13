@@ -12,4 +12,5 @@ Schedule::command('ledger:verify')->dailyAt('03:30')->timezone(config('gala.time
 // 06:00 recurring bills that fell due become draft expenses, waiting for their invoice.
 Schedule::command('expenses:recurring --scheduled')->dailyAt('06:00')->timezone(config('gala.timezone'))->withoutOverlapping()->onOneServer();
 // 04:00 the eight reconciliation checks, after conversion (03:00) and the ledger check (03:30).
+Schedule::command('bank:remind --scheduled')->dailyAt('08:00')->timezone(config('gala.timezone'))->withoutOverlapping()->onOneServer();
 Schedule::command('reconcile:run --scheduled')->dailyAt('04:00')->timezone(config('gala.timezone'))->withoutOverlapping()->onOneServer();
