@@ -32,6 +32,14 @@ class MoneyMovements
             throw ValidationException::withMessages(['reservation' => 'Nothing is owed by the channel for this reservation yet (no date-of-supply entry).']);
         }
 
+        // A channel payout is recorded once per reservation. A wrong one is reversed, then recorded again.
+        if (JournalEntry::standing()->posted()->where('reservation_id', $reservation->id)->where('stage', 'S4')->exists()) {
+            throw ValidationException::withMessages(['reservation' => 'A channel payout is already recorded for this reservation.']);
+        }
+        if ($received < 0) {
+            throw ValidationException::withMessages(['amount' => 'The amount received cannot be negative.']);
+        }
+
         $channel = ['channel_id' => $reservation->channel_id];
         $expected = (int) $supply->lines->where('account_id', Account::of(Account::GALA, '1100')->id)->sum(fn ($l) => Money::fils($l->debit) - Money::fils($l->credit));
         $context = ['reservation_id' => $reservation->id, 'source_type' => 'bank', 'details' => array_filter(['bank_reference' => $bankReference, 'expected' => Money::decimal($expected)])];
@@ -53,6 +61,12 @@ class MoneyMovements
     /** S6: Tourism Dirham / govt fees paid over to the authority. */
     public function govtFeesRemitted(int $amount, string $date, ?string $bankReference = null): JournalEntry
     {
+        $owed = -$this->reports->balance(Account::GALA, '2100');
+
+        if ($amount <= 0 || $amount > $owed) {
+            throw ValidationException::withMessages(['amount' => 'The payment must be more than zero and no more than the '.Money::decimal($owed).' of government fees Gala is holding.']);
+        }
+
         return $this->journals->postGala($date, 'S6', 'Tourism Dirham and govt fees remitted', [
             J::dr('2100', $amount),
             J::cr('1000', $amount),

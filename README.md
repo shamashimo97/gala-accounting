@@ -17,8 +17,8 @@ invoices each landlord for its management fee, per booking.
 | 2 | Master data: landlords, properties, fee agreements, listing and channel mapping, documents, completeness report, CSV import | Built, 69 tests passing in total |
 | 3 | Hostaway sync: API client, listings, reservations, snapshots, breakdown checks, discrepancies, webhook, daily schedule | Built against a simulated API, 83 tests passing in total. Not yet run against live Hostaway |
 | 4 | Invoice engine: pro formas, conversion to tax invoices with gapless per-landlord serials, Gala master register, credit notes, hash chain, PDFs, conversion calendar | Built, 115 tests passing in total (simulated bookings only). Items marked ⚠ in `DECISIONS.md` await confirmation |
-| 5 | Ledger: two sets of books (Gala Guests and one per landlord), mirrored client money, journal at every stage, memorandum ledger, reversals, trial balance, manual journals | Built, 138 tests passing in total. Items marked ⚠ in `DECISIONS.md` await confirmation |
-| 6 | Company expenses, statements, payouts | Not started |
+| 5 | Ledger: two sets of books (Gala Guests and one per landlord), mirrored client money, journal at every stage, memorandum ledger, reversals, trial balance, manual journals | Built, 138 tests passing in total. Approved |
+| 6 | Company expenses with VAT treatments, suppliers, recurring bills; owner statements (draft, final, locked) built from the ledger; payouts with proof, hold-back and override; second approval for bank details | Built, 155 tests passing in total. Waiting for approval |
 | 7 | Reconciliation & audit pack | Not started |
 | 8 | MCP server | Not started |
 | 9 | Backfill | Not started |
@@ -33,6 +33,7 @@ php artisan documents:convert            # convert due pro formas to tax invoice
 php artisan documents:verify             # check serial sequences, hash chains and stored PDFs
 php artisan ledger:verify                # every journal balances, both books balance, every mirror holds
 php artisan ledger:post                  # post any journals that are missing (safe to run twice)
+php artisan expenses:recurring           # draft expenses for recurring bills that fell due (daily 06:00 Dubai)
 ```
 
 Issued PDFs are stored under `storage/app/private/documents` (override with `DOCUMENTS_ROOT`). Back this

@@ -9,6 +9,8 @@ enum AttachmentType: string
     case DtcmPermit = 'dtcm_permit';
     case LandlordId = 'landlord_id';
     case TradeLicence = 'trade_licence';
+    case SupplierInvoice = 'supplier_invoice';
+    case PayoutProof = 'payout_proof';
     case Other = 'other';
 
     public function label(): string

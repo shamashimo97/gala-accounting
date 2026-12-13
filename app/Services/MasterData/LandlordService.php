@@ -5,13 +5,20 @@ namespace App\Services\MasterData;
 use App\Enums\LandlordStatus;
 use App\Enums\LandlordType;
 use App\Models\Landlord;
+use App\Models\LandlordBankChange;
+use App\Models\User;
+use App\Support\AuditContext;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /** Single entry point for creating and changing landlords (UI, CSV import and, later, MCP). */
 class LandlordService
 {
+    /** Set when the last save() parked a bank change for approval. */
+    public ?LandlordBankChange $pendingBankChange = null;
+
     /** @return array<string, mixed> */
     public function rules(?Landlord $landlord = null): array
     {
@@ -75,6 +82,14 @@ class LandlordService
             if ($landlord) {
                 unset($data['code']); // immutable
                 $data['status'] ??= $landlord->status->value;
+
+                // [RULE] A change to payout bank details does not take effect until a second person approves it.
+                $bank = array_intersect_key($data, array_flip(LandlordBankChange::FIELDS));
+                $data = array_diff_key($data, $bank);
+                if (array_filter($bank, fn ($value, $key) => (string) $value !== (string) $landlord->{$key}, ARRAY_FILTER_USE_BOTH) !== []) {
+                    $this->requestBankChange($landlord, $bank);
+                }
+
                 $landlord->update($data);
 
                 return $landlord;
@@ -84,6 +99,43 @@ class LandlordService
             $data['status'] ??= LandlordStatus::Active->value;
 
             return Landlord::create($data);
+        });
+    }
+
+    /** Park new bank details for approval. A newer request replaces one that is still pending. */
+    public function requestBankChange(Landlord $landlord, array $bank): LandlordBankChange
+    {
+        LandlordBankChange::where('landlord_id', $landlord->id)->where('status', 'pending')->get()
+            ->each->update(['status' => 'rejected', 'decided_at' => now(), 'decision_note' => 'Replaced by a newer request']);
+
+        $this->pendingBankChange = LandlordBankChange::create(array_merge($landlord->only(LandlordBankChange::FIELDS), $bank) + [
+            'landlord_id' => $landlord->id, 'status' => 'pending', 'requested_by' => auth()->id(),
+            'requested_source' => app(AuditContext::class)->source()->value,
+        ]);
+
+        return $this->pendingBankChange;
+    }
+
+    /** Approve or reject a pending change. The person deciding must not be the person who asked. */
+    public function decideBankChange(LandlordBankChange $change, User $by, bool $approve, ?string $note = null): LandlordBankChange
+    {
+        return DB::transaction(function () use ($change, $by, $approve, $note) {
+            $change = LandlordBankChange::whereKey($change->id)->lockForUpdate()->firstOrFail();
+
+            if ($change->status !== 'pending') {
+                throw ValidationException::withMessages(['change' => 'This request has already been decided.']);
+            }
+            if ($approve && $change->requested_by === $by->id) {
+                throw ValidationException::withMessages(['change' => 'Bank details must be approved by a second person, not by whoever entered them.']);
+            }
+
+            if ($approve) {
+                $change->landlord->update($change->only(LandlordBankChange::FIELDS));
+            }
+
+            $change->update(['status' => $approve ? 'approved' : 'rejected', 'decided_by' => $by->id, 'decided_at' => now(), 'decision_note' => $note]);
+
+            return $change;
         });
     }
 

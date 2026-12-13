@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\AttachmentType;
 use App\Models\Landlord;
+use App\Models\LandlordBankChange;
 use App\Services\MasterData\LandlordService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -40,6 +41,7 @@ class LandlordController extends Controller
     {
         return view('landlords.show', [
             'landlord' => $landlord->load(['properties.listings', 'attachments.uploader']),
+            'bankChange' => LandlordBankChange::where('landlord_id', $landlord->id)->where('status', 'pending')->with('requestedBy')->first(),
             'attachmentTypes' => [AttachmentType::LandlordId, AttachmentType::TradeLicence, AttachmentType::ManagementAgreement, AttachmentType::Other],
         ]);
     }
@@ -60,6 +62,16 @@ class LandlordController extends Controller
 
         $landlords->save($input, $landlord);
 
-        return redirect()->route('landlords.show', $landlord)->with('status', 'Landlord updated.');
+        return redirect()->route('landlords.show', $landlord)->with('status', $landlords->pendingBankChange
+            ? 'Landlord updated. The new bank details are waiting for a second person to approve them; payouts are on hold until then.'
+            : 'Landlord updated.');
+    }
+
+    public function decideBankChange(Request $request, LandlordBankChange $change, LandlordService $landlords): RedirectResponse
+    {
+        $approve = $request->input('decision') === 'approve';
+        $landlords->decideBankChange($change, $request->user(), $approve, $request->input('note'));
+
+        return back()->with('status', $approve ? 'Bank details approved and now in use.' : 'Bank detail change rejected.');
     }
 }

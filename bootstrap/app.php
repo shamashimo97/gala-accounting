@@ -1,5 +1,6 @@
 <?php
 
+use App\Exceptions\PeriodLockedException;
 use App\Http\Middleware\EnsureTwoFactorEnabled;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\SetUiAuditSource;
@@ -23,6 +24,11 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectUsersTo('/');
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // A posting into a locked period goes back to the form with the reason, not to an error page.
+        $exceptions->render(fn (PeriodLockedException $e, Request $request) => $request->expectsJson()
+            ? response()->json(['message' => $e->getMessage()], 422)
+            : back()->withInput()->withErrors(['period' => $e->getMessage()]));
+
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

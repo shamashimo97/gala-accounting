@@ -19,6 +19,17 @@
     </ol>
     <p class="px-4 pb-3 text-xs text-slate-500">S4 (channel payout) and S8 (payout to the landlord) are recorded per bank movement, so they may not appear against a single reservation.</p>
 
+    @can('record-payouts')
+        @if ($standing->contains('S2') && ! $standing->contains('S4'))
+            <form method="POST" action="{{ route('reservations.channel-payout', $reservation) }}" class="flex flex-wrap items-end gap-3 border-t border-slate-100 px-4 py-3">@csrf
+                <div class="w-40"><label class="label" for="cp_amount">Channel payout received</label><input class="input" id="cp_amount" name="amount" inputmode="decimal" required></div>
+                <div class="w-44"><label class="label" for="cp_date">Date in bank</label><input class="input" type="date" id="cp_date" name="date" value="{{ \App\Support\Dubai::today()->toDateString() }}" required></div>
+                <div class="w-52"><label class="label" for="cp_ref">Bank reference</label><input class="input" id="cp_ref" name="bank_reference" required></div>
+                <button class="btn btn-secondary">Record</button>
+            </form>
+        @endif
+    @endcan
+
     <table class="table">
         <thead><tr><th>Date</th><th>Stage</th><th>Gala Guests' books</th><th>Landlord's books</th></tr></thead>
         <tbody>

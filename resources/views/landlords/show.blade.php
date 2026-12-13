@@ -36,6 +36,24 @@
         </div>
     </div>
 
+    @if ($bankChange)
+        <div class="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="alert">
+            <p class="font-semibold">New payout bank details are waiting for approval. Payouts to this landlord are on hold until then.</p>
+            <p class="mt-1">Requested by {{ $bankChange->requestedBy?->name ?? $bankChange->requested_source }} on {{ \App\Support\Dubai::format($bankChange->created_at, 'd M Y H:i') }}:
+                {{ $bankChange->bank_account_name ?? '—' }} · {{ $bankChange->bank_name ?? '—' }} · <span class="font-mono">{{ $bankChange->bank_iban ?? '—' }}</span></p>
+            @can('approve-bank-changes')
+                <form method="POST" action="{{ route('landlords.bank-change', $bankChange) }}" class="mt-3 flex flex-wrap gap-2">@csrf
+                    @if ($bankChange->requested_by !== auth()->id())
+                        <button class="btn btn-primary" name="decision" value="approve">Approve new bank details</button>
+                    @else
+                        <span class="self-center">A second person has to approve what you entered.</span>
+                    @endif
+                    <button class="btn btn-secondary" name="decision" value="reject">Reject</button>
+                </form>
+            @endcan
+        </div>
+    @endif
+
     <div class="card overflow-hidden">
         <div class="card-header"><h2 class="card-title">Properties</h2></div>
         <table class="table">

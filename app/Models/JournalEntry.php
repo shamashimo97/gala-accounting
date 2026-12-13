@@ -41,6 +41,8 @@ class JournalEntry extends Model
         'S11' => 'Credit note',
         'S12' => 'VAT return paid',
         'S13' => 'Manual adjustment',
+        'EXP' => 'Company expense',
+        'PAY' => 'Supplier payment',
     ];
 
     public $timestamps = false;

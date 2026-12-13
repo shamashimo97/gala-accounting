@@ -23,6 +23,12 @@ class DocumentPdf
     /** @param  array<string, mixed>  $data */
     public function render(array $data): string
     {
+        return $this->renderHtml($this->html($data));
+    }
+
+    /** Any trusted HTML (statements use this too). */
+    public function renderHtml(string $html): string
+    {
         $cache = storage_path('framework/cache/dompdf');
         File::ensureDirectoryExists($cache);
 
@@ -36,7 +42,7 @@ class DocumentPdf
         $options->setChroot(resource_path('views'));
 
         $dompdf = new Dompdf($options);
-        $dompdf->loadHtml($this->html($data), 'UTF-8');
+        $dompdf->loadHtml($html, 'UTF-8');
         $dompdf->setPaper('A4');
         $dompdf->render();
 

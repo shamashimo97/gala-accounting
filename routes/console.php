@@ -9,3 +9,5 @@ Schedule::command('documents:convert --scheduled')->dailyAt('03:00')->timezone(c
 Schedule::command('hostaway:sync --scheduled')->dailyAt('02:00')->timezone(config('gala.timezone'))->withoutOverlapping()->onOneServer();
 // 03:30 the books are checked: every journal balances and every landlord's mirror holds.
 Schedule::command('ledger:verify')->dailyAt('03:30')->timezone(config('gala.timezone'))->withoutOverlapping()->onOneServer();
+// 06:00 recurring bills that fell due become draft expenses, waiting for their invoice.
+Schedule::command('expenses:recurring --scheduled')->dailyAt('06:00')->timezone(config('gala.timezone'))->withoutOverlapping()->onOneServer();

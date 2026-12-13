@@ -259,7 +259,7 @@ Built to Follow-up 4 (journal at every stage) as narrowed by Follow-up 5 (no lan
    `2610 VAT Accrued, Not Yet Invoiced` until the tax invoice is issued, then moves to `2600 Output VAT` on
    the tax invoice date (stage S3a). The ledger therefore ties to the VAT return by invoice date (Follow-up 5).
 
-### Decided here — please confirm the ones marked ⚠
+### Decided here — items 3 to 7 approved by Mazen on 2026-12-12 ("Approve Phase 5")
 
 3. ⚠ **VAT on the management fee in the landlord's books.** A registered landlord posts it to
    `1600 Input VAT on Management Fee` (recoverable); an unregistered one to `5610 VAT on Management Fee` (a cost).
@@ -301,6 +301,58 @@ Built to Follow-up 4 (journal at every stage) as narrowed by Follow-up 5 (no lan
     future-dated, open period only, and both books at once whenever client money is touched.
 17. **Opening balances / equity** accounts (`3000`, `3500`) exist for manual entries; nothing posts to them
     automatically.
+## Phase 6: company expenses, statements, payouts
+
+Scope follows `docs/specs/05-vat-fta-company-expenses.md`: expenses are Gala Guests' own costs only. There
+are no landlord or property expenses, and owner statements carry no expense columns.
+
+### Confirmed by Mazen on 2026-12-12 (tax and money)
+
+1. **Payable amount holds back expected deductions.** While a stay has reached its date of supply but is
+   still on a pro forma, the landlord's payable balance is what Gala holds less the expected management fee
+   (gross), the cleaning fee (when Gala recovers it) and the government fees of that stay. Once the tax
+   invoices are issued those amounts have really left client money and nothing is held back.
+2. **A registered landlord's guest VAT is shown separately and paid out.** It is part of the landlord's
+   balance and theirs to declare. The statement shows it in its own column.
+3. **A company expense is recorded on the supplier's invoice date.** If that month is already locked it is
+   posted on the day it is entered, and the invoice date stays on the journal.
+
+### Decided here (no tax effect)
+
+4. **Draft, then posted.** A draft posts nothing and can be edited or discarded. A posted expense cannot be
+   edited or deleted, only reversed (opposite entries, dated today, reason required).
+5. **[RULE] No posting without the supplier's invoice attached**, plus its number and date.
+6. **[RULE] Recoverable input VAT needs a valid tax invoice**: the supplier must have a TRN on file. VAT that
+   is not 5% of the net (5 fils tolerance per line) is refused at entry.
+7. **[RULE] Duplicate guard**: the same invoice number (ignoring case, spaces and punctuation) from the same
+   supplier, or from any supplier record with the same TRN, is refused unless the earlier one was reversed.
+8. **VAT treatments and tax codes**: standard recoverable `P-SR` (Dr expense, Dr 1300), standard not
+   recoverable `P-SR-NR` (VAT added to the cost), zero-rated `P-ZR`, exempt `P-EX`, out of scope `P-OS`,
+   reverse charge on imported services `P-RC` and goods `P-IMG` (Dr 1310, Cr 2210 `RC-OUT`; the supplier is
+   owed the net only). Reverse charge requires a supplier outside the UAE. These codes are provisional
+   until the FAF mapping is signed off (open item).
+9. **Foreign currency**: the AED rate is typed in by the person booking it (UAE Central Bank rate for the
+   invoice date). No rate feed.
+10. **Reading uploaded invoices automatically (OCR) is not built.** It needs an AI service key that is not
+    set up. The form is manual; the attachment is still mandatory.
+11. **Recurring bills** create a draft when due (`expenses:recurring`, daily 06:00 Dubai). The draft still
+    needs the real invoice before it can be posted.
+12. **Statements are built from the landlord's ledger**, never from documents, so they cannot disagree with
+    it. Building one fails loudly if opening + owner share + adjustments − payouts ≠ closing.
+13. **Statement life cycle**: draft (live) → final (figures frozen, hashed, PDF stored, S7 memo in both
+    books; only after the month has ended) → locked (locks that landlord-month). A final statement can be
+    reopened with a reason; a locked one cannot. A final statement whose month has since changed cannot be
+    locked until it is reopened and finalised again.
+14. **[RULE] Payouts**: proof of transfer is mandatory; the amount cannot exceed the payable balance unless
+    a super admin overrides it with a reason (kept on the payout); refused while the landlord's mirror
+    check fails, while no bank details are on file, or while a bank-detail change is waiting.
+    The system only records payouts. The transfer itself is always made by a person in the bank.
+15. **Bank-detail changes need a second person.** Changing a landlord's payout bank details parks the new
+    values; someone other than whoever entered them (accountant or super admin) approves or rejects.
+16. **A channel payout (S4) is recorded once per reservation**; government fees paid over (S6) cannot exceed
+    what is held in 2100.
+17. **Not in this phase**: VAT return (VAT201) summaries, the FTA audit file and the filing workflow from
+    spec 05. They are planned with Phase 7 (reconciliation and audit pack).
 ## Queued specs (received 2026-12-11)
 
 | Spec | File | Applies to |

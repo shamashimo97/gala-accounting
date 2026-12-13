@@ -9,6 +9,7 @@ use App\Http\Controllers\ConversionController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DiscrepancyController;
 use App\Http\Controllers\DocumentController;
+use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\FeeAgreementController;
 use App\Http\Controllers\HostawayWebhookController;
 use App\Http\Controllers\ImportController;
@@ -16,12 +17,15 @@ use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\LandlordController;
 use App\Http\Controllers\LedgerController;
 use App\Http\Controllers\ListingController;
+use App\Http\Controllers\PayoutController;
 use App\Http\Controllers\PeriodLockController;
 use App\Http\Controllers\PropertyController;
 use App\Http\Controllers\ReservationController;
 use App\Http\Controllers\SecurityController;
 use App\Http\Controllers\SettingsController;
+use App\Http\Controllers\StatementController;
 use App\Http\Controllers\StyleguideController;
+use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\SyncController;
 use App\Http\Controllers\UserController;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -124,6 +128,50 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/ledger/trial-balance', [LedgerController::class, 'trialBalance'])->name('ledger.trial-balance');
         Route::get('/ledger/accounts/{account}', [LedgerController::class, 'account'])->name('ledger.account');
         Route::get('/ledger/landlords/{landlord}', [LedgerController::class, 'landlord'])->name('ledger.landlord');
+        // Company expenses and suppliers
+        Route::get('/suppliers', [SupplierController::class, 'index'])->name('suppliers.index');
+        Route::get('/expenses', [ExpenseController::class, 'index'])->name('expenses.index');
+        Route::get('/expenses/recurring', [ExpenseController::class, 'recurring'])->name('expenses.recurring');
+        Route::middleware('can:manage-expenses')->group(function () {
+            Route::get('/suppliers/create', [SupplierController::class, 'create'])->name('suppliers.create');
+            Route::post('/suppliers', [SupplierController::class, 'store'])->name('suppliers.store');
+            Route::get('/suppliers/{supplier}/edit', [SupplierController::class, 'edit'])->name('suppliers.edit');
+            Route::put('/suppliers/{supplier}', [SupplierController::class, 'update'])->name('suppliers.update');
+            Route::get('/expenses/create', [ExpenseController::class, 'create'])->name('expenses.create');
+            Route::post('/expenses', [ExpenseController::class, 'store'])->name('expenses.store');
+            Route::post('/expenses/recurring', [ExpenseController::class, 'storeRecurring'])->name('expenses.recurring.store');
+            Route::post('/expenses/recurring/{rule}/toggle', [ExpenseController::class, 'toggleRecurring'])->name('expenses.recurring.toggle');
+            Route::get('/expenses/{expense}/edit', [ExpenseController::class, 'edit'])->name('expenses.edit');
+            Route::put('/expenses/{expense}', [ExpenseController::class, 'update'])->name('expenses.update');
+            Route::delete('/expenses/{expense}', [ExpenseController::class, 'destroy'])->name('expenses.destroy');
+            Route::post('/expenses/{expense}/attach', [ExpenseController::class, 'attach'])->name('expenses.attach');
+            Route::post('/expenses/{expense}/post', [ExpenseController::class, 'post'])->name('expenses.post');
+            Route::post('/expenses/{expense}/pay', [ExpenseController::class, 'pay'])->name('expenses.pay');
+            Route::post('/expenses/{expense}/reverse', [ExpenseController::class, 'reverse'])->name('expenses.reverse');
+        });
+        Route::get('/expenses/{expense}', [ExpenseController::class, 'show'])->name('expenses.show');
+
+        // Owner statements
+        Route::get('/statements', [StatementController::class, 'index'])->name('statements.index');
+        Route::get('/statements/{landlord}/{period}', [StatementController::class, 'show'])->name('statements.show')->where('period', '\d{4}-\d{2}');
+        Route::get('/statements/{statement}/pdf', [StatementController::class, 'pdf'])->name('statements.pdf');
+        Route::middleware('can:manage-statements')->group(function () {
+            Route::post('/statements/{statement}/finalise', [StatementController::class, 'finalise'])->name('statements.finalise');
+            Route::post('/statements/{statement}/reopen', [StatementController::class, 'reopen'])->name('statements.reopen');
+            Route::post('/statements/{statement}/lock', [StatementController::class, 'lock'])->name('statements.lock');
+        });
+
+        // Payouts and bank movements
+        Route::get('/payouts', [PayoutController::class, 'index'])->name('payouts.index');
+        Route::middleware('can:record-payouts')->group(function () {
+            Route::get('/payouts/{landlord}/create', [PayoutController::class, 'create'])->name('payouts.create');
+            Route::post('/payouts/{landlord}', [PayoutController::class, 'store'])->name('payouts.store');
+            Route::post('/payouts/{payout}/reverse', [PayoutController::class, 'reverse'])->name('payouts.reverse');
+            Route::post('/bank/govt-fees', [PayoutController::class, 'remitGovtFees'])->name('bank.govt-fees');
+            Route::post('/reservations/{reservation}/channel-payout', [PayoutController::class, 'channelReceipt'])->name('reservations.channel-payout');
+        });
+        Route::post('/landlord-bank-changes/{change}', [LandlordController::class, 'decideBankChange'])->name('landlords.bank-change')->middleware('can:approve-bank-changes');
+
         Route::get('/conversions', [ConversionController::class, 'index'])->name('conversions.index');
         Route::get('/conversions/export', [ConversionController::class, 'export'])->name('conversions.export');
         Route::post('/conversions/run', [ConversionController::class, 'run'])->name('conversions.run')->middleware('can:issue-documents');

@@ -9,6 +9,7 @@ use App\Models\PeriodLock;
 use App\Services\PeriodLocks;
 use App\Support\AuditContext;
 use App\Support\Money;
+use App\Support\Sequence;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use LogicException;
@@ -210,7 +211,7 @@ class JournalPairService
         }
 
         $prefix = ($landlord?->code ?? 'GG').($kind === JournalEntry::MEMO ? '-MEMO' : '-JE');
-        $number = $this->next($prefix);
+        $number = Sequence::next($prefix);
 
         $entry = JournalEntry::create([
             'book' => $book,
@@ -256,14 +257,6 @@ class JournalPairService
         }
 
         return $entry;
-    }
-
-    private function next(string $series): int
-    {
-        DB::table('journal_counters')->insertOrIgnore(['series' => $series, 'last_number' => 0]);
-        DB::table('journal_counters')->where('series', $series)->update(['last_number' => DB::raw('last_number + 1')]);
-
-        return (int) DB::table('journal_counters')->where('series', $series)->value('last_number');
     }
 
     /** Drop zero lines, reject malformed ones, and merge nothing: every line stays as given. */
