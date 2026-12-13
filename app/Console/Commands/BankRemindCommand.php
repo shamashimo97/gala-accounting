@@ -12,6 +12,7 @@ use App\Services\Bank\BankCycles;
 use App\Services\Settings;
 use App\Support\AuditContext;
 use App\Support\Dubai;
+use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Mail;
 
@@ -34,11 +35,12 @@ class BankRemindCommand extends Command
         $due = BankCycle::whereNull('uploaded_at')->where('status', BankCycle::AWAITING)->whereDate('to_date', '<=', $today->toDateString())
             ->whereHas('account', fn ($q) => $q->where('active', true))->with('account')->orderBy('to_date')->get()
             ->map(function (BankCycle $cycle) use ($today, $grace) {
-                $late = (int) $cycle->to_date->startOfDay()->diffInDays($today->startOfDay());
+                // Calendar days, both sides as plain dates: the cycle's dates carry no time zone.
+                $late = (int) CarbonImmutable::parse($cycle->to_date->toDateString())->diffInDays(CarbonImmutable::parse($today->toDateString()));
                 $cycle->days_late = $late;
                 $cycle->overdue = $late > $grace;
                 // Once on the end date (or the first run after it), once when it turns overdue.
-                $cycle->remind = $cycle->reminded_at === null || ($cycle->overdue && Dubai::format($cycle->reminded_at, 'Y-m-d') <= $cycle->to_date->addDays($grace)->toDateString());
+                $cycle->remind = $cycle->reminded_at === null || ($cycle->overdue && Dubai::format($cycle->reminded_at, 'Y-m-d') <= CarbonImmutable::parse($cycle->to_date->toDateString())->addDays($grace)->toDateString());
 
                 return $cycle;
             })->where('remind', true)->values();
