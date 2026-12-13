@@ -21,7 +21,8 @@ invoices each landlord for its management fee, per booking.
 | 6 | Company expenses with VAT treatments, suppliers, recurring bills; owner statements (draft, final, locked) built from the ledger; payouts with proof, hold-back and override; second approval for bank details | Built, 155 tests passing in total. Approved |
 | 7a | Reconciliation: 8 checks nightly and on demand, channel payout and bank statement imports (CSV, MT940), discrepancy blocking of conversion and period locks, one-click audit pack, Gala Guests' VAT201 figures with tie-out | Approved |
 | 7b | VAT filing workflow (draft → reviewed → ready → filed → paid, filing locks the quarter), adjustments, landlord VAT returns and packs, FTA audit file with validator, EmaraTax filing sheet, registration watch, deadline reminders | Built, 171 tests passing in total. Waiting for approval |
-| 8 | MCP server | Not started |
+| FU6 | Bank module: accounts, three cycles a month, statement upload (CSV, XLSX, PDF, MT940, CAMT.053) with mapping wizard, expected movements register, matching with variances, match review, missing money, reconciliation statement PDF/XLSX, reports in the audit pack, reminders. Demo: `php artisan db:seed --class=BankDemoSeeder` | Built, 198 tests passing in total. Waiting for approval |
+| 8 | MCP server (incl. the bank tools of spec 06 §9) | Not started |
 | 9 | Backfill | Not started |
 | 10 | Scheduler, digest, deploy to Forge (`ss-2-mira-test`) | Not started |
 

@@ -469,6 +469,74 @@ taxed, numbered or how the fee is calculated, so nothing was asked. Items marked
     range, because dates are stored with a time. Affected the VAT figures, the audit pack, landlord statement
     lines and two list filters. MySQL (production) was not affected. Ranges now include the whole last day,
     and a test covers an invoice issued on 31 December.
+## Follow-up 6: bank statements, expected payouts, reconciliation
+
+Spec: `docs/specs/06-bank-statements-expected-payouts-reconciliation.md`. Built on the existing ledger,
+payouts, expenses and VAT services; nothing was rebuilt. The older "Reconciliation → Bank statement"
+import still works for lines that have no bank account; the nightly check reads both.
+
+### Confirmed by Mazen on 2026-12-13
+
+1. **Separate bank accounts**: one client money account (GL 1000) and one operating account (GL 1010);
+   more accounts get 1020 and up.
+2. **AI features are built and switched off.** They run only when the setting `bank_ai_enabled` is on
+   **and** `ANTHROPIC_API_KEY` is in `.env`. AI never confirms a match: its confidence is capped at 94,
+   below the auto-suggest threshold.
+3. **Bank module first, MCP later.** Every action lives in a service (`App\Services\Bank\*`), so the Phase 8
+   MCP tools of spec 06 §9 are thin wrappers. No MCP tool exists yet. Unlock will not be exposed.
+
+### Decided here — ⚠ items touch tax or money and need your confirmation
+
+4. **Nothing posts until a person confirms.** Confidence ≥ 95 (setting) marks a line "suggested"; below that
+   the suggestion is stored and the line stays unmatched. Bulk confirm only takes suggested lines.
+5. **Payments a person already recorded** (landlord payout, supplier payment, FTA payment) become link-only
+   expectations: confirming ties the bank line to the existing journal and posts nothing. Unmatching leaves
+   the recording in place.
+6. **Expectations nobody recorded post on confirm, dated the bank value date.**
+7. **Channel payouts**: the matched part is the ledger's expected net. Every difference is its own variance
+   with its own journal and a required note: bank charges → 6080, FX difference → 6810, short payment,
+   over-payment, OTA adjustment and chargeback → 6900 (per channel).
+8. ⚠ **Variances stay in Gala's books.** A short payment or OTA adjustment is not passed on to the
+   landlord's revenue or statement. If an OTA resolution should reduce what the landlord receives, that is
+   a different treatment and needs your decision.
+9. ⚠ **Money received before the date of supply** posts as an advance: Dr bank / Cr 1100 OTA Receivable.
+   No VAT and no revenue until the invoice converts.
+10. ⚠ **Refunds to a channel or guest** post to 1100 OTA Receivable until the credit note is issued.
+11. ⚠ **Write-off of a channel payout**: Dr 6900 / Cr 1100. VAT already declared is not touched (no bad
+    debt relief is claimed).
+12. ⚠ **Bank charges on the client money account** are posted as Gala's expense (6080), which leaves the
+    client account short by that amount until Gala tops it up from operating. The segregation check shows it.
+13. ⚠ **Government fees (Tourism Dirham etc.)** may be paid from either account (`account_type = any`).
+14. ⚠ **Opening balance**: Dr bank / Cr 3900 Opening Balances. A client money opening balance is not split
+    per landlord; if money is already held for landlords on day one it needs an opening journal per landlord.
+15. **Segregation**: the client money account refuses company expenses and "other" explanations. A transfer
+    to operating is allocated first-in-first-out to the management fees earned, and is refused if it would
+    leave less in the account than is held for landlords.
+16. **Transfers between own accounts** are one journal linked to both bank lines. If the other statement is
+    not uploaded yet, an expectation waits for it.
+17. **Suspense (1900)** is allowed only while the cycle is open and blocks the lock.
+18. **Unmatch** needs a reason and an open cycle. It reverses the journals at their original date (never
+    deletes), keeps the old match rows as history and reopens the expectation.
+19. **A cycle with no movement** is closed by a person confirming that the closing balance equals the
+    balance brought forward (⚠ confirm you are happy with this instead of an empty upload).
+20. **Lock rules**: every line matched or explained, no suspense, statement balances continuous and equal to
+    the ledger. A month cannot be locked until all three cycles of every account are locked. Unlock is Owner
+    only, with a reason, and is written to the audit log.
+21. **Foreign currency accounts**: lines are stored in AED at the rate entered for the upload, with the
+    original amount beside them. One rate per upload.
+22. **Missing money**: overdue after 35 days for Expedia, 10 days for the others (settings). ⚠ These are the
+    same ageing thresholds still open with the tax agent / accountant.
+23. **Original statement files** are stored unchanged with their SHA-256; the same file cannot be committed
+    twice, and overlapping statements import only lines not already there.
+24. ⚠ **When AI is switched on**, statement PDFs and line descriptions are sent to the Anthropic API. Server-side
+    refusal fallbacks are not configured; a refusal simply leaves the line for a person.
+25. **Reminders**: one email to Accountants and the Owner on the day a cycle ends, one more when it becomes
+    overdue (3 days, setting). The Today tile and the nightly reconciliation show the same cycles.
+26. **Demo data**: `php artisan db:seed --class=BankDemoSeeder`. Refuses production and any database that
+    already has reservations or bank accounts.
+27. **Bug fixed along the way**: the landlord test factory could produce a company name with a comma, which
+    made two VAT audit-file tests fail at random.
+
 ## Queued specs (received 2026-12-11)
 
 | Spec | File | Applies to |
@@ -515,5 +583,9 @@ rest of the design system come with the restyle after Phase 4.
 - Each property's fee percent, fee basis and VAT mode. ShimyOps "Revenue Share 95%" converts to a 5% fee,
   which does not match the standard 18–20%; every imported agreement is flagged for human confirmation.
 - The section 11 compliance switches (tax agent).
+- Follow-up 6 items 8 to 14, 19, 22 and 24 (⚠): variances kept in Gala's books, advances and refunds against
+  OTA Receivable, write-off without VAT relief, bank charges on the client account, which account pays
+  government fees, the client money opening balance, the "no movement" confirmation, ageing thresholds, and
+  sending statements to the Anthropic API when AI is on.
 - Phase 7b items 6, 13 and 15 (⚠): excess recoverable tax carried forward or refunded, which guest charges
   count towards a landlord's registration threshold, and the FAF tax codes and customer country.
