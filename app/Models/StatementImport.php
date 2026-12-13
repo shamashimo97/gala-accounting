@@ -17,7 +17,12 @@ class StatementImport extends Model
 
     protected function casts(): array
     {
-        return ['from_date' => 'date', 'to_date' => 'date'];
+        return ['from_date' => 'date', 'to_date' => 'date', 'opening_balance' => 'decimal:2', 'closing_balance' => 'decimal:2', 'preview' => 'array', 'confirmed_at' => 'datetime'];
+    }
+
+    public function bankAccount(): BelongsTo
+    {
+        return $this->belongsTo(BankAccount::class);
     }
 
     public function channel(): BelongsTo

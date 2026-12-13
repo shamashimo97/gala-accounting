@@ -18,6 +18,11 @@ class Account extends Model
     // The two accounts the mirror rule is about.
     public const CLIENT_MONEY = '2000';
 
+    /** The bank account that holds landlords' money, and the one that holds Gala Guests' own. */
+    public const BANK_CLIENT = '1000';
+
+    public const BANK_OPERATING = '1010';
+
     public const DUE_FROM_GALA = '1500';
 
     protected $guarded = [];

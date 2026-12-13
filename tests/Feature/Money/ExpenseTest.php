@@ -99,7 +99,7 @@ class ExpenseTest extends TestCase
         // Paying it clears the payable from the bank.
         app(ExpenseService::class)->pay($expense, '2026-12-05', 'TRF-881');
         $this->assertSame('0.00', $this->bal('2400'));
-        $this->assertSame('-1050.00', $this->bal('1000'));
+        $this->assertSame('-1050.00', $this->bal('1010'));
         $this->assertSame('50.00', $this->bal('1300'));
         $this->assertSame([], app(LedgerReports::class)->integrityProblems());
     }

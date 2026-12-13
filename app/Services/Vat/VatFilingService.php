@@ -208,12 +208,12 @@ class VatFilingService
             throw ValidationException::withMessages(['amount' => 'The payment is the payable tax of this return: '.Money::format($return->payable).'.']);
         }
 
-        return DB::transaction(function () use ($return, $data, $amount, $proof, $by) {
+        return DB::transaction(function () use ($return, $data, $amount, $proof, $by, $input) {
             $entry = null;
 
             if ($return->entity_type === VatReturn::GALA) {
                 $entry = $this->journals->postGala($data['paid_on'], 'S12', "VAT return {$return->period} paid to the FTA, reference {$data['payment_reference']}",
-                    [J::dr('2300', $amount), J::cr('1000', $amount)], ['source_type' => 'vat_return', 'source_id' => $return->id]);
+                    [J::dr('2300', $amount), J::cr($input['bank'] ?? Account::BANK_OPERATING, $amount)], ['source_type' => 'vat_return', 'source_id' => $return->id]);
             }
             if ($proof) {
                 $this->attachments->store($proof, $return, AttachmentType::VatPaymentProof);

@@ -35,9 +35,14 @@ class StatementImporter
         'description' => ['description', 'details', 'narrative', 'narration', 'particulars', 'guest', 'guest name', 'type'],
         'debit' => ['debit', 'debits', 'withdrawal', 'withdrawals', 'money out', 'debit amount'],
         'credit' => ['credit', 'credits', 'deposit', 'deposits', 'money in', 'credit amount'],
+        'balance' => ['balance', 'running balance', 'closing balance', 'available balance', 'ledger balance', 'balance (aed)'],
+        'value_date' => ['value date', 'val date', 'value dt'],
     ];
 
     private const DATE_FORMATS = ['Y-m-d', 'd/m/Y', 'd-m-Y', 'd.m.Y', 'd M Y', 'd-M-Y', 'd-M-y', 'Y/m/d', 'd/m/y'];
+
+    /** The column headings of the last table read, for the mapping form. @var list<string> */
+    public array $lastHeader = [];
 
     public function __construct(private BankMatcher $matcher, private MoneyMovements $money) {}
 
@@ -216,7 +221,7 @@ class StatementImporter
      * @param  list<string>  $required
      * @return list<array<string, mixed>>
      */
-    private function csvRows(UploadedFile $file, array $required, array $options, array $either = []): array
+    public function csvRows(UploadedFile $file, array $required, array $options, array $either = []): array
     {
         if ($file->getSize() > 10 * 1024 * 1024) {
             throw ValidationException::withMessages(['file' => 'The file is larger than 10 MB.']);
@@ -227,36 +232,69 @@ class StatementImporter
         rewind($handle);
         $delimiter = substr_count($first, ';') > substr_count($first, ',') ? ';' : (substr_count($first, "\t") > substr_count($first, ',') ? "\t" : ',');
 
-        $header = null;
-        $rows = [];
-        $line = 0;
+        $table = [];
 
         try {
             while (($cells = fgetcsv($handle, null, $delimiter, '"', '')) !== false) {
-                $line++;
-                if ($cells === [null] || trim(implode('', $cells)) === '') {
-                    continue;
-                }
-                if ($header === null) {
-                    $header = array_map(fn ($h) => strtolower(trim(preg_replace('/^\xEF\xBB\xBF/', '', (string) $h))), $cells);
-                    $map = $this->columnMap($header, $required, $options['columns'] ?? [], $either);
-
-                    continue;
-                }
-
-                $row = ['_line' => $line, '_raw' => array_combine(array_slice($header, 0, count($cells)), array_slice($cells, 0, count($header))), '_date_format' => $options['date_format'] ?? null];
-                foreach ($map as $field => $index) {
-                    $row[$field] = $cells[$index] ?? null;
-                }
-                $rows[] = $row;
+                $table[] = $cells;
             }
         } finally {
             fclose($handle);
         }
 
+        return $this->tableRows($table, $required, $options, $either);
+    }
+
+    /**
+     * Rows of cells (from a CSV or a spreadsheet) into rows keyed by field name. With `find_header` the
+     * heading row is looked for below any lines the bank prints above the table.
+     *
+     * @param  list<list<mixed>>  $table
+     * @return list<array<string, mixed>>
+     */
+    public function tableRows(array $table, array $required, array $options, array $either = []): array
+    {
+        $header = null;
+        $rows = [];
+        $clean = fn (array $cells) => array_map(fn ($h) => strtolower(trim(preg_replace('/^\xEF\xBB\xBF/', '', (string) $h))), $cells);
+        $start = 0;
+
+        if ($options['find_header'] ?? false) {
+            foreach (array_slice($table, 0, 40, true) as $i => $cells) {
+                try {
+                    $this->columnMap($clean($cells), $required, $options['columns'] ?? [], $either);
+                    $start = $i;
+                    break;
+                } catch (ValidationException) {
+                    continue;
+                }
+            }
+        }
+
+        foreach ($table as $i => $cells) {
+            $line = $i + 1;
+            if ($i < $start || $cells === [null] || trim(implode('', array_map('strval', $cells))) === '') {
+                continue;
+            }
+            if ($header === null) {
+                $header = $clean($cells);
+                $map = $this->columnMap($header, $required, $options['columns'] ?? [], $either);
+
+                continue;
+            }
+
+            $row = ['_line' => $line, '_raw' => array_combine(array_slice($header, 0, count($cells)), array_slice($cells, 0, count($header))), '_date_format' => $options['date_format'] ?? null];
+            foreach ($map as $field => $index) {
+                $row[$field] = $cells[$index] ?? null;
+            }
+            $rows[] = $row;
+        }
+
         if ($header === null) {
             throw ValidationException::withMessages(['file' => 'The file is empty.']);
         }
+
+        $this->lastHeader = $header;
 
         return $rows;
     }
@@ -318,7 +356,7 @@ class StatementImporter
     }
 
     /** SWIFT MT940: each :61: line is a movement, the :86: after it is its description. */
-    private function mt940Rows(string $text): array
+    public function mt940Rows(string $text): array
     {
         $out = [];
         $lines = preg_split('/\r\n|\r|\n/', $text);
@@ -348,7 +386,7 @@ class StatementImporter
         return $out;
     }
 
-    private function date(mixed $value, int $line, ?string $preferred = null): string
+    public function date(mixed $value, int $line, ?string $preferred = null): string
     {
         $value = trim((string) $value);
         $formats = $preferred === 'mdy' ? ['m/d/Y', 'm/d/y', ...self::DATE_FORMATS] : self::DATE_FORMATS;
@@ -368,7 +406,7 @@ class StatementImporter
     }
 
     /** Amount in fils, or null when the cell is empty or not a number. Handles 1,234.56, 1.234,56, (50.00) and AED prefixes. */
-    private function amount(mixed $value): ?int
+    public function amount(mixed $value): ?int
     {
         $text = trim((string) $value);
         $negative = str_starts_with($text, '(') || str_starts_with($text, '-') || str_ends_with($text, '-');

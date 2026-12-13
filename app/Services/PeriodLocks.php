@@ -72,6 +72,12 @@ class PeriodLocks
                     : "Period {$period} cannot be locked: {$blocking} open high-severity discrepancies have to be resolved or accepted first."]);
             }
 
+            // [RULE] A month is locked only when every statement cycle of every bank account in it is locked.
+            $cycles = app(Bank\BankCycles::class)->monthBlockers($period);
+            if ($cycles !== []) {
+                throw ValidationException::withMessages(['period' => "Period {$period} cannot be locked: these bank cycles are not locked yet: ".implode(', ', $cycles).'.']);
+            }
+
             return PeriodLock::create([
                 'period' => $period,
                 'entity_type' => $entityType,

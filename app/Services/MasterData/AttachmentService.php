@@ -13,7 +13,7 @@ class AttachmentService
 {
     public const MAX_KILOBYTES = 15360; // 15 MB
 
-    public const EXTENSIONS = ['pdf', 'jpg', 'jpeg', 'png', 'heic', 'xlsx', 'csv', 'eml'];
+    public const EXTENSIONS = ['pdf', 'jpg', 'jpeg', 'png', 'heic', 'xlsx', 'csv', 'eml', 'txt', 'xml', 'sta'];
 
     public function store(UploadedFile $file, Model $target, AttachmentType $type): Attachment
     {

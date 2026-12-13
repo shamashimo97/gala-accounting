@@ -1,0 +1,151 @@
+<?php
+
+namespace Tests\Feature\Bank;
+
+use App\Models\AuditLog;
+use App\Models\BankCycle;
+use App\Models\BankLine;
+use App\Models\JournalEntry;
+use App\Models\Reservation;
+use App\Services\PeriodLocks;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
+use Tests\TestCase;
+
+class BankCycleTest extends TestCase
+{
+    use BuildsBank, RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->setUpBank();
+    }
+
+    private function refuses(callable $action, string $message): void
+    {
+        try {
+            $action();
+            $this->fail("Expected a refusal containing \"{$message}\".");
+        } catch (ValidationException $e) {
+            $this->assertStringContainsString($message, collect($e->errors())->flatten()->implode(' '));
+        }
+    }
+
+    private function check(BankCycle $cycle, string $key): array
+    {
+        return collect($this->cycles()->report($cycle->fresh())['checks'])->firstWhere('key', $key);
+    }
+
+    public function test_a_cycle_cannot_be_locked_with_unexplained_lines_or_anything_left_in_suspense(): void
+    {
+        $this->stay(9001);
+        $this->at('2026-10-11 09:00');
+        $this->upload($this->client, '0.00', [['2026-10-07', 'AIRBNB HM9001', 'TT1', '2006.00'], ['2026-10-09', 'CASH DEPOSIT', 'CD-1', '500.00']]);
+        $cycle = $this->cycle($this->client, '2026-10', 1);
+
+        // [RULE] Every line matched or explained.
+        $this->refuses(fn () => $this->cycles()->lock($cycle, $this->accountant), 'cannot be locked');
+        $this->assertFalse($this->check($cycle, 'matched')['ok']);
+
+        $this->matching()->confirm($this->line($this->client, '2006.00'), null, $this->accountant);
+        $deposit = $this->line($this->client, '500.00');
+        $this->matching()->confirm($deposit, ['explanations' => [['category' => 'suspense', 'note' => 'Unknown cash deposit, asking the bank']]], $this->accountant);
+
+        // [RULE] Suspense is allowed while the cycle is open, never in a locked one.
+        $this->assertSame(['-500.00', 'SUSP'], [$this->gl('1900'), JournalEntry::where('stage', 'SUSP')->sole()->stage]);
+        $this->assertSame([true, false], [$this->check($cycle, 'matched')['ok'], $this->check($cycle, 'suspense')['ok']]);
+        $this->assertSame(BankCycle::REVIEW, $cycle->fresh()->status);
+        $this->refuses(fn () => $this->cycles()->lock($cycle->fresh(), $this->accountant), 'suspense');
+
+        // Cleared: the deposit was the landlord topping up their account.
+        $this->matching()->unmatch($deposit, 'The bank confirmed the sender', $this->accountant);
+        $landlord = Reservation::where('hostaway_reservation_id', 9001)->sole()->property()->landlord;
+        $this->matching()->confirm($deposit->fresh(), ['explanations' => [['category' => 'owner_contribution', 'landlord_id' => $landlord->id, 'note' => 'Top-up for maintenance']]], $this->accountant);
+
+        $this->assertSame('0.00', $this->gl('1900'));
+        $this->assertTrue($this->check($cycle, 'mirror')['ok']); // Gala's Client Money = the landlord's Due from Gala Guests
+        $locked = $this->cycles()->lock($cycle->fresh(), $this->accountant);
+        $this->assertSame([BankCycle::LOCKED, $this->accountant->id], [$locked->status, $locked->locked_by]);
+    }
+
+    public function test_a_month_of_three_cycles_is_uploaded_matched_reconciled_to_zero_and_locked_in_order(): void
+    {
+        $this->stay(9001);
+        $this->stay(9002, arrive: '2026-10-14', leave: '2026-10-18');
+        $this->stay(9003, arrive: '2026-10-24', leave: '2026-10-28');
+
+        $statements = [
+            1 => ['2026-10-11 09:00', '0.00', [['2026-10-07', 'AIRBNB HM9001', 'TT1', '2006.00']]],
+            2 => ['2026-10-21 09:00', '2006.00', [['2026-10-16', 'AIRBNB HM9002', 'TT2', '2006.00']]],
+            3 => ['2026-11-01 09:00', '4012.00', [['2026-10-26', 'AIRBNB HM9003', 'TT3', '2006.00'], ['2026-10-31', 'ACCOUNT MAINTENANCE FEE', '', '-10.00']]],
+        ];
+
+        foreach ($statements as $number => [$when, $opening, $lines]) {
+            $this->at($when);
+            $this->upload($this->client, $opening, $lines, "client-c{$number}.csv");
+            $this->matching()->confirmMany(BankLine::where('status', 'suggested')->get(), $this->accountant);
+        }
+        $this->matching()->confirm($this->line($this->client, '-10.00'), ['explanations' => [['category' => 'bank_charges', 'note' => 'Maintenance fee']]], $this->accountant);
+
+        // [RULE] A cycle is locked only after the one before it.
+        $this->refuses(fn () => $this->cycles()->lock($this->cycle($this->client, '2026-10', 2), $this->accountant), 'cannot be locked');
+        $this->assertFalse($this->check($this->cycle($this->client, '2026-10', 2), 'previous')['ok']);
+
+        // [RULE] The month cannot be locked until every cycle of every account is.
+        $this->refuses(fn () => app(PeriodLocks::class)->lock('2026-10', $this->owner), 'bank cycles are not locked yet');
+
+        foreach ([1, 2, 3] as $number) {
+            $cycle = $this->cycle($this->client, '2026-10', $number);
+            $report = $this->cycles()->report($cycle);
+            $this->assertTrue($report['ok'], json_encode(collect($report['checks'])->where('ok', false)->values()));
+            $this->cycles()->lock($cycle, $this->accountant);
+        }
+
+        // Opening = prior closing, closing = statement closing, bank = ledger to the fil.
+        $third = $this->cycle($this->client, '2026-10', 3);
+        $figures = $this->cycles()->report($third)['figures'];
+        $this->assertSame([401200, 600800, 600800], [$figures['opening'], $figures['closing'], $figures['statement_closing']]);
+        $this->assertSame('6008.00', $this->gl('1000'));
+
+        // The operating account had no movement, but its cycles still have to be closed: a person confirms there was no movement.
+        $this->refuses(fn () => app(PeriodLocks::class)->lock('2026-10', $this->owner), 'ENBD Operating');
+        $this->refuses(fn () => $this->cycles()->confirmNoMovement($this->cycle($this->operating, '2026-10', 1), '9000.00', $this->accountant), 'has to equal the balance brought forward');
+        foreach ([1, 2, 3] as $number) {
+            $cycle = $this->cycles()->confirmNoMovement($this->cycle($this->operating, '2026-10', $number), '10000.00', $this->accountant);
+            $this->cycles()->lock($cycle, $this->accountant);
+        }
+
+        app(PeriodLocks::class)->lock('2026-10', $this->owner);
+        $this->assertTrue(app(PeriodLocks::class)->isLocked('2026-10-15'));
+        $this->assertSame(6, AuditLog::where('event', 'bank_cycle.locked')->count());
+    }
+
+    public function test_a_locked_cycle_is_read_only_and_only_the_owner_unlocks_it_with_a_reason(): void
+    {
+        $this->stay(9001);
+        $this->at('2026-10-11 09:00');
+        $this->upload($this->client, '0.00', [['2026-10-07', 'AIRBNB HM9001', 'TT1', '2006.00']]);
+        $line = $this->line($this->client, '2006.00');
+        $this->matching()->confirm($line, null, $this->accountant);
+        $cycle = $this->cycles()->lock($this->cycle($this->client, '2026-10', 1), $this->accountant);
+
+        // [RULE] Locked means read-only: no unmatching, no new lines.
+        $this->refuses(fn () => $this->matching()->unmatch($line, 'Trying', $this->accountant), 'is locked');
+        $late = $this->preview($this->client, $this->csv('2006.00', [['2026-10-08', 'LATE LINE', 'L-1', '5.00']], 'late.csv'));
+        $this->assertFalse($late->preview['can_commit']);
+        $this->assertFalse(collect($late->preview['checks'])->firstWhere('key', 'range')['ok']);
+
+        // [RULE] Unlock = Owner + reason, logged.
+        $this->refuses(fn () => $this->cycles()->unlock($cycle, $this->accountant, 'Please'), 'Only the Owner');
+        $this->refuses(fn () => $this->cycles()->unlock($cycle, $this->owner, ' '), 'reason is required');
+
+        $unlocked = $this->cycles()->unlock($cycle, $this->owner, 'Bank reissued the statement');
+        $this->assertNotSame(BankCycle::LOCKED, $unlocked->status);
+        $log = AuditLog::where('event', 'bank_cycle.unlocked')->sole();
+        $this->assertSame([$this->owner->id, 'Bank reissued the statement'], [$log->user_id, $log->after['reason'] ?? $log->meta['reason'] ?? null]);
+
+        $this->matching()->unmatch($line->fresh(), 'Open again', $this->accountant);
+        $this->assertSame('unmatched', $line->fresh()->status);
+    }
+}

@@ -24,7 +24,7 @@ class MoneyMovements
      * S4: a channel payout for one reservation landed in the bank. A shortfall or excess against what
      * the channel owes goes to OTA Variance. The landlord's claim on Gala does not change: memo only.
      */
-    public function channelPayoutReceived(Reservation $reservation, int $received, string $date, ?string $bankReference = null): JournalEntry
+    public function channelPayoutReceived(Reservation $reservation, int $received, string $date, ?string $bankReference = null, string $bank = Account::BANK_CLIENT): JournalEntry
     {
         $supply = JournalEntry::standing()->posted()->where('reservation_id', $reservation->id)->where('stage', 'S2')->where('book', Account::GALA)->latest('id')->first();
 
@@ -44,9 +44,9 @@ class MoneyMovements
         $expected = (int) $supply->lines->where('account_id', Account::of(Account::GALA, '1100')->id)->sum(fn ($l) => Money::fils($l->debit) - Money::fils($l->credit));
         $context = ['reservation_id' => $reservation->id, 'source_type' => 'bank', 'details' => array_filter(['bank_reference' => $bankReference, 'expected' => Money::decimal($expected)])];
 
-        return DB::transaction(function () use ($reservation, $received, $expected, $date, $channel, $context, $supply) {
+        return DB::transaction(function () use ($reservation, $received, $expected, $date, $channel, $context, $supply, $bank) {
             $entry = $this->journals->postGala($date, 'S4', "Channel payout received, reservation {$reservation->hostaway_reservation_id}", [
-                J::dr('1000', $received),
+                J::dr($bank, $received),
                 J::dr('6900', $expected - $received, $channel),
                 J::cr('1100', $expected, $channel),
             ], $context);
@@ -59,7 +59,7 @@ class MoneyMovements
     }
 
     /** S6: Tourism Dirham / govt fees paid over to the authority. */
-    public function govtFeesRemitted(int $amount, string $date, ?string $bankReference = null): JournalEntry
+    public function govtFeesRemitted(int $amount, string $date, ?string $bankReference = null, string $bank = Account::BANK_CLIENT): JournalEntry
     {
         $owed = -$this->reports->balance(Account::GALA, '2100');
 
@@ -69,7 +69,7 @@ class MoneyMovements
 
         return $this->journals->postGala($date, 'S6', 'Tourism Dirham and govt fees remitted', [
             J::dr('2100', $amount),
-            J::cr('1000', $amount),
+            J::cr($bank, $amount),
         ], ['source_type' => 'bank', 'details' => array_filter(['bank_reference' => $bankReference])]);
     }
 
@@ -79,7 +79,7 @@ class MoneyMovements
      *
      * @return array{gala: JournalEntry, landlord: JournalEntry}
      */
-    public function landlordPayout(Landlord $landlord, int $amount, string $date, ?string $bankReference = null, ?string $overrideReason = null): array
+    public function landlordPayout(Landlord $landlord, int $amount, string $date, ?string $bankReference = null, ?string $overrideReason = null, string $bank = Account::BANK_CLIENT): array
     {
         $available = $this->reports->clientMoney($landlord);
 
@@ -92,7 +92,7 @@ class MoneyMovements
 
         return $this->journals->postPair($landlord, $date, 'S8', "Payout to {$landlord->code}", [
             J::dr(Account::CLIENT_MONEY, $amount, ['landlord_id' => $landlord->id]),
-            J::cr('1000', $amount),
+            J::cr($bank, $amount),
         ], [
             J::dr('1510', $amount),
             J::cr(Account::DUE_FROM_GALA, $amount),

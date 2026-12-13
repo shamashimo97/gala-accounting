@@ -197,14 +197,14 @@ class ExpenseService
     }
 
     /** Record that the supplier was paid from the bank. */
-    public function pay(CompanyExpense $expense, string $date, ?string $reference): CompanyExpense
+    public function pay(CompanyExpense $expense, string $date, ?string $reference, string $bank = Account::BANK_OPERATING): CompanyExpense
     {
         Validator::make(['date' => $date, 'reference' => $reference], [
             'date' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.Dubai::today()->toDateString()],
             'reference' => ['required', 'string', 'max:100'],
         ], ['date.before_or_equal' => 'A payment cannot be dated in the future.', 'reference.required' => 'Give the bank reference of the payment.'])->validate();
 
-        return DB::transaction(function () use ($expense, $date, $reference) {
+        return DB::transaction(function () use ($expense, $date, $reference, $bank) {
             $expense = CompanyExpense::whereKey($expense->id)->lockForUpdate()->firstOrFail()->load('supplier');
 
             if ($expense->status !== CompanyExpense::POSTED || $expense->isPaid()) {
@@ -213,7 +213,7 @@ class ExpenseService
 
             $entry = $this->guard(fn () => $this->journals->postGala($date, 'PAY', "Paid {$expense->supplier->name}, {$expense->ref}", [
                 J::dr('2400', Money::fils($expense->gross)),
-                J::cr('1000', Money::fils($expense->gross)),
+                J::cr($bank, Money::fils($expense->gross)),
             ], ['source_type' => 'company_expense', 'source_id' => $expense->id, 'details' => ['bank_reference' => $reference]]));
 
             $expense->update(['paid_on' => $date, 'payment_reference' => $reference, 'payment_entry_id' => $entry->id]);

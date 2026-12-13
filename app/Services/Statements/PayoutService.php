@@ -5,6 +5,7 @@ namespace App\Services\Statements;
 use App\Enums\AttachmentType;
 use App\Enums\Role;
 use App\Exceptions\PeriodLockedException;
+use App\Models\Account;
 use App\Models\JournalEntry;
 use App\Models\Landlord;
 use App\Models\LandlordBankChange;
@@ -55,7 +56,7 @@ class PayoutService
         $amount = Money::fils($data['amount']);
         $reason = filled($data['override_reason'] ?? null) ? trim($data['override_reason']) : null;
 
-        return DB::transaction(function () use ($landlord, $data, $amount, $reason, $proof) {
+        return DB::transaction(function () use ($landlord, $data, $amount, $reason, $proof, $input) {
             $this->serials->lock(); // one money-moving transaction at a time, so the balance check cannot race
 
             if ($amount <= 0) {
@@ -86,7 +87,7 @@ class PayoutService
             }
 
             try {
-                $pair = $this->money->landlordPayout($landlord, $amount, $data['paid_on'], $data['bank_reference'], $reason);
+                $pair = $this->money->landlordPayout($landlord, $amount, $data['paid_on'], $data['bank_reference'], $reason, $input['bank'] ?? Account::BANK_CLIENT);
             } catch (PeriodLockedException $e) {
                 throw ValidationException::withMessages(['paid_on' => $e->getMessage()]);
             }

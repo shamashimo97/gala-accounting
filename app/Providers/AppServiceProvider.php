@@ -46,6 +46,8 @@ class AppServiceProvider extends ServiceProvider
         foreach (['run-reconciliation', 'import-statements', 'export-audit-pack', 'manage-vat'] as $ability) {
             Gate::define($ability, fn (User $user) => $user->hasRole(Role::SuperAdmin, Role::Accountant));
         }
+        Gate::define('manage-bank', fn (User $user) => $user->hasRole(Role::SuperAdmin, Role::Accountant));
+        Gate::define('unlock-bank-cycles', fn (User $user) => $user->hasRole(Role::SuperAdmin));
         Gate::define('override-payouts', fn (User $user) => $user->hasRole(Role::SuperAdmin));
         Gate::define('post-journals', fn (User $user) => $user->hasRole(Role::SuperAdmin, Role::Accountant));
         Gate::define('issue-documents', fn (User $user) => $user->hasRole(Role::SuperAdmin, Role::Accountant));

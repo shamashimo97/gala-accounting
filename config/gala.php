@@ -122,6 +122,56 @@ return [
             'type' => 'money',
             'default' => '1.00',
         ],
+        'bank_cycle_1_end' => [
+            'label' => 'Bank cycle 1 ends on day',
+            'help' => 'Statements are uploaded three times a month. The first cycle runs from the 1st to this day.',
+            'type' => 'int', 'min' => 1, 'max' => 26, 'default' => 10,
+        ],
+        'bank_cycle_2_end' => [
+            'label' => 'Bank cycle 2 ends on day',
+            'help' => 'The second cycle ends on this day; the third runs to the end of the month.',
+            'type' => 'int', 'min' => 2, 'max' => 27, 'default' => 20,
+        ],
+        'bank_upload_grace_days' => [
+            'label' => 'Bank statement upload grace (days)',
+            'help' => 'A cycle with no statement this many days after it ended is shown as overdue.',
+            'type' => 'int', 'min' => 0, 'max' => 30, 'default' => 3,
+        ],
+        'bank_match_days' => [
+            'label' => 'Bank matching date window (days)',
+            'help' => 'A bank line can match an expected movement this many days either side of its expected date.',
+            'type' => 'int', 'min' => 0, 'max' => 60, 'default' => 7,
+        ],
+        'bank_match_tolerance_amount' => [
+            'label' => 'Bank matching amount tolerance (AED)',
+            'help' => 'A bank line within this amount of the expected amount is offered as a match. The difference is always shown as a variance.',
+            'type' => 'money', 'default' => '1.00',
+        ],
+        'bank_match_tolerance_percent' => [
+            'label' => 'Bank matching amount tolerance (%)',
+            'help' => 'Or within this percentage of the expected amount, whichever is larger.',
+            'type' => 'percent', 'default' => '0.50',
+        ],
+        'bank_auto_confidence' => [
+            'label' => 'Auto-match confidence (%)',
+            'help' => 'A suggestion at or above this confidence is pre-selected for bulk confirmation. Nothing is posted until a person confirms.',
+            'type' => 'int', 'min' => 50, 'max' => 100, 'default' => 95,
+        ],
+        'bank_ai_enabled' => [
+            'label' => 'AI help for bank statements',
+            'help' => 'Reads PDF statements that cannot be read as text and suggests matches. Sends statement lines to the Anthropic API. Needs ANTHROPIC_API_KEY in .env.',
+            'type' => 'bool', 'default' => false,
+        ],
+        'missing_money_days' => [
+            'label' => 'Missing money after (days)',
+            'help' => 'An expected receipt this many days past its expected date is listed as missing money.',
+            'type' => 'int', 'min' => 1, 'max' => 120, 'default' => 10,
+        ],
+        'missing_money_days_expedia' => [
+            'label' => 'Missing money after (days), Expedia',
+            'help' => 'Expedia pays later than the other channels.',
+            'type' => 'int', 'min' => 1, 'max' => 120, 'default' => 35,
+        ],
         'einvoicing_enabled' => [
             'label' => 'E-invoicing (ASP integration)',
             'help' => 'Send invoices through an Accredited Service Provider. Off until an ASP is chosen.',
