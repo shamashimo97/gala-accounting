@@ -6,6 +6,8 @@ use App\Enums\Role;
 use App\Models\AuditLog;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
 use Tests\TestCase;
 
 class UserManagementTest extends TestCase
@@ -62,5 +64,22 @@ class UserManagementTest extends TestCase
         $this->assertSame(Role::SuperAdmin, $user->role);
         $this->assertTrue($user->mustSetUpTwoFactor());
         $this->assertDatabaseHas('audit_logs', ['event' => 'created', 'auditable_type' => User::class, 'source' => 'console']);
+    }
+
+    public function test_create_admin_command_can_print_a_one_time_link_instead_of_asking_for_a_password(): void
+    {
+        $this->artisan('gala:create-admin', ['--name' => 'First Admin', '--email' => 'admin@example.com', '--link' => true])
+            ->expectsOutputToContain('/reset-password/')
+            ->assertSuccessful();
+
+        $user = User::sole();
+        $this->assertSame(Role::SuperAdmin, $user->role);
+        $this->assertDatabaseHas('password_reset_tokens', ['email' => 'admin@example.com']);
+
+        // The link works once: the admin sets their own password through it.
+        $token = Password::broker()->createToken($user);
+        $this->post(route('password.update'), ['token' => $token, 'email' => $user->email, 'password' => 'Str0ng-Password-1', 'password_confirmation' => 'Str0ng-Password-1'])
+            ->assertSessionHasNoErrors();
+        $this->assertTrue(Hash::check('Str0ng-Password-1', $user->fresh()->password));
     }
 }
