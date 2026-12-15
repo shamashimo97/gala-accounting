@@ -46,6 +46,7 @@
         ['Audit log', 'audit-log.index', 'view-audit-log', 'audit-log.*'],
         ['MCP activity', 'mcp-activity.index', 'view-audit-log', 'mcp-activity.*'],
         ['API tokens', 'api-tokens.index', 'manage-settings', 'api-tokens.*'],
+        ['Backfill', 'backfill.index', 'manage-settings', 'backfill.*'],
         ['Users', 'users.index', 'manage-users', 'users.*'],
     ];
     $user = auth()->user();

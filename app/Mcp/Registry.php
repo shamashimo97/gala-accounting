@@ -17,6 +17,7 @@ final class Registry
         Tools\ReconciliationTools::class,
         Tools\VatTools::class,
         Tools\BankTools::class,
+        Tools\BackfillTools::class,
     ];
 
     /**

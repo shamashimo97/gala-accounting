@@ -571,6 +571,10 @@ import still works for lines that have no bank account; the nightly check reads 
 
 ## Phase 8: MCP server
 
+**Approved by Mazen on 2026-12-15** ("APPROVE EVERYTHING"), including item 12 (AI document reading, off by
+default). Mazen also gave standing approval for Phases 9 and 10: build them without stopping in between, and
+decide and record anything else here.
+
 Built on branch `phase-8-mcp-server`. Endpoint `POST /mcp` (Streamable HTTP, JSON responses, stateless).
 150 tools in 11 groups (79 that write, 37 of them two-step), 1 resource plus 5 resource templates, 6 prompts.
 
@@ -621,6 +625,44 @@ Not built in Phase 8 (no screen or service exists yet; each needs its own decisi
 - ShimyOps bridge (needs ShimyOps API access and a decision on which side owns landlord data).
 - `merge_landlords`, `offboard_landlord`, emailing a statement or document to the owner, a standalone
   `reverse_journal`, `void_proforma`, `override_breakdown_line`, a generic `report(type)` and `export_csv`.
+
+## Phase 9: backfill from 2026-10-01
+
+Built under Mazen's standing approval of 2026-12-15. System → Backfill (Owner), `php artisan gala:backfill`
+and the MCP tools `backfill_readiness`, `backfill_dry_run`, `backfill_commit`, `get_backfill_run`.
+
+1. **Day-by-day replay.** The backfill runs, for every day from 2026-10-01 to today, exactly what the nightly
+   jobs run (pro formas, conversion, ledger catch-up) with that day as the business date. No separate
+   "backfill posting" code exists, so the historical books are produced by the same rules as live ones: S0 at
+   the booking date, S1 when the pro forma is made, S2 at the date of supply, S3 at the conversion date
+   (Follow-up 4 §6). Tax invoices are therefore dated on their conversion day, in serial order.
+2. **Business date vs. real time.** Only the business date (`Dubai::now()`/`today()`) is replayed. Record
+   timestamps (`created_at`, `issued_at`) keep the real clock, so an auditor can see that a backfilled invoice
+   dated 19 Oct 2026 was written on the day the backfill ran. The invoice PDF and register show the issue
+   date only, as for any invoice.
+3. **Only bookings known by each day.** On day D, pro formas are made only for bookings with a booking date
+   on or before D. The data used is Hostaway's current data for each booking (the history in between is not
+   available); a booking cancelled before conversion therefore never gets an invoice, as if the
+   cancellation had arrived in time.
+4. **S0 for bookings made before 2026-10-01** is dated at the real booking date, even though that is before
+   the books start. It is a memorandum entry with no balance effect.
+5. **Dry run first.** A dry run replays everything inside a rolled-back transaction (documents to a temporary
+   folder, no mail) and keeps only its report: documents and journals per type and stage, tax documents per
+   month, bookings still blocked at the end and why, and the mirror check for every landlord on every day.
+   A commit needs a passing dry run of the same range from the last two hours.
+6. **Commit one day at a time.** Each day is its own transaction. If a day's mirror check fails, that day is
+   rolled back and the commit stops; the days before it stay. The next run resumes from the day after the
+   last committed day.
+7. **Refused** when tax documents were already issued after the day it would start (live invoicing already
+   began, so the serial order would break), when a month in the range is locked, when a landlord's mirror
+   already fails, or when no reservations from the start date have been synced. Unmapped listings, unconfirmed
+   fee agreements, undecided OTA commission VAT and bank accounts without a 1 Oct opening balance are warnings:
+   the bookings concerned stay blocked, exactly as they would live.
+8. **Bank side** stays the Follow-up 6 flow: enter each account's opening balance at 2026-10-01, then upload
+   October to December statements cycle by cycle; matching runs against the expected payouts the backfill
+   created. Statements and payouts are recorded by people as usual.
+9. **Hostaway first.** Before the backfill, run `php artisan hostaway:sync --from=2026-10-01` (or
+   `sync_hostaway` over the MCP) once the Hostaway keys are in `.env`.
 
 ## Queued specs (received 2026-12-11)
 

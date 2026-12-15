@@ -3,6 +3,7 @@
 use App\Http\Controllers\ApiTokenController;
 use App\Http\Controllers\AttachmentController;
 use App\Http\Controllers\AuditLogController;
+use App\Http\Controllers\BackfillController;
 use App\Http\Controllers\BankController;
 use App\Http\Controllers\ChannelController;
 use App\Http\Controllers\CompanyController;
@@ -278,6 +279,12 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::get('/api-tokens', [ApiTokenController::class, 'index'])->name('api-tokens.index');
             Route::post('/api-tokens', [ApiTokenController::class, 'store'])->name('api-tokens.store');
             Route::post('/api-tokens/{apiToken}/revoke', [ApiTokenController::class, 'revoke'])->name('api-tokens.revoke');
+
+            // Phase 9: the backfill from 2026-10-01.
+            Route::get('/backfill', [BackfillController::class, 'index'])->name('backfill.index');
+            Route::get('/backfill/runs/{run}', [BackfillController::class, 'show'])->name('backfill.show');
+            Route::post('/backfill/dry-run', [BackfillController::class, 'dryRun'])->name('backfill.dry-run');
+            Route::post('/backfill/commit', [BackfillController::class, 'commit'])->name('backfill.commit');
         });
         Route::get('/mcp-activity', McpActivityController::class)->name('mcp-activity.index')->middleware('can:view-audit-log');
     });

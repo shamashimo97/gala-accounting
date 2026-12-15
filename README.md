@@ -22,8 +22,8 @@ invoices each landlord for its management fee, per booking.
 | 7a | Reconciliation: 8 checks nightly and on demand, channel payout and bank statement imports (CSV, MT940), discrepancy blocking of conversion and period locks, one-click audit pack, Gala Guests' VAT201 figures with tie-out | Approved |
 | 7b | VAT filing workflow (draft → reviewed → ready → filed → paid, filing locks the quarter), adjustments, landlord VAT returns and packs, FTA audit file with validator, EmaraTax filing sheet, registration watch, deadline reminders | Built, 171 tests passing in total. Approved 2026-12-15 |
 | FU6 | Bank module: accounts, three cycles a month, statement upload (CSV, XLSX, PDF, MT940, CAMT.053) with mapping wizard, expected movements register, matching with variances, match review, missing money, reconciliation statement PDF/XLSX, reports in the audit pack, reminders. Demo: `php artisan db:seed --class=BankDemoSeeder` | Built, 198 tests passing in total. Approved 2026-12-15 |
-| 8 | MCP server: 150 tools covering every screen action (incl. the bank tools of spec 06 §9), bearer tokens with scopes, two-step confirmation for money and tax actions, idempotency, file uploads and document reading, resources and prompts, MCP activity log | Built, 221 tests passing in total. Awaiting approval |
-| 9 | Backfill | Not started |
+| 8 | MCP server: 150 tools covering every screen action (incl. the bank tools of spec 06 §9), bearer tokens with scopes, two-step confirmation for money and tax actions, idempotency, file uploads and document reading, resources and prompts, MCP activity log | Built, 221 tests passing in total. Approved 2026-12-15 |
+| 9 | Backfill from 2026-10-01: day-by-day replay of the nightly jobs with that day as the business date, dry run with mirror check per landlord per day, resumable commit, screen, command `gala:backfill`, MCP tools | Built, 227 tests passing in total |
 | 10 | Scheduler, digest, deploy to Forge (`ss-2-mira-test`) | Not started |
 
 ## Invoice engine commands
