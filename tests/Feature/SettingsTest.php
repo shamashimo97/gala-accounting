@@ -40,6 +40,7 @@ class SettingsTest extends TestCase
             'bank_match_tolerance_percent' => '0.50',
             'bank_auto_confidence' => 95,
             'bank_ai_enabled' => false,
+            'document_ai_enabled' => false,
             'missing_money_days' => 10,
             'missing_money_days_expedia' => 35,
             'einvoicing_enabled' => false,

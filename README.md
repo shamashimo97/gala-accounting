@@ -22,7 +22,7 @@ invoices each landlord for its management fee, per booking.
 | 7a | Reconciliation: 8 checks nightly and on demand, channel payout and bank statement imports (CSV, MT940), discrepancy blocking of conversion and period locks, one-click audit pack, Gala Guests' VAT201 figures with tie-out | Approved |
 | 7b | VAT filing workflow (draft → reviewed → ready → filed → paid, filing locks the quarter), adjustments, landlord VAT returns and packs, FTA audit file with validator, EmaraTax filing sheet, registration watch, deadline reminders | Built, 171 tests passing in total. Approved 2026-12-15 |
 | FU6 | Bank module: accounts, three cycles a month, statement upload (CSV, XLSX, PDF, MT940, CAMT.053) with mapping wizard, expected movements register, matching with variances, match review, missing money, reconciliation statement PDF/XLSX, reports in the audit pack, reminders. Demo: `php artisan db:seed --class=BankDemoSeeder` | Built, 198 tests passing in total. Approved 2026-12-15 |
-| 8 | MCP server (incl. the bank tools of spec 06 §9) | Not started |
+| 8 | MCP server: 150 tools covering every screen action (incl. the bank tools of spec 06 §9), bearer tokens with scopes, two-step confirmation for money and tax actions, idempotency, file uploads and document reading, resources and prompts, MCP activity log | Built, 221 tests passing in total. Awaiting approval |
 | 9 | Backfill | Not started |
 | 10 | Scheduler, digest, deploy to Forge (`ss-2-mira-test`) | Not started |
 
@@ -41,6 +41,19 @@ php artisan expenses:recurring           # draft expenses for recurring bills th
 
 Issued PDFs are stored under `storage/app/private/documents` (override with `DOCUMENTS_ROOT`). Back this
 folder up with the database: the register records each file's SHA-256. Sample layouts: `/styleguide/invoices`.
+
+## Connecting an AI assistant (MCP)
+
+1. Sign in as the Owner and open System → API tokens. Create a token: pick the user it acts as, its scopes,
+   and optionally an IP allowlist and an expiry date. Copy the token; it is shown once.
+2. In the MCP client, add a remote server with URL `https://<your-domain>/mcp` (Streamable HTTP) and the header
+   `Authorization: Bearer gga_…`.
+3. Every call is listed under System → MCP activity. Revoke a token there at any time.
+
+Money and tax actions are two-step: the first call returns a preview and a `confirm_token`; nothing changes
+until the same call is sent again with that token. Send an `idempotency_key` with writes so a retry never acts
+twice. Setting `document_ai_enabled` (off by default) lets `extract_document` read documents with the
+Anthropic API; it needs `ANTHROPIC_API_KEY` in `.env`.
 
 ## Local setup
 

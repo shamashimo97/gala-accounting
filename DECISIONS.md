@@ -569,6 +569,59 @@ import still works for lines that have no bank account; the nightly check reads 
 27. **Bug fixed along the way**: the landlord test factory could produce a company name with a comma, which
     made two VAT audit-file tests fail at random.
 
+## Phase 8: MCP server
+
+Built on branch `phase-8-mcp-server`. Endpoint `POST /mcp` (Streamable HTTP, JSON responses, stateless).
+150 tools in 11 groups (79 that write, 37 of them two-step), 1 resource plus 5 resource templates, 6 prompts.
+
+Decided (recorded here, no approval needed):
+
+1. Hand-rolled JSON-RPC 2.0 server, no package. The `laravel/mcp` package was not added: a thin, fully tested
+   layer over the existing services is easier to audit. Protocol versions 2024-11-05 to 2025-11-25 are accepted.
+   No server-sent events (`GET /mcp` answers 405); batches are accepted.
+2. Bearer tokens (Settings → API tokens, Owner only). Only the SHA-256 is stored; the token is shown once.
+   Scopes `read`, `write:masterdata`, `write:documents`, `write:finance`, `admin` (admin implies all, any scope
+   implies read). Optional IP allowlist and expiry. **A token acts as its user**: every call needs the token's
+   scope and the user's role, and the user must be active with 2FA set up. 120 calls a minute per token.
+   Requests with a browser `Origin` other than the app's own are refused.
+3. Every screen route that changes something has a tool, or is listed in `Registry::FORBIDDEN` with the reason.
+   A test fails if a new screen action is added without either. Never through the MCP: unlocking a period or a
+   bank cycle, approving a landlord's bank-detail change, confirming a fee agreement, managing users,
+   invitations and API tokens. Any screen route called with a bearer token answers 403.
+4. Two-step confirmation for every financial or tax-relevant write: the first call returns a preview and a
+   `confirm_token` (15 minutes, single use, tied to the tool, the exact arguments and the token). The preview
+   runs the real code inside a rolled-back transaction with mail and file writes redirected, so it shows
+   exactly what would happen and changes nothing. Serials and refs in a preview are provisional.
+5. Every write accepts an `idempotency_key`; a repeat returns the first answer and does nothing.
+6. Every call is logged in `mcp_activity` (System → MCP activity): token, user, tool, outcome, summary,
+   duration. Passwords, tokens, ID numbers and file contents are never stored there; IBANs are masked.
+   Changes made through the MCP are in the audit log with source `mcp` and the token's name.
+7. Fee agreements created or imported through the MCP are saved unconfirmed, exactly as a CSV import, and a
+   person confirms them in the app. The fee calculation is untouched.
+8. Answers never include ID document numbers, raw Hostaway payloads, password or token hashes; landlord and
+   bank IBANs show only the last 4 characters.
+9. Files: up to 15 MB as base64 in one call, up to 20 MB through a signed upload URL (15 minutes). The same
+   file (SHA-256) is stored once. Large outputs (audit pack, PDFs, reports) come back as signed download links
+   valid 30 minutes.
+10. Small refactors so the MCP and the screens share one code path: company profile, channel settings,
+    expense draft discard and recurring rules, bank rule toggle and `Settings::saveMany` moved into services.
+    The Anthropic API call used by the bank module moved into a shared `StructuredAi` helper.
+11. Wording: tool descriptions say "management fee" for Gala's charge. "Commission" appears only for the
+    booking channel's own charge to Gala, and a test enforces this.
+
+⚠ Needs Mazen's confirmation (new data flow, off by default):
+
+12. `document_ai_enabled` (Settings, default **off**): when on, `extract_document` sends supplier invoices,
+    receipts and title deeds to the Anthropic API to read their fields. When off, fields are read from the
+    PDF's own text with simple patterns and every field comes back with a low confidence for checking.
+    Nothing extracted is saved until a person or the AI client confirms it with a separate call.
+
+Not built in Phase 8 (no screen or service exists yet; each needs its own decision):
+
+- ShimyOps bridge (needs ShimyOps API access and a decision on which side owns landlord data).
+- `merge_landlords`, `offboard_landlord`, emailing a statement or document to the owner, a standalone
+  `reverse_journal`, `void_proforma`, `override_breakdown_line`, a generic `report(type)` and `export_csv`.
+
 ## Queued specs (received 2026-12-11)
 
 | Spec | File | Applies to |
@@ -623,3 +676,5 @@ All confirmed by Mazen on 2026-12-15; see "Approval of 2026-12-15" at the top. K
   sending statements to the Anthropic API when AI is on.
 - Phase 7b items 6, 13 and 15 (⚠): excess recoverable tax carried forward or refunded, which guest charges
   count towards a landlord's registration threshold, and the FAF tax codes and customer country.
+- Phase 8 item 12 (⚠): reading supplier documents with the Anthropic API when `document_ai_enabled` is on
+  (off by default).
