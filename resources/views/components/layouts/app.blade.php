@@ -44,6 +44,8 @@
         ['Company profile', 'company.edit', null, 'company.*'],
         ['Settings', 'settings.index', null, 'settings.*'],
         ['Audit log', 'audit-log.index', 'view-audit-log', 'audit-log.*'],
+        ['MCP activity', 'mcp-activity.index', 'view-audit-log', 'mcp-activity.*'],
+        ['API tokens', 'api-tokens.index', 'manage-settings', 'api-tokens.*'],
         ['Users', 'users.index', 'manage-users', 'users.*'],
     ];
     $user = auth()->user();

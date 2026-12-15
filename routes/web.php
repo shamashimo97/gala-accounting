@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ApiTokenController;
 use App\Http\Controllers\AttachmentController;
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\BankController;
@@ -18,6 +19,7 @@ use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\LandlordController;
 use App\Http\Controllers\LedgerController;
 use App\Http\Controllers\ListingController;
+use App\Http\Controllers\McpActivityController;
 use App\Http\Controllers\PayoutController;
 use App\Http\Controllers\PeriodLockController;
 use App\Http\Controllers\PropertyController;
@@ -270,6 +272,14 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::post('/period-locks/{periodLock}/unlock', [PeriodLockController::class, 'unlock'])->name('period-locks.unlock')->middleware('can:unlock-periods');
 
         Route::get('/audit-log', AuditLogController::class)->name('audit-log.index')->middleware('can:view-audit-log');
+
+        // Phase 8: MCP tokens (Owner) and the MCP activity log. Neither is reachable through the MCP itself.
+        Route::middleware('can:manage-settings')->group(function () {
+            Route::get('/api-tokens', [ApiTokenController::class, 'index'])->name('api-tokens.index');
+            Route::post('/api-tokens', [ApiTokenController::class, 'store'])->name('api-tokens.store');
+            Route::post('/api-tokens/{apiToken}/revoke', [ApiTokenController::class, 'revoke'])->name('api-tokens.revoke');
+        });
+        Route::get('/mcp-activity', McpActivityController::class)->name('mcp-activity.index')->middleware('can:view-audit-log');
     });
 });
 
