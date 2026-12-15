@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Setting;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use InvalidArgumentException;
 
@@ -28,6 +29,46 @@ class Settings
         $this->stored ??= Setting::query()->pluck('value', 'key')->all();
 
         return array_key_exists($key, $this->stored) ? $this->stored[$key] : $definition['default'];
+    }
+
+    /**
+     * Save several settings at once, all or none, with the same checks as the Settings screen.
+     *
+     * @param  array<string, mixed>  $values
+     * @return array<string, array{from: mixed, to: mixed}> what changed
+     */
+    public function saveMany(array $values): array
+    {
+        $rules = [];
+        $labels = [];
+        foreach ($values as $key => $value) {
+            $definition = $this->definition($key);
+            $rules["settings.{$key}"] = $definition['type'] === 'percent'
+                ? ['required', 'numeric', 'min:0', 'max:99.99']
+                : $this->rules($definition);
+            $labels["settings.{$key}"] = $definition['label'];
+        }
+
+        $validated = Validator::make(['settings' => $values], $rules, [], $labels)->validate()['settings'] ?? [];
+        $changes = [];
+
+        DB::transaction(function () use ($validated, &$changes) {
+            foreach ($validated as $key => $value) {
+                $before = $this->get($key);
+                $this->set($key, $value);
+                if ($this->get($key) !== $before) {
+                    $changes[$key] = ['from' => $before, 'to' => $this->get($key)];
+                }
+            }
+        });
+
+        return $changes;
+    }
+
+    /** Forget cached values, e.g. after a rolled-back preview. */
+    public function flush(): void
+    {
+        $this->stored = null;
     }
 
     /** @return array<string, mixed> */

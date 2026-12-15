@@ -748,6 +748,14 @@ class BankMatching
     }
 
     /** An unexpected line that should have been expected: add it to the register, ready to be matched to the line. */
+    public function toggleRule(BankMatchRule $rule): BankMatchRule
+    {
+        $rule->update(['active' => ! $rule->active]);
+        AuditLog::record('bank_rule.'.($rule->active ? 'enabled' : 'disabled'), $rule, [], ['pattern' => $rule->pattern]);
+
+        return $rule;
+    }
+
     public function createExpectedFromLine(BankLine $line, array $input, User $by): ExpectedMovement
     {
         $amount = Money::fils($line->amount);

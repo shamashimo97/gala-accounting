@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Account;
-use App\Models\AuditLog;
 use App\Models\BankAccount;
 use App\Models\BankCycle;
 use App\Models\BankLine;
@@ -452,8 +451,7 @@ class BankController extends Controller
 
     public function toggleRule(BankMatchRule $rule): RedirectResponse
     {
-        $rule->update(['active' => ! $rule->active]);
-        AuditLog::record('bank_rule.'.($rule->active ? 'enabled' : 'disabled'), $rule, [], ['pattern' => $rule->pattern]);
+        $this->matching->toggleRule($rule);
 
         return back()->with('status', 'Rule '.($rule->active ? 'switched on' : 'switched off').'.');
     }

@@ -13,7 +13,6 @@ use App\Services\MasterData\AttachmentService;
 use App\Support\Dubai;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class ExpenseController extends Controller
@@ -100,10 +99,10 @@ class ExpenseController extends Controller
         return back()->with('status', "{$expense->ref} reversed. The original entries are unchanged; reversing entries were posted today.");
     }
 
-    public function destroy(CompanyExpense $expense): RedirectResponse
+    public function destroy(CompanyExpense $expense, ExpenseService $expenses): RedirectResponse
     {
         abort_unless($expense->status === CompanyExpense::DRAFT, 404);
-        $expense->delete();
+        $expenses->discardDraft($expense);
 
         return redirect()->route('expenses.index')->with('status', "Draft {$expense->ref} discarded.");
     }
@@ -115,27 +114,16 @@ class ExpenseController extends Controller
         return view('expenses.recurring', ['rules' => RecurringExpenseRule::with(['supplier', 'account'])->orderBy('next_due')->get()] + $this->options());
     }
 
-    public function storeRecurring(Request $request): RedirectResponse
+    public function storeRecurring(Request $request, ExpenseService $expenses): RedirectResponse
     {
-        $data = $request->validate([
-            'supplier_id' => ['required', Rule::exists('suppliers', 'id')],
-            'description' => ['required', 'string', 'max:255'],
-            'account' => ['required', Rule::exists('accounts', 'code')->where('book', Account::GALA)->where('type', 'expense')],
-            'cost_centre' => ['nullable', Rule::in(CompanyExpense::COST_CENTRES)],
-            'net' => ['required', 'regex:/^\d{1,11}(\.\d{1,2})?$/'],
-            'vat_treatment' => ['required', Rule::enum(VatTreatment::class)],
-            'frequency' => ['required', Rule::in(array_keys(RecurringExpenseRule::FREQUENCIES))],
-            'next_due' => ['required', 'date_format:Y-m-d'],
-        ]);
-
-        RecurringExpenseRule::create(['account_id' => Account::of(Account::GALA, $data['account'])->id, 'created_by' => $request->user()->id] + collect($data)->except('account')->all());
+        $expenses->saveRecurringRule($request->only(['supplier_id', 'description', 'account', 'cost_centre', 'net', 'vat_treatment', 'frequency', 'next_due']), $request->user());
 
         return back()->with('status', 'Recurring bill added. A draft is created each time it falls due.');
     }
 
-    public function toggleRecurring(RecurringExpenseRule $rule): RedirectResponse
+    public function toggleRecurring(RecurringExpenseRule $rule, ExpenseService $expenses): RedirectResponse
     {
-        $rule->update(['active' => ! $rule->active]);
+        $expenses->toggleRecurringRule($rule);
 
         return back()->with('status', $rule->active ? 'Recurring bill switched on.' : 'Recurring bill switched off.');
     }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Channel;
 use App\Models\ChannelMapping;
 use App\Services\MasterData\ChannelResolver;
+use App\Services\MasterData\ChannelService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -18,13 +19,9 @@ class ChannelController extends Controller
     }
 
     /** When the channel pays, and whose VAT return its commission belongs on. */
-    public function update(Request $request, Channel $channel): RedirectResponse
+    public function update(Request $request, Channel $channel, ChannelService $channels): RedirectResponse
     {
-        $channel->update($request->validate([
-            'payout_basis' => ['required', Rule::in(['check_in', 'check_out'])],
-            'payout_days' => ['required', 'integer', 'min:0', 'max:120'],
-            'commission_vat_treatment' => ['required', Rule::in(array_keys(Channel::COMMISSION_VAT))],
-        ]));
+        $channels->update($channel, $request->only(['payout_basis', 'payout_days', 'commission_vat_treatment']));
 
         return back()->with('status', "{$channel->name} updated.");
     }
@@ -46,9 +43,9 @@ class ChannelController extends Controller
         return back()->with('status', 'Channel mapping saved.');
     }
 
-    public function destroyMapping(ChannelMapping $mapping): RedirectResponse
+    public function destroyMapping(ChannelMapping $mapping, ChannelService $channels): RedirectResponse
     {
-        $mapping->delete();
+        $channels->removeMapping($mapping);
 
         return back()->with('status', 'Channel mapping removed. Unmapped Hostaway channels fall under "Other".');
     }

@@ -2,16 +2,11 @@
 
 namespace App\Services\Bank;
 
-use Anthropic\Client;
-use Anthropic\Core\Exceptions\APIConnectionException;
-use Anthropic\Core\Exceptions\APIStatusException;
-use Anthropic\Core\Exceptions\AuthenticationException;
-use Anthropic\Core\Exceptions\RateLimitException;
+use App\Services\Ai\StructuredAi;
 use App\Services\Settings;
 use App\Support\Money;
 use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
@@ -145,54 +140,6 @@ class BankAi
     /** One structured-output request. Returns the decoded JSON, or null on any failure (the caller falls back). */
     private function ask(array $content, array $schema, string $effort): ?array
     {
-        if (! $this->enabled()) {
-            return null;
-        }
-
-        try {
-            $message = $this->client()->messages->create(
-                model: (string) config('services.anthropic.model', 'claude-opus-5-5'),
-                maxTokens: 16000,
-                messages: [['role' => 'user', 'content' => $content]],
-                outputConfig: ['effort' => $effort, 'format' => ['type' => 'json_schema', 'schema' => $schema]],
-            );
-        } catch (AuthenticationException $e) {
-            Log::warning('Bank AI: the API key was refused.');
-
-            return null;
-        } catch (RateLimitException $e) {
-            Log::warning('Bank AI: rate limited.');
-
-            return null;
-        } catch (APIStatusException $e) {
-            Log::warning('Bank AI: request failed.', ['status' => $e->getCode(), 'type' => $e->getType()]);
-
-            return null;
-        } catch (APIConnectionException $e) {
-            Log::warning('Bank AI: could not reach the API.');
-
-            return null;
-        }
-
-        if ($message->stopReason !== 'end_turn') {
-            Log::warning('Bank AI: no complete answer.', ['stop_reason' => $message->stopReason]);
-
-            return null;
-        }
-
-        foreach ($message->content as $block) {
-            if ($block->type === 'text') {
-                $data = json_decode($block->text, true);
-
-                return is_array($data) ? $data : null;
-            }
-        }
-
-        return null;
-    }
-
-    protected function client(): Client
-    {
-        return new Client(apiKey: (string) config('services.anthropic.key'));
+        return $this->enabled() ? app(StructuredAi::class)->ask($content, $schema, $effort, 'Bank AI') : null;
     }
 }

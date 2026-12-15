@@ -9,6 +9,7 @@ use App\Models\Account;
 use App\Models\CompanyExpense;
 use App\Models\RecurringExpenseRule;
 use App\Models\Supplier;
+use App\Models\User;
 use App\Services\Ledger\JournalPairService as J;
 use App\Services\MasterData\AttachmentService;
 use App\Services\PeriodLocks;
@@ -250,6 +251,40 @@ class ExpenseService
 
             return $expense;
         });
+    }
+
+    /** Discard a draft that was never posted. A posted expense is reversed instead. */
+    public function discardDraft(CompanyExpense $expense): void
+    {
+        if ($expense->status !== CompanyExpense::DRAFT) {
+            throw ValidationException::withMessages(['status' => 'Only a draft can be discarded. Reverse a posted expense instead.']);
+        }
+
+        $expense->delete();
+    }
+
+    /** A repeating bill (rent, internet, software): a draft is created each time it falls due. */
+    public function saveRecurringRule(array $input, User $by): RecurringExpenseRule
+    {
+        $data = Validator::make($input, [
+            'supplier_id' => ['required', Rule::exists('suppliers', 'id')],
+            'description' => ['required', 'string', 'max:255'],
+            'account' => ['required', Rule::exists('accounts', 'code')->where('book', Account::GALA)->where('type', 'expense')],
+            'cost_centre' => ['nullable', Rule::in(CompanyExpense::COST_CENTRES)],
+            'net' => ['required', 'regex:/^\d{1,11}(\.\d{1,2})?$/'],
+            'vat_treatment' => ['required', Rule::enum(VatTreatment::class)],
+            'frequency' => ['required', Rule::in(array_keys(RecurringExpenseRule::FREQUENCIES))],
+            'next_due' => ['required', 'date_format:Y-m-d'],
+        ])->validate();
+
+        return RecurringExpenseRule::create(['account_id' => Account::of(Account::GALA, $data['account'])->id, 'created_by' => $by->id] + collect($data)->except('account')->all());
+    }
+
+    public function toggleRecurringRule(RecurringExpenseRule $rule): RecurringExpenseRule
+    {
+        $rule->update(['active' => ! $rule->active]);
+
+        return $rule;
     }
 
     /**
