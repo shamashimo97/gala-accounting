@@ -664,6 +664,28 @@ and the MCP tools `backfill_readiness`, `backfill_dry_run`, `backfill_commit`, `
 9. **Hostaway first.** Before the backfill, run `php artisan hostaway:sync --from=2026-10-01` (or
    `sync_hostaway` over the MCP) once the Hostaway keys are in `.env`.
 
+## Phase 10: scheduler, daily digest, deploy
+
+Built under Mazen's standing approval of 2026-12-15.
+
+1. **Nightly schedule (Dubai time):** 02:00 Hostaway sync, 02:30 pro formas, 03:00 conversion, 03:30 ledger
+   check, 03:45 document check (serials, hash chain, stored PDFs; new in this phase), 04:00 reconciliation,
+   06:00 recurring bills, 07:00 daily digest, 08:00 bank statement reminders. Every job runs on one server and
+   never overlaps itself. A test pins the order.
+2. **Daily digest at 07:00** to every active Owner and accountant (not Operations or Read-only): conversions
+   since yesterday morning and the last Hostaway sync, blocked bookings and data gaps, open discrepancies by
+   severity, mirror failures, bank statements due and late receipts, VAT deadlines (30, 14, 7, 3, 1 days
+   before the 28th, then daily) and registration watch, last month's statements not yet final (from the 3rd),
+   and MCP use. Counts and links only: no guest names, no account numbers, no per-landlord amounts, because
+   email is less protected than the app. The subject says how many areas need attention. Also available as
+   the MCP tool `daily_digest`, and `digest:send` can be run by hand or with `run_job`.
+3. **Deploy:** `docs/DEPLOY.md` holds the Forge deploy script (with `queue:restart`), the scheduler and queue
+   worker set-up, the `.env` keys and the go-live order (master data, Hostaway sync, bank opening balances,
+   backfill, statements). The unused `MCP_TOKEN` key was removed from `.env.example`: tokens live in the
+   database, hashed.
+4. **Not done from here:** pressing Deploy in Forge, entering credentials in Forge's `.env`, and pointing the
+   Forge site at the new branch. This environment has no Forge access.
+
 ## Queued specs (received 2026-12-11)
 
 | Spec | File | Applies to |

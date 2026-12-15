@@ -22,6 +22,7 @@ use App\Models\Reservation;
 use App\Models\SyncRun;
 use App\Services\Bank\BankCycles;
 use App\Services\CompanyProfile;
+use App\Services\Digest\DailyDigest;
 use App\Services\MasterData\MasterDataCompleteness;
 use App\Services\PeriodLocks;
 use App\Services\Settings;
@@ -40,6 +41,7 @@ final class SystemTools
         'ledger:verify' => 'Every journal balances, both books balance, every mirror holds',
         'ledger:post' => 'Post journals that are missing (safe to run twice)',
         'expenses:recurring' => 'Draft expenses for recurring bills that fell due',
+        'digest:send' => 'Email the daily digest to the Owner and the accountants now',
     ];
 
     /** @return list<Tool> */
@@ -170,6 +172,13 @@ final class SystemTools
                         ->latest('id')->limit(min(200, (int) ($a['limit'] ?? 50)))->get(['id', 'api_token_id', 'method', 'tool', 'outcome', 'summary', 'duration_ms', 'created_at']);
 
                     return Result::ok($rows, $rows->count().' MCP calls.');
+                }),
+
+            Tool::make('daily_digest', 'This morning\'s digest as data: overnight jobs, what is blocked, discrepancies, bank, VAT deadlines, statements, MCP use. Nothing is sent.')
+                ->handle(function () {
+                    $digest = app(DailyDigest::class)->build();
+
+                    return Result::ok($digest, $digest['attention'].' area(s) need attention.');
                 }),
 
             Tool::make('scheduler_status', 'The nightly jobs, when they run (Dubai time) and when each runs next.')

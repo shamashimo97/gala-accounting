@@ -24,7 +24,7 @@ invoices each landlord for its management fee, per booking.
 | FU6 | Bank module: accounts, three cycles a month, statement upload (CSV, XLSX, PDF, MT940, CAMT.053) with mapping wizard, expected movements register, matching with variances, match review, missing money, reconciliation statement PDF/XLSX, reports in the audit pack, reminders. Demo: `php artisan db:seed --class=BankDemoSeeder` | Built, 198 tests passing in total. Approved 2026-12-15 |
 | 8 | MCP server: 150 tools covering every screen action (incl. the bank tools of spec 06 §9), bearer tokens with scopes, two-step confirmation for money and tax actions, idempotency, file uploads and document reading, resources and prompts, MCP activity log | Built, 221 tests passing in total. Approved 2026-12-15 |
 | 9 | Backfill from 2026-10-01: day-by-day replay of the nightly jobs with that day as the business date, dry run with mirror check per landlord per day, resumable commit, screen, command `gala:backfill`, MCP tools | Built, 227 tests passing in total |
-| 10 | Scheduler, digest, deploy to Forge (`ss-2-mira-test`) | Not started |
+| 10 | Nightly schedule incl. document check, 07:00 daily digest email (and MCP `daily_digest`), Forge deploy guide `docs/DEPLOY.md` | Built, 231 tests passing in total. Deploy is manual (Forge) |
 
 ## Invoice engine commands
 

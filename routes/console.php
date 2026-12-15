@@ -14,3 +14,6 @@ Schedule::command('expenses:recurring --scheduled')->dailyAt('06:00')->timezone(
 // 04:00 the eight reconciliation checks, after conversion (03:00) and the ledger check (03:30).
 Schedule::command('bank:remind --scheduled')->dailyAt('08:00')->timezone(config('gala.timezone'))->withoutOverlapping()->onOneServer();
 Schedule::command('reconcile:run --scheduled')->dailyAt('04:00')->timezone(config('gala.timezone'))->withoutOverlapping()->onOneServer();
+// Phase 10: 03:45 the issued documents are checked (serials, hash chain, stored PDFs); 07:00 the daily digest.
+Schedule::command('documents:verify')->dailyAt('03:45')->timezone(config('gala.timezone'))->withoutOverlapping()->onOneServer();
+Schedule::command('digest:send --scheduled')->dailyAt('07:00')->timezone(config('gala.timezone'))->withoutOverlapping()->onOneServer();
