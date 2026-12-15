@@ -14,6 +14,7 @@ enum AttachmentType: string
     case VatAcknowledgment = 'vat_acknowledgment';
     case VatPaymentProof = 'vat_payment_proof';
     case VatAdjustment = 'vat_adjustment';
+    case OwnerCorrespondence = 'owner_correspondence';
     case Other = 'other';
 
     public function label(): string

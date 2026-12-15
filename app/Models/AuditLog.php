@@ -50,18 +50,24 @@ class AuditLog extends Model
         ?int $userId = null,
     ): self {
         $request = app()->bound('request') ? request() : null;
-        $isUi = app(AuditContext::class)->source() === AuditSource::Ui;
+        $context = app(AuditContext::class);
+        $isUi = $context->source() === AuditSource::Ui;
+
+        // Every row written by an MCP call names the token that made it.
+        if ($context->source() === AuditSource::Mcp && $context->token() !== null) {
+            $meta = ['mcp_token' => $context->token()] + $meta;
+        }
 
         return static::create([
             'user_id' => $userId ?? auth()->id(),
-            'source' => app(AuditContext::class)->source(),
+            'source' => $context->source(),
             'event' => $event,
             'auditable_type' => $subject?->getMorphClass(),
             'auditable_id' => $subject?->getKey(),
             'before' => $before ?: null,
             'after' => $after ?: null,
             'meta' => $meta ?: null,
-            'ip_address' => $isUi ? $request?->ip() : null,
+            'ip_address' => $isUi || $context->source() === AuditSource::Mcp ? $request?->ip() : null,
             'user_agent' => $isUi ? mb_substr((string) $request?->userAgent(), 0, 255) ?: null : null,
         ]);
     }

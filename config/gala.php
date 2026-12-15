@@ -162,6 +162,11 @@ return [
             'help' => 'Reads PDF statements that cannot be read as text and suggests matches. Sends statement lines to the Anthropic API. Needs ANTHROPIC_API_KEY in .env.',
             'type' => 'bool', 'default' => false,
         ],
+        'document_ai_enabled' => [
+            'label' => 'AI reading of uploaded documents (MCP)',
+            'help' => 'When on, extract_document sends the uploaded supplier invoice, title deed or other document to the Anthropic API to read its fields. Off: only the text in the file is read. Needs ANTHROPIC_API_KEY in .env.',
+            'type' => 'bool', 'default' => false,
+        ],
         'missing_money_days' => [
             'label' => 'Missing money after (days)',
             'help' => 'An expected receipt this many days past its expected date is listed as missing money.',

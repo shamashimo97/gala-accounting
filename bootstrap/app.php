@@ -3,20 +3,25 @@
 use App\Exceptions\PeriodLockedException;
 use App\Http\Middleware\EnsureTwoFactorEnabled;
 use App\Http\Middleware\EnsureUserIsActive;
+use App\Http\Middleware\RefuseBearerTokens;
 use App\Http\Middleware\SetUiAuditSource;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
+        then: function () {
+            Route::middleware('api')->group(base_path('routes/mcp.php'));
+        },
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->web(append: [SetUiAuditSource::class]);
+        $middleware->web(prepend: [RefuseBearerTokens::class], append: [SetUiAuditSource::class]);
         $middleware->alias([
             'active' => EnsureUserIsActive::class,
             '2fa.enforced' => EnsureTwoFactorEnabled::class,
