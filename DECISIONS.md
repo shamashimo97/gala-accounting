@@ -10,6 +10,38 @@ numbering or the fee calculation is **not** decided here: it is asked first.
 - **Terminology:** "management fee", never "commission".
 - **Design:** `docs/DESIGN_SPEC.md` (match SwiftStay). Full restyle after Phase 4.
 
+## Approval of 2026-12-15 (Mazen)
+
+Mazen approved Phase 7b and the Follow-up 6 bank module ("Okay, approve everything"), and then chose
+**"Approve all open items"** when asked whether that covered the open ⚠ tax and money decisions. So, as of
+2026-12-15, every item that was marked ⚠ or listed under "Open items that need sign-off" is **confirmed by
+Mazen as currently built**:
+
+- Phase 4 items 5–14 (serial order when blocked, issue date, full-invoice credit notes, other fee bases,
+  inclusive rounding, tax codes, cancellations with revenue, non-AED blocking, "Amount paid via", no zero
+  fee document).
+- Phase 5 items 1 (cleaning fee kept by Gala without VAT) and 3–7; `guest_vat_rule` as built.
+- Phase 7b items 6, 13 and 15 (excess VAT carried forward unless refund ticked, registration-watch supplies,
+  FAF tax codes and empty customer country).
+- Follow-up 6 items 8–14, 19, 22 and 24 (variances in Gala's books, advances and refunds via 1100,
+  write-off without VAT relief, client-account bank charges as Gala's expense, government fees from either
+  account, unsplit client money opening balance, "no movement" confirmation, ageing 35 days Expedia /
+  10 days others, statements to the Anthropic API when AI is on).
+- Follow-up 4 date of supply rule as built, and the OTA receivable ageing thresholds above.
+
+Where nothing is built to approve, the approval covers the **current handling**, and these stay data to
+enter before backfill, not code decisions:
+
+- **OTA host commission VAT**: per-channel setting, still "Not decided yet" on every channel. Until a
+  channel is set, the VAT return keeps warning; nothing is reverse-charged by assumption.
+- **Each property's fee percent, basis and VAT mode**: entered per fee agreement. ShimyOps revenue shares
+  imported as fees stay flagged for confirmation one by one.
+- **Stays of 30+ nights**: still held at conversion (`long_stay_invoicing`), as built.
+- **Hostaway finance field mapping**: confirmed on the first live sync.
+- **Section 11 compliance switches**: stay at their current values.
+
+The tax agent may still review any of these; a change after review is a new decision and gets its own entry.
+
 ## Phase 1: scaffold
 
 1. **Laravel 13 instead of Laravel 11.** On 2026-12-11 Composer refuses every Laravel 11 release because
@@ -562,7 +594,9 @@ rest of the design system come with the restyle after Phase 4.
   and an FAF code (editable table).
 - Phase 1 period locks stay per month; filing a VAT quarter will lock its three months.
 
-## Open items that need sign-off (do not decide in code)
+## Open items that needed sign-off
+
+All confirmed by Mazen on 2026-12-15; see "Approval of 2026-12-15" at the top. Kept below as the record of what was open.
 
 - Phase 4 items 5 to 14 above (marked ⚠): serial order when a booking is blocked, issue date, full-invoice
   credit notes, the other fee bases, inclusive rounding, tax codes, cancellations with revenue.
