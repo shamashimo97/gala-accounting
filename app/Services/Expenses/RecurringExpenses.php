@@ -58,13 +58,16 @@ class RecurringExpenses
         'HOSTAWAY' => ['account' => '6020', 'country' => 'US', 'name' => 'Hostaway', 'day' => 15],
         'PRICELABS' => ['account' => '6020', 'country' => 'US', 'name' => 'PriceLabs', 'day' => 15],
         'SWIFTSTAY' => ['account' => '6020', 'country' => 'AE', 'name' => 'SwiftStay', 'day' => 25],
+        'DIGITALBLUE' => ['account' => '6020', 'country' => 'AE', 'name' => 'SwiftStay', 'day' => 25], // paid to Digital Blue Project Management on 8981
     ];
 
     /** Words that are never a payee on their own: rent, owners, generic banking. */
     private const GENERIC = ['PAYMENTS', 'ACCOUNT', 'ACCOUNTS', 'MAINTENANCE', 'RENT', 'RENTAL', 'OWNER', 'OWNERS', 'LANDLORD', 'PAYOUT', 'PAYOUTS',
         'APARTMENT', 'APT', 'UNIT', 'VILLA', 'TOWER', 'RESIDENCE', 'BUILDING', 'BOOKING', 'BOOKINGS', 'GUEST', 'REFUND', 'DEPOSIT', 'CASH', 'CHEQUE',
         'CHQ', 'ATM', 'WITHDRAWAL', 'EXPENSE', 'EXPENSES', 'MONTH', 'NOVEMBER', 'OCTOBER', 'DECEMBER', 'JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY',
-        'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'MR', 'MRS', 'MS', 'MISS', 'SERVICES', 'SERVICE', 'TRADING', 'GENERAL', 'GROUP', 'HOLDING', 'HOLDINGS'];
+        'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'MR', 'MRS', 'MS', 'MISS', 'SERVICES', 'SERVICE', 'TRADING', 'GENERAL', 'GROUP', 'HOLDING', 'HOLDINGS',
+        'HOLIDAY', 'HOLIDAYS', 'HOMES', 'HOME', 'MONEY', 'ADMIN', 'COMMISSION', 'COMPUTER', 'CUSTOMER', 'CUSTOMERS', 'INTL', 'CORR', 'CORRESPONDENT',
+        'PURPOSE', 'GOODS', 'FAMILY', 'SUPPORT', 'FUND', 'GEN'];
 
     public function __construct(
         private ExpenseService $expenses,
@@ -227,7 +230,8 @@ class RecurringExpenses
             if (collect($words)->contains(fn ($t) => $people->has($t))) {
                 continue; // names an owner or a property: an owner payout or rent, not a company bill
             }
-            $tokens = array_values(array_filter($words, fn ($t) => strlen($t) >= 4 && ! in_array($t, self::GENERIC, true)));
+            // Bank codes (BIC/SWIFT such as BJIOMXMLXXX) and payment purpose words never name a payee.
+            $tokens = array_values(array_filter($words, fn ($t) => strlen($t) >= 4 && ! in_array($t, self::GENERIC, true) && ! $this->bankCode($t)));
             if (count($tokens) === 0) {
                 continue;
             }
@@ -274,6 +278,12 @@ class RecurringExpenses
         usort($out, fn ($a, $b) => [$a['rule'] !== null, ! $a['known'], $a['day'], $a['name']] <=> [$b['rule'] !== null, ! $b['known'], $b['day'], $b['name']]);
 
         return $out;
+    }
+
+    /** A BIC / SWIFT code (BJIOMXMLXXX): ends in XXX, or 8 or 11 letters with hardly any vowels. */
+    private function bankCode(string $token): bool
+    {
+        return str_ends_with($token, 'XXX') || (in_array(strlen($token), [8, 11], true) && preg_match_all('/[AEIOU]/', $token) <= 2);
     }
 
     /** Outgoing bank lines around given days of the month, grouped by narration, to find a payee's bank words. */

@@ -171,6 +171,8 @@ class ReconcileTest extends TestCase
             ['2026-11-15', 'TRANSFER TO ANRO SCHROEDER', 'L11', '-3941.32'],
             ['2026-10-16', 'PAYMENTS', 'P10', '-4049.05'],
             ['2026-11-16', 'PAYMENTS', 'P11', '-4049.05'],
+            ['2026-10-15', 'ONLINE INTL BJIOMXMLXXX RENT PAYMENTS FOR HOLIDAY HOMES', 'H10', '-40.00'],
+            ['2026-11-15', 'ONLINE INTL BJIOMXMLXXX RENT PAYMENTS FOR HOLIDAY HOMES', 'H11', '-40.00'],
             ['2026-10-20', 'ACCOUNT TRANSFER', 'A10', '-15900.00'],
             ['2026-11-20', 'ACCOUNT TRANSFER', 'A11', '-15900.00'],
             ['2026-10-15', 'IPP TRANSFER TO REVENUE GURU FZE', 'R10', '-3000.00'],
