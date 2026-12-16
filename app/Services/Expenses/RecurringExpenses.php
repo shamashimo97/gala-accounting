@@ -227,7 +227,8 @@ class RecurringExpenses
             }
 
             $words = $this->tokens($line->narrative());
-            if (collect($words)->contains(fn ($t) => $people->has($t))) {
+            // Purpose "rent payments (for holiday homes)" is how owner payouts go out, local or international.
+            if (str_contains($squashed, 'RENTPAYMENT') || str_contains($squashed, 'HOLIDAYHOME') || collect($words)->contains(fn ($t) => $people->has($t))) {
                 continue; // names an owner or a property: an owner payout or rent, not a company bill
             }
             // Bank codes (BIC/SWIFT such as BJIOMXMLXXX) and payment purpose words never name a payee.
