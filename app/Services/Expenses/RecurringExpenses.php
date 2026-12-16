@@ -67,7 +67,7 @@ class RecurringExpenses
         'CHQ', 'ATM', 'WITHDRAWAL', 'EXPENSE', 'EXPENSES', 'MONTH', 'NOVEMBER', 'OCTOBER', 'DECEMBER', 'JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY',
         'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'MR', 'MRS', 'MS', 'MISS', 'SERVICES', 'SERVICE', 'TRADING', 'GENERAL', 'GROUP', 'HOLDING', 'HOLDINGS',
         'HOLIDAY', 'HOLIDAYS', 'HOMES', 'HOME', 'MONEY', 'ADMIN', 'COMMISSION', 'COMPUTER', 'CUSTOMER', 'CUSTOMERS', 'INTL', 'CORR', 'CORRESPONDENT',
-        'PURPOSE', 'GOODS', 'FAMILY', 'SUPPORT', 'FUND', 'GEN'];
+        'PURPOSE', 'GOODS', 'FAMILY', 'SUPPORT', 'FUND', 'GEN', 'BANK', 'BANCO', 'BANQUE', 'NATIONAL'];
 
     public function __construct(
         private ExpenseService $expenses,
@@ -231,7 +231,11 @@ class RecurringExpenses
                 continue; // names an owner or a property: an owner payout or rent, not a company bill
             }
             // Bank codes (BIC/SWIFT such as BJIOMXMLXXX) and payment purpose words never name a payee.
-            $tokens = array_values(array_filter($words, fn ($t) => strlen($t) >= 4 && ! in_array($t, self::GENERIC, true) && ! $this->bankCode($t)));
+            // Bank charges (transfer, correspondent bank, VAT on charges) belong with the payment they were charged on.
+            if (array_intersect($words, ['CHARGE', 'CHARGES', 'CHG', 'CHGS', 'CORR', 'CORRESPONDENT', 'COMMISSION']) !== [] || abs((float) $line->amount) <= 100) {
+                continue;
+            }
+            $tokens = $this->payeeWords($line->narrative());
             if (count($tokens) === 0) {
                 continue;
             }
@@ -278,6 +282,12 @@ class RecurringExpenses
         usort($out, fn ($a, $b) => [$a['rule'] !== null, ! $a['known'], $a['day'], $a['name']] <=> [$b['rule'] !== null, ! $b['known'], $b['day'], $b['name']]);
 
         return $out;
+    }
+
+    /** Words that can name a payee: no generic, banking or purpose words, no bank codes. */
+    private function payeeWords(string $text): array
+    {
+        return array_values(array_filter($this->tokens($text), fn ($t) => strlen($t) >= 4 && ! in_array($t, self::GENERIC, true) && ! $this->bankCode($t)));
     }
 
     /** A BIC / SWIFT code (BJIOMXMLXXX): ends in XXX, or 8 or 11 letters with hardly any vowels. */
@@ -459,7 +469,7 @@ class RecurringExpenses
         }
 
         // The longest word every line shares.
-        $sets = $group->map(fn ($l) => $this->tokens($l->narrative()));
+        $sets = $group->map(fn ($l) => $this->payeeWords($l->narrative()));
         $common = array_values(array_intersect(...$sets->all()));
         usort($common, fn ($a, $b) => strlen($b) <=> strlen($a));
 
