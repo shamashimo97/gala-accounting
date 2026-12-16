@@ -14,6 +14,7 @@ final class Registry
         Tools\ExpenseTools::class,
         Tools\StatementTools::class,
         Tools\LedgerTools::class,
+        Tools\FinancialTools::class,
         Tools\ReconciliationTools::class,
         Tools\VatTools::class,
         Tools\BankTools::class,

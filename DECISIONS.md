@@ -876,6 +876,78 @@ them only to the statements." Read as: owner expenses (maintenance, DEWA and the
    with a reason; nothing is deleted. Hostaway field names are read defensively (expenseDate/date,
    concept/description, amount, listingMapId, categoriesNames, reservationId, isHidden); the raw row is stored.
 
+## Financial statements, company insights, e-invoicing readiness (2026-12-16)
+
+Asked by the Owner: P&L and the other statements from the books, all company expenses tracked so the
+statements are right, an owner-only insights dashboard, and readiness for UAE e-invoicing through an ASP.
+
+Financial statements (Ledgers → Financial statements, `/financials`; Owner, Accountant, Read-only):
+1. Built straight from posted journals (memo entries never count), for Gala Guests' book or any landlord's
+   book. Periods: year to date (default), this/last month, this/last quarter, last financial year, or any
+   dates. Comparative: previous period (whole months shift by months, other ranges by days), same period last
+   year, or none. Financial year starts in January (`GALA_FY_START_MONTH` to change).
+2. P&L for Gala: Revenue (4xxx) → Direct costs (6050 Cleaning, 6100 Referral, 6900 OTA Variance) → Gross
+   profit → Operating expenses (other 6000–6799) → Operating profit → Other gains and losses (6800+, FX) → Net
+   profit and margin. VAT excluded throughout. Guest rent is client money, never Gala revenue.
+   Landlord P&L: rental revenue → channel costs (55xx) → management fee and cleaning (56xx–57xx) → net income
+   to the owner.
+3. Balance sheet: there are no year-end closing entries, so retained earnings are computed (income less
+   expenses before the financial year) and the year's profit sits on its own line. It must balance; a red
+   banner shows if not. Any Suspense (1900) balance is called out in amber, because uncategorised bank lines
+   are not yet in the P&L.
+4. Cash flow (Gala only), direct method: every posted entry that touches a bank account is read through its
+   other lines. Sections: Gala's own operating flows, client money (2000), financing (equity), opening
+   balances taken on (3900). Bank-to-bank transfers net to nil. It must tie: opening cash + net = closing cash.
+   Cash includes the client money account; the note under it states the client money liability alongside.
+5. Trial balance with opening, period debits/credits and closing columns.
+6. Exports: one PDF pack (P&L, balance sheet, cash flow, trial balance; marked "unaudited management
+   accounts") and one Excel workbook, one sheet per statement, numbers as numbers. Brackets for negatives.
+
+Company expenses:
+7. The expense chart already covered 6000–6090 plus 6100 Referral, 6810 FX, 6900 OTA Variance. Added so every
+   company cost has its own line: 4200 Other Income, 6005 Guest Supplies and Amenities, 6015 Laundry and
+   Linen, 6025 Telephone and Internet, 6035 Utilities, 6045 Visas and Staff Government Fees, 6055 Licences,
+   Permits and DTCM Fees, 6065 Travel and Transport, 6075 Insurance, 6085 Training and Recruitment, 6095 Meals
+   and Entertainment, 6200 Depreciation. They appear automatically in the expense form and in bank
+   categorisation. Golden Pearl self-billing books to 6050 and referral fees to 6100 (unchanged).
+
+Company insights (`/insights`, super admin only):
+8. KPIs with comparative (default: same period last year): revenue, management fees, expenses, net profit,
+   margin; position at period end: Gala's own cash, client money in bank vs owed to landlords, due from OTAs,
+   owed to suppliers, govt fees to remit, net VAT due, suspense; 12-month revenue/expense/profit trend;
+   expenses by category with share; profitability by owner (from each landlord book) and by unit (bookings
+   on mapped listings only).
+
+E-invoicing readiness (Control → E-invoicing, `/einvoicing`):
+9. The mandate as researched on 2026-12-16 (Ministerial Decisions 243 and 244 of 2025, amended by 66, 168
+   and 197 of 2026): B2B and B2G in scope, B2C excluded for now. Revenue under AED 50m (Gala): appoint an ASP
+   by 31 Mar 2027, go live by 1 Jul 2027. Format PINT AE (UBL 2.1) over Peppol, five-corner model; no PDF,
+   no QR code. Peppol ID = 0235 + 10-digit TIN. Penalties only from the go-live date (AED 5,000/month for
+   not implementing; AED 100 per late e-invoice or credit note, capped AED 5,000/month — amounts being
+   replaced by Cabinet Decision 173 of 2026, confirm with the FTA).
+10. Issued documents stay immutable. A PINT AE XML is generated on demand from the frozen payload; its UUID
+    is derived from the document id and content hash, so it never changes. Exchange history lives in
+    `einvoice_submissions`.
+11. Mapping: fee invoices 380, credit notes 381 with BillingReference to the invoice; ProfileExecutionID
+    00000000, guest invoices 00000100 (disclosed agent billing, position 6); DueDate = issue date and payment
+    means 97 (clearing between partners: the fee is deducted from rent held). Tax categories: SR → S at the
+    line rate, OS or an unregistered supplier → O (outside scope). Line VAT and VAT-inclusive amount in the AE
+    ItemPriceExtension. Negative lines carry the sign on the quantity. TaxPointDate only when the date of
+    supply is before the issue date. Seller street, city and emirate, licence number and licensing authority
+    are new company profile fields.
+12. ASP connector interface (`AspConnector`): `none` (default; XML download only) and `outbox` (writes files
+    to storage/app/einvoicing/outbox for an ASP that collects files). A real ASP = one new class + the
+    `GALA_EINVOICE_CONNECTOR` setting. One live hand-over per document.
+13. ⚠ Needs a decision / the tax agent: (a) landlords without a TRN are treated as business buyers (B2B) and
+    sent to the non-live endpoint 0235:9900000098 with the landlord code as buyer identifier; alternative is
+    to treat unregistered individual landlords as B2C (out of scope). (b) Which ASP. (c) Golden Pearl
+    self-billed invoices: Gala must issue them as PINT AE self-billing (389) once Golden Pearl is in scope;
+    they are expense records today, not issued documents. (d) Identifiers marked [VERIFY] in
+    `app/Services/EInvoicing/PintAe.php` (self-billing IDs, ProfileID) and the full schematron run: the
+    official PINT AE resources site (docs.peppol.eu) is not reachable from the build environment, so the XML
+    has been checked against the published mandatory-field list, not the schematron. The ASP's validator is
+    the final check.
+
 ## Queued specs (received 2026-12-11)
 
 | Spec | File | Applies to |

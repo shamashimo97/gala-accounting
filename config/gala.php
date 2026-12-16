@@ -13,6 +13,11 @@ return [
     // Financial statements: month the financial year starts (1 = January).
     'financial_year_start_month' => (int) env('GALA_FY_START_MONTH', 1),
 
+    // UAE e-invoicing (PINT AE). "none" until an ASP is appointed; "outbox" writes files for the ASP to collect.
+    'einvoicing' => [
+        'connector' => env('GALA_EINVOICE_CONNECTOR', 'none'),
+    ],
+
     /*
     | Two-factor authentication. Off by default: everyone signs in with email
     | and password, and anyone may still turn 2FA on for their own account on

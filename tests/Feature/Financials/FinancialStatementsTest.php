@@ -9,11 +9,12 @@ use App\Services\Ledger\ManualJournals;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Feature\Documents\BuildsInvoicing;
+use Tests\Feature\Mcp\CallsMcp;
 use Tests\TestCase;
 
 class FinancialStatementsTest extends TestCase
 {
-    use BuildsInvoicing, RefreshDatabase;
+    use BuildsInvoicing, CallsMcp, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -101,5 +102,17 @@ class FinancialStatementsTest extends TestCase
         $this->actingAs($this->userWithRole(Role::SuperAdmin));
         $this->get(route('insights.index'))->assertOk()->assertSee('Company insights')->assertSee('Profitability by owner')->assertSee($landlord->code)
             ->assertSee('Software and Subscriptions')->assertSee('Last 12 months');
+    }
+
+    public function test_mcp_tools(): void
+    {
+        $this->seedBooks();
+        $this->mcpTokenFor($this->userWithRole(Role::SuperAdmin));
+
+        $fs = $this->toolOk('financial_statements', ['from' => '2026-01-01', 'to' => '2026-12-11']);
+        $this->assertStringContainsString('Gala Guests', json_encode($fs));
+        $this->assertStringContainsString('"329.20"', json_encode($fs));
+        $this->toolOk('company_insights');
+        $this->toolOk('einvoicing_status');
     }
 }

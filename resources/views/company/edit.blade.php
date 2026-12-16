@@ -15,6 +15,15 @@
                     <x-field name="trn" label="TRN" :value="$company->trn" inputmode="numeric" maxlength="15" help="15 digits." />
                     <x-field name="email" label="Contact email" type="email" :value="$company->email" />
                     <x-field name="phone" label="Contact phone" :value="$company->phone" />
+                    <x-field name="trade_licence_authority" label="Licensing authority" :value="$company->trade_licence_authority" help="For e-invoicing, e.g. Dubai Department of Economy and Tourism." />
+                    <x-field name="address_street" label="Street and building (e-invoicing)" :value="$company->address_street" />
+                    <x-field name="address_city" label="City (e-invoicing)" :value="$company->address_city ?? 'Dubai'" />
+                    <div>
+                        <label class="label" for="emirate">Emirate (e-invoicing)</label>
+                        <select class="input" id="emirate" name="emirate">
+                            @foreach (\App\Services\EInvoicing\PintAe::EMIRATES as $code => $name)<option value="{{ $code }}" @selected(old('emirate', $company->emirate ?? 'DXB') === $code)>{{ $name }}</option>@endforeach
+                        </select>
+                    </div>
                     <div class="md:col-span-2">
                         <label class="label" for="address">Registered address</label>
                         <textarea class="input" id="address" name="address" rows="2">{{ old('address', $company->address) }}</textarea>
