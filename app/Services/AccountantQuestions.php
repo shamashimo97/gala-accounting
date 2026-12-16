@@ -50,10 +50,20 @@ class AccountantQuestions
                 'topic' => 'VAT',
                 'question' => 'The commission Airbnb, Booking.com, Expedia and the other channels keep: whose service is it for VAT?',
                 'context' => 'If it is a service to Gala Guests, Gala accounts for reverse-charge VAT on it. The answer applies to every channel; a single channel can still be changed on the Channels screen.',
-                'target' => ['channels' => 'commission_vat_treatment'],
+                'target' => ['channels' => 'commission_vat_treatment', 'agents' => false],
                 'options' => array_diff_key(Channel::COMMISSION_VAT, ['undecided' => true]),
                 'recommended' => null,
-                'affects' => fn () => Channel::where('commission_vat_treatment', 'undecided')->count().' channel(s) not decided',
+                'affects' => fn () => Channel::where('kind', '!=', Channel::AGENT)->where('commission_vat_treatment', 'undecided')->count().' channel(s) not decided',
+            ],
+            'agent_commission_vat' => [
+                'topic' => 'VAT',
+                'question' => 'A booking agent (referral agreement) sells a stay as a disclosed agent, like an OTA. The guest pays Gala Guests in full and Gala then pays the agent a percentage. Whose service is the agent\'s cut for VAT?',
+                'context' => 'Today it is treated exactly like OTA commission: a channel charge on the landlord\'s statement, taken off before the management fee, and on no VAT return until this is answered. '
+                    .'Say in the note whether the agent should give Gala a tax invoice (if the agent is VAT-registered).',
+                'target' => ['channels' => 'commission_vat_treatment', 'agents' => true],
+                'options' => array_diff_key(Channel::COMMISSION_VAT, ['undecided' => true]),
+                'recommended' => null,
+                'affects' => fn () => Channel::where('kind', Channel::AGENT)->where('commission_vat_treatment', 'undecided')->count().' agent(s) not decided',
             ],
             'guest_vat_rule' => [
                 'topic' => 'VAT',
@@ -140,7 +150,7 @@ class AccountantQuestions
             if (isset($target['setting'])) {
                 $this->settings->set($target['setting'], $answer);
             } elseif (isset($target['channels'])) {
-                Channel::query()->each(fn (Channel $c) => $c->update([$target['channels'] => $answer]));
+                $this->channels($target)->each(fn (Channel $c) => $c->update([$target['channels'] => $answer]));
             }
 
             // The Expedia answer changes how those bookings break down: work them out again from Hostaway's data.
@@ -156,13 +166,21 @@ class AccountantQuestions
         });
     }
 
+    /** The channels a channel question is about: booking agents, or every other channel. */
+    private function channels(array $target)
+    {
+        return Channel::query()->when(isset($target['agents']), fn ($q) => $target['agents']
+            ? $q->where('kind', Channel::AGENT)
+            : $q->where('kind', '!=', Channel::AGENT))->get();
+    }
+
     private function current(?array $target): ?string
     {
         if (isset($target['setting'])) {
             return (string) $this->settings->get($target['setting']);
         }
         if (isset($target['channels'])) {
-            $values = Channel::pluck($target['channels'])->unique();
+            $values = $this->channels($target)->pluck($target['channels'])->unique();
 
             return $values->count() === 1 ? $values->first() : null;
         }

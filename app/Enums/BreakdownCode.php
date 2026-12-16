@@ -17,6 +17,7 @@ enum BreakdownCode: string
     case OtaHostCommission = 'ota_host_commission';
     case OtaPaymentProcessing = 'ota_payment_processing';
     case OtaResolution = 'ota_resolution';
+    case AgentCommission = 'agent_commission';
     case SecurityDeposit = 'security_deposit';
     case TotalGuestPaid = 'total_guest_paid';
     case ExpectedPayout = 'expected_payout_from_channel';
@@ -38,6 +39,7 @@ enum BreakdownCode: string
             self::OtaHostCommission => 'OTA host commission',
             self::OtaPaymentProcessing => 'OTA payment processing',
             self::OtaResolution => 'OTA resolution / adjustment',
+            self::AgentCommission => 'Booking agent commission (paid by Gala Guests)',
             self::SecurityDeposit => 'Security deposit (not revenue)',
             self::TotalGuestPaid => 'Total guest paid (channel figure)',
             self::ExpectedPayout => 'Expected payout (channel figure)',
@@ -61,9 +63,15 @@ enum BreakdownCode: string
         return in_array($this, [self::OtaHostCommission, self::OtaPaymentProcessing, self::OtaResolution], true);
     }
 
-    /** Codes an accountant may map a Hostaway finance field to. */
+    /** Channel charges the landlord bears: what an OTA keeps, and what Gala pays a booking agent. */
+    public function isChannelCharge(): bool
+    {
+        return $this->isOtaDeduction() || $this === self::AgentCommission;
+    }
+
+    /** Codes an accountant may map a Hostaway finance field to. The agent's cut is worked out here, never mapped. */
     public static function mappable(): array
     {
-        return array_values(array_filter(self::cases(), fn (self $c) => $c !== self::Unclassified));
+        return array_values(array_filter(self::cases(), fn (self $c) => ! in_array($c, [self::Unclassified, self::AgentCommission], true)));
     }
 }

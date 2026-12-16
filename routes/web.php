@@ -186,6 +186,11 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::post('/cycles/{cycle}/unlock', [BankController::class, 'unlock'])->name('cycles.unlock')->middleware('can:unlock-bank-cycles');
         });
         Route::put('/channels/{channel}', [ChannelController::class, 'update'])->name('channels.update')->middleware('can:manage-fee-agreements');
+        Route::middleware('can:manage-fee-agreements')->group(function () {
+            Route::post('/channels/agents', [ChannelController::class, 'storeAgent'])->name('channels.agents.store');
+            Route::post('/channels/{channel}/agreement', [ChannelController::class, 'storeAgreement'])->name('channels.agreement');
+            Route::put('/reservations/{reservation}/channel', [ChannelController::class, 'assign'])->name('reservations.channel');
+        });
 
         // VAT
         Route::get('/vat', [VatController::class, 'index'])->name('vat.index');

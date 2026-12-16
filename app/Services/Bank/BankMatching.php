@@ -434,6 +434,9 @@ class BankMatching
                     ], ['reservation_id' => $m->reservation_id, 'source_type' => 'bank', 'details' => ['bank_reference' => $reference, 'advance' => true]])
                     : $this->money->channelPayoutReceived(Reservation::findOrFail($m->reservation_id), $amount, $date, $reference, $gl),
                 'owner_payout' => $this->payOut($line, $m, abs($amount), $reference, $details),
+                'agent_commission' => $this->journals->postGala($date, 'AGT', "Commission paid: {$m->description}", [
+                    J::dr('2450', abs($amount), ['channel_id' => $m->channel_id]), J::cr($gl, abs($amount)),
+                ], ['reservation_id' => $m->reservation_id, 'source_type' => 'bank', 'details' => ['bank_reference' => $reference]]),
                 'supplier_bill' => JournalEntry::findOrFail($this->expenses->pay(CompanyExpense::findOrFail($details['expense_id'] = $m->details['expense_id']), $date, $reference, $gl)->payment_entry_id),
                 'vat_payment' => JournalEntry::findOrFail($this->vat->recordPayment(VatReturn::findOrFail($details['vat_return_id'] = $m->details['vat_return_id']),
                     ['payment_reference' => $reference, 'paid_on' => $date, 'amount' => Money::decimal(abs($amount)), 'bank' => $gl], null, $by)->payment_journal_entry_id),

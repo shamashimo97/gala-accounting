@@ -7,6 +7,7 @@ use App\Enums\ReservationStatus;
 use App\Events\ReservationImported;
 use App\Events\ReservationMateriallyChanged;
 use App\Exceptions\HostawayException;
+use App\Models\Channel;
 use App\Models\Discrepancy;
 use App\Models\HostawayListing;
 use App\Models\Reservation;
@@ -119,6 +120,7 @@ class ReservationImporter
     private function applyBreakdown(Reservation $reservation, ReservationSnapshot $snapshot, array $payload): void
     {
         $result = $this->deriver->derive($payload);
+        $result['lines'] = [...$result['lines'], ...$this->agentLines($reservation, $result['total'], count($result['lines']))];
 
         $reservation->lines()->delete();
         $reservation->lines()->createMany(array_map(fn ($line) => [
@@ -146,6 +148,28 @@ class ReservationImporter
         }
     }
 
+    /**
+     * A booking agent's cut, as a channel charge: their percentage of everything the guest paid. The guest
+     * pays Gala Guests in full, so it does not reduce what is expected on the bank; Gala pays it to the agent.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function agentLines(Reservation $reservation, int $total, int $sort): array
+    {
+        $channel = Channel::find($reservation->channel_id);
+
+        if (! $channel?->isAgent() || $channel->agent_percent === null || $total <= 0) {
+            return [];
+        }
+
+        $amount = Money::ratio($total, Money::basisPoints((string) $channel->agent_percent), 10000);
+
+        return $amount === 0 ? [] : [[
+            'code' => BreakdownCode::AgentCommission, 'channel_label' => "{$channel->name} commission ({$channel->agent_percent}%)",
+            'source_name' => 'derived:agent_commission', 'source_type' => 'derived', 'amount' => -$amount, 'sort' => $sort,
+        ]];
+    }
+
     public function summary(string $type, array $details): string
     {
         return match ($type) {
@@ -164,7 +188,10 @@ class ReservationImporter
 
         $reservation->fill([
             'hostaway_listing_id' => $listingId,
-            'channel_id' => $this->channels->resolve($channelId, $payload['channelName'] ?? null)->id,
+            // A booking put under an agent by hand keeps that channel when Hostaway syncs it again.
+            'channel_id' => $reservation->channel_assigned_at !== null && $reservation->channel_id !== null
+                ? $reservation->channel_id
+                : $this->channels->resolve($channelId, $payload['channelName'] ?? null)->id,
             'hostaway_channel_id' => $channelId,
             'hostaway_channel_name' => $payload['channelName'] ?? null,
             'channel_confirmation_code' => $payload['channelReservationId'] ?? $payload['reservationId'] ?? $payload['confirmationCode'] ?? null,

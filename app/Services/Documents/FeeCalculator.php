@@ -14,7 +14,7 @@ use App\Support\Money;
  * The management fee for one reservation under one agreement, in integer fils, rounded half up.
  *
  * Default basis (brief §3.3):
- *   fee_base = accommodation + other revenue fees − OTA host commission − OTA payment processing
+ *   fee_base = accommodation + other revenue fees − OTA host commission − OTA payment processing − booking agent commission
  *              − cleaning fee − Tourism Dirham and other pass-through government fees
  * which is the same as: accommodation + extra guest / pet / other fees + discounts − OTA charges.
  * Guest VAT (registered landlords) is excluded from the base unless Settings say otherwise.
@@ -52,6 +52,7 @@ class FeeCalculator
             'pass_through_fees' => $of(BreakdownCode::TourismDirham, BreakdownCode::MunicipalityFee),
             'ota_host_commission' => $ota(BreakdownCode::OtaHostCommission),
             'ota_payment_processing' => $ota(BreakdownCode::OtaPaymentProcessing),
+            'agent_commission' => $ota(BreakdownCode::AgentCommission),
             'expected_payout' => Money::fils($reservation->expected_payout),
         ];
 
@@ -60,14 +61,14 @@ class FeeCalculator
 
         [$base, $formula] = match ($agreement->fee_basis) {
             FeeBasis::NetOfOtaAndPassThrough => [
-                $revenue - $inputs['ota_host_commission'] - $inputs['ota_payment_processing'],
-                'fee_base = accommodation + other_revenue_fees + discounts - ota_host_commission - ota_payment_processing (cleaning fee, pass-through government fees and guest VAT are not part of the base)',
+                $revenue - $inputs['ota_host_commission'] - $inputs['ota_payment_processing'] - $inputs['agent_commission'],
+                'fee_base = accommodation + other_revenue_fees + discounts - ota_host_commission - ota_payment_processing - agent_commission (cleaning fee, pass-through government fees and guest VAT are not part of the base)',
             ],
             FeeBasis::GrossGuestPaid => [$allGuestLines, 'fee_base = accommodation + other_revenue_fees + discounts + cleaning_fee + pass_through_fees'],
             FeeBasis::AccommodationOnly => [$inputs['accommodation'] + $inputs['discounts'], 'fee_base = accommodation + discounts'],
             FeeBasis::NetPayout => [
-                $inputs['expected_payout'] - ($excludeGuestVat ? $inputs['guest_vat'] : 0),
-                'fee_base = expected_payout'.($excludeGuestVat ? ' - guest_vat' : ''),
+                $inputs['expected_payout'] - $inputs['agent_commission'] - ($excludeGuestVat ? $inputs['guest_vat'] : 0),
+                'fee_base = expected_payout - agent_commission'.($excludeGuestVat ? ' - guest_vat' : ''),
             ],
         };
 

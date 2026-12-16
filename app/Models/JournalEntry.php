@@ -36,6 +36,7 @@ class JournalEntry extends Model
         'S6' => 'Govt fees remitted',
         'S7' => 'Owner statement',
         'S8' => 'Payout to landlord',
+        'AGT' => 'Commission paid to a booking agent',
         'S9' => 'Cancelled before supply',
         'S10' => 'Changed after supply',
         'S11' => 'Credit note',

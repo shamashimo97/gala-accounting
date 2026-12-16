@@ -43,6 +43,7 @@ class ExpectedMovements
     {
         $rows = collect()
             ->merge($this->channelPayouts())
+            ->merge($this->agentCommissions())
             ->merge($this->ownerPayouts())
             ->merge($this->feeTransfers())
             ->merge($this->supplierBills())
@@ -190,6 +191,36 @@ class ExpectedMovements
                     // Expedia pays about 30 days after check-out and is chased after 35; the others after 10 days late.
                     'overdue_on' => $expedia ? $basis->addDays($expediaDays)->toDateString() : $due->addDays($otherDays)->toDateString(),
                     'estimate' => $supply === null, 'journal_entry_id' => $receipts->get($r->id),
+                ];
+            })->filter()->values();
+    }
+
+    /**
+     * What Gala owes a booking agent, one per reservation, from the date-of-supply entry. The guest paid Gala in
+     * full, so Gala pays the agent their cut afterwards: expected a week after check-in.
+     */
+    private function agentCommissions(): Collection
+    {
+        $payable = Account::of(Account::GALA, '2450')->id;
+
+        return JournalEntry::standing()->posted()->where('book', Account::GALA)->where('stage', 'S2')->whereNotNull('reservation_id')
+            ->whereHas('lines', fn ($q) => $q->where('account_id', $payable))->with(['lines', 'reservation.channel'])->get()->toBase()
+            ->map(function (JournalEntry $e) use ($payable) {
+                $r = $e->reservation;
+                $amount = (int) $e->lines->where('account_id', $payable)->sum(fn ($l) => Money::fils($l->credit) - Money::fils($l->debit));
+                if ($r === null || $r->cancelled_on !== null || $amount <= 0) {
+                    return null;
+                }
+                $channel = $r->channel;
+
+                return [
+                    'key' => "agent:{$r->id}", 'source' => 'agent_commission', 'direction' => 'out', 'account_type' => 'any',
+                    'channel_id' => $r->channel_id, 'reservation_id' => $r->id, 'landlord_id' => $e->lines->firstWhere('landlord_id')?->landlord_id,
+                    'reference' => $r->channel_confirmation_code ?: (string) $r->hostaway_reservation_id,
+                    'description' => trim(($channel?->name ?? 'Agent').' commission, reservation '.$r->hostaway_reservation_id.' '.$r->guest_name),
+                    'gross' => Money::decimal($amount), 'deductions' => '0.00', 'expected_net' => Money::decimal($amount),
+                    'expected_date' => CarbonImmutable::parse($r->check_in->format('Y-m-d'))->addDays(7)->toDateString(),
+                    'details' => ['payee' => $channel?->agent_payee],
                 ];
             })->filter()->values();
     }

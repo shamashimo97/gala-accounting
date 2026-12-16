@@ -29,7 +29,7 @@ class ExpectedMovement extends Model
     ];
 
     public const SOURCES = [
-        'channel_payout' => 'Channel payout', 'owner_payout' => 'Payout to landlord', 'fee_transfer' => 'Gala fees to operating account',
+        'channel_payout' => 'Channel payout', 'owner_payout' => 'Payout to landlord', 'agent_commission' => 'Commission to a booking agent', 'fee_transfer' => 'Gala fees to operating account',
         'supplier_bill' => 'Supplier bill', 'govt_fees' => 'Tourism Dirham and govt fees', 'vat_payment' => 'VAT payment to the FTA', 'manual' => 'Entered by hand',
     ];
 

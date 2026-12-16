@@ -416,7 +416,7 @@ class PropertyStatementService
             'cleaning' => $sum(BreakdownCode::CleaningFee),
             'govt_fees' => $sum(BreakdownCode::TourismDirham, BreakdownCode::MunicipalityFee),
             'vat' => $sum(BreakdownCode::VatCollected),
-            'ota_charges' => abs($sum(BreakdownCode::OtaHostCommission, BreakdownCode::OtaPaymentProcessing, BreakdownCode::OtaResolution)),
+            'ota_charges' => abs($sum(BreakdownCode::OtaHostCommission, BreakdownCode::OtaPaymentProcessing, BreakdownCode::OtaResolution, BreakdownCode::AgentCommission)),
             'management_fee' => $fee ? Money::fils($fee->gross) : 0,
         ];
         $amounts['guest_total'] = $amounts['revenue'] + $amounts['cleaning'] + $amounts['govt_fees'] + $amounts['vat'];

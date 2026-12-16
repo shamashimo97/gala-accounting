@@ -6,6 +6,7 @@ enum AttachmentType: string
 {
     case TitleDeed = 'title_deed';
     case ManagementAgreement = 'management_agreement';
+    case ReferralAgreement = 'referral_agreement';
     case DtcmPermit = 'dtcm_permit';
     case LandlordId = 'landlord_id';
     case TradeLicence = 'trade_licence';

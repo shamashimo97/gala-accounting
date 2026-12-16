@@ -17,6 +17,7 @@ use App\Models\HostawayListing;
 use App\Models\Landlord;
 use App\Models\LandlordBankChange;
 use App\Models\Property;
+use App\Models\Reservation;
 use App\Models\Supplier;
 use App\Services\Bank\BankReports;
 use App\Services\Expenses\SupplierService;
@@ -258,12 +259,42 @@ final class MasterDataTools
             Tool::make('update_channel', 'Set when a channel pays (basis and days) and whose VAT return the channel\'s host commission belongs on (the OTA\'s charge to Gala, not Gala\'s management fee). That VAT treatment is a tax decision.')
                 ->scope('write:masterdata')->can('manage-fee-agreements')->confirm()->covers('ChannelController@update')
                 ->args(['channel_id!' => S::int(), 'payout_basis!' => S::enum(['check_in', 'check_out']), 'payout_days!' => S::int(),
-                    'commission_vat_treatment!' => S::enum(array_keys(Channel::COMMISSION_VAT))])
+                    'commission_vat_treatment!' => S::enum(array_keys(Channel::COMMISSION_VAT)), 'agent_percent' => S::string('Booking agents only'), 'agent_payee' => S::string('', 255)])
                 ->handle(function (array $a) {
                     $channel = Channel::findOrFail($a['channel_id']);
                     unset($a['channel_id']);
 
                     return Result::ok(app(ChannelService::class)->update($channel, $a), "{$channel->name} updated.");
+                }),
+
+            Tool::make('add_booking_agent', 'Add a booking agent with a referral agreement as a channel of its own. The agent sells as a disclosed agent, like an OTA; the guest pays Gala Guests in full and Gala pays the agent agent_percent of what the guest paid, taken off before the management fee. Attach the agreement with an upload_id.')
+                ->scope('write:masterdata')->can('manage-fee-agreements')->confirm()->covers('ChannelController@storeAgent')
+                ->args(['name!' => S::string('', 100), 'agent_percent!' => S::string('Percentage, e.g. 5'), 'agent_payee' => S::string('', 255), 'upload_id' => S::string('The referral agreement')])
+                ->handle(function (array $a) {
+                    $file = isset($a['upload_id']) ? app(Uploads::class)->find($a['upload_id'])->asUploadedFile() : null;
+                    $channel = app(ChannelService::class)->createAgent($a, $file, auth()->user());
+
+                    return Result::ok($channel, "{$channel->name} added as a booking agent.");
+                }),
+
+            Tool::make('add_referral_agreement', 'Keep a booking agent\'s referral agreement on file (an upload_id).')
+                ->scope('write:masterdata')->can('manage-fee-agreements')->covers('ChannelController@storeAgreement')
+                ->args(['channel_id!' => S::int(), 'upload_id!' => S::string()])
+                ->handle(function (array $a) {
+                    $channel = Channel::findOrFail($a['channel_id']);
+                    app(ChannelService::class)->addAgreement($channel, app(Uploads::class)->find($a['upload_id'])->asUploadedFile());
+
+                    return Result::ok($channel->attachments()->current()->get(), "Referral agreement saved on {$channel->name}.");
+                }),
+
+            Tool::make('assign_booking_agent', 'Put a booking under a booking agent (Hostaway shows it as direct), or back under Hostaway\'s channel with channel_id omitted. Reworks the agent\'s cut and the pro formas. Not after the tax invoices.')
+                ->scope('write:masterdata')->can('manage-fee-agreements')->confirm()->covers('ChannelController@assign')
+                ->args(['reservation_id!' => S::int('Our reservation id or the Hostaway reservation id'), 'channel_id' => S::int('The agent; omit to undo')])
+                ->handle(function (array $a) {
+                    $reservation = Reservation::where('id', $a['reservation_id'])->orWhere('hostaway_reservation_id', $a['reservation_id'])->firstOrFail();
+                    $reservation = app(ChannelService::class)->assign($reservation, isset($a['channel_id']) ? Channel::findOrFail($a['channel_id']) : null, auth()->user());
+
+                    return Result::ok($reservation->load('lines', 'channel'), "Reservation {$reservation->hostaway_reservation_id} is under {$reservation->channel->name}.");
                 }),
 
             Tool::make('upsert_channel_mapping', 'Map a Hostaway channel id and/or name to one of our channels.')

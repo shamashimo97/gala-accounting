@@ -40,7 +40,7 @@ class StatementService
     private const COLUMNS = [
         '4500' => ['revenue', -1], '4510' => ['revenue', -1], '4520' => ['revenue', -1],
         '2610' => ['vat_collected', -1], '2600' => ['vat_collected', -1],
-        '5500' => ['ota_charges', 1], '5510' => ['ota_charges', 1], '5520' => ['ota_charges', 1],
+        '5500' => ['ota_charges', 1], '5510' => ['ota_charges', 1], '5520' => ['ota_charges', 1], '5530' => ['ota_charges', 1],
         '5600' => ['management_fee', 1],
         '5610' => ['management_fee_vat', 1], '1600' => ['management_fee_vat', 1],
         '5700' => ['cleaning', 1],

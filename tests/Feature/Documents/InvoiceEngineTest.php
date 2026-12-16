@@ -98,7 +98,7 @@ class InvoiceEngineTest extends TestCase
         $this->assertSame([
             'total_guest_paid' => '2360.00', 'guest_vat' => '0.00', 'accommodation' => '2000.00', 'other_revenue_fees' => '0.00',
             'discounts' => '0.00', 'cleaning_fee' => '300.00', 'pass_through_fees' => '60.00', 'ota_host_commission' => '354.00',
-            'ota_payment_processing' => '0.00', 'expected_payout' => '2006.00',
+            'ota_payment_processing' => '0.00', 'agent_commission' => '0.00', 'expected_payout' => '2006.00',
         ], $calc['inputs']);
         $this->assertSame($fee->fee_agreement_id, $calc['fee_agreement_id']);
 

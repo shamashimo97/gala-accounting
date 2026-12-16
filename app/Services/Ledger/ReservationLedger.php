@@ -43,7 +43,7 @@ class ReservationLedger
 
     private const PASS_THROUGH = ['tourism_dirham', 'municipality_fee'];
 
-    private const OTA_EXPENSE = ['ota_host_commission' => '5500', 'ota_payment_processing' => '5510', 'ota_resolution' => '5520'];
+    private const OTA_EXPENSE = ['ota_host_commission' => '5500', 'ota_payment_processing' => '5510', 'ota_resolution' => '5520', 'agent_commission' => '5530'];
 
     public function __construct(private J $journals, private Settings $settings, private PeriodLocks $locks, private LedgerReports $reports) {}
 
@@ -220,12 +220,16 @@ class ReservationLedger
 
         $landlordLines = [];
         $payout = $gross;
+        $agent = 0;
 
         foreach ($reservation->lines as $line) {
             if (isset(self::OTA_EXPENSE[$line->code->value])) {
                 $amount = Money::fils($line->amount); // negative: a charge
                 $payout += $amount;
                 $landlordLines[] = J::dr(self::OTA_EXPENSE[$line->code->value], -$amount, $channel);
+                if ($line->code->value === 'agent_commission') {
+                    $agent -= $amount;
+                }
             }
         }
 
@@ -239,10 +243,12 @@ class ReservationLedger
         $landlordLines[] = J::cr('2610', Money::fils($guest->vat));
         array_unshift($landlordLines, J::dr(Account::DUE_FROM_GALA, $payout));
 
-        $galaLines = [
-            J::dr('1100', $payout, $channel),
+        // A booking agent's guest pays Gala in full: Gala owes the agent their cut, and the rest is the landlord's.
+        $galaLines = array_values(array_filter([
+            J::dr('1100', $payout + $agent, $channel),
             J::cr(Account::CLIENT_MONEY, $payout, ['landlord_id' => $landlord->id]),
-        ];
+            $agent !== 0 ? J::cr('2450', $agent, $channel) : null,
+        ]));
 
         $basis = sha1(json_encode([$galaLines, $landlordLines]));
         $fallback = $fallbackDate ?? Dubai::today()->toDateString();

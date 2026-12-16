@@ -26,7 +26,23 @@
                 </dd></div>
                 <div class="flex justify-between gap-4"><dt class="text-slate-500">Landlord</dt><dd>{{ $property ? $property->landlord->code.' · '.$property->landlord->legal_name : '—' }}</dd></div>
                 <div class="flex justify-between gap-4"><dt class="text-slate-500">Hostaway listing</dt><dd>{{ $reservation->hostaway_listing_id }} · {{ $reservation->listing?->name }}</dd></div>
-                <div class="flex justify-between gap-4"><dt class="text-slate-500">Channel</dt><dd>{{ $reservation->channel->name }} <span class="text-xs text-slate-500">({{ $reservation->hostaway_channel_name }} {{ $reservation->hostaway_channel_id }})</span></dd></div>
+                <div class="flex justify-between gap-4"><dt class="text-slate-500">Channel</dt><dd>{{ $reservation->channel->name }} <span class="text-xs text-slate-500">({{ $reservation->hostaway_channel_name }} {{ $reservation->hostaway_channel_id }})</span>
+                    @if ($reservation->channel_assigned_at)<span class="block text-xs text-slate-500">Put under this agent by {{ $reservation->channelAssignedBy?->name }}, @dubai($reservation->channel_assigned_at)</span>@endif
+                </dd></div>
+                @php($agents = \App\Models\Channel::where('kind', \App\Models\Channel::AGENT)->where('active', true)->orderBy('name')->get())
+                @can('manage-fee-agreements')
+                    @if ($agents->isNotEmpty())
+                        <form method="POST" action="{{ route('reservations.channel', $reservation) }}" class="flex items-center justify-end gap-2">
+                            @csrf @method('PUT')
+                            <label class="text-xs text-slate-500" for="agent-channel">Booked through an agent?</label>
+                            <select class="input w-56" id="agent-channel" name="channel_id">
+                                <option value="">No: as Hostaway says</option>
+                                @foreach ($agents as $agent)<option value="{{ $agent->id }}" @selected($reservation->channel_id === $agent->id)>{{ $agent->name }} ({{ $agent->agent_percent }}%)</option>@endforeach
+                            </select>
+                            <button class="btn btn-secondary">Save</button>
+                        </form>
+                    @endif
+                @endcan
                 <div class="flex justify-between gap-4"><dt class="text-slate-500">Confirmation code</dt><dd class="font-mono">{{ $reservation->channel_confirmation_code ?? '—' }}</dd></div>
                 <div class="flex justify-between gap-4"><dt class="text-slate-500">Hostaway status</dt><dd>{{ $reservation->hostaway_status }}</dd></div>
                 <div class="flex justify-between gap-4"><dt class="text-slate-500">Booked</dt><dd>@dubai($reservation->booked_at)</dd></div>

@@ -35,6 +35,7 @@ class Reservation extends Model
             'check_out' => 'date',
             'first_seen_at' => 'datetime',
             'last_synced_at' => 'datetime',
+            'channel_assigned_at' => 'datetime',
         ];
     }
 
@@ -63,6 +64,17 @@ class Reservation extends Model
     public function channel(): BelongsTo
     {
         return $this->belongsTo(Channel::class);
+    }
+
+    public function documents(): HasMany
+    {
+        return $this->hasMany(Document::class);
+    }
+
+    /** Who put this booking under a booking agent by hand, if anyone. */
+    public function channelAssignedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'channel_assigned_by');
     }
 
     public function lines(): HasMany

@@ -969,6 +969,30 @@ This replaces item 1 of the bank module decisions (separate client money and ope
    reached the bank or been recorded as cash or crypto: Hostaway does not tell us how a guest paid.
 5. ⚠ **Crypto is recorded at its AED value on the day received.** Gains or losses on holding or converting
    crypto are not tracked here; when crypto is converted, record the AED that arrives and explain the difference.
+## Booking agents and guest bank transfers (2026-12-16)
+
+Asked by Mazen: some bookings come through an agent with a referral agreement, and some guests pay by bank transfer.
+
+1. **A booking agent is a channel of its own** (kind "agent"), added on the Channels page with their percentage,
+   who is paid, and the referral agreement on file. The agent sells as a disclosed agent, exactly like an OTA:
+   the landlord is the supplier and the guest invoice is unchanged.
+2. **The guest pays Gala Guests the full amount; Gala then pays the agent.** So nothing is deducted from the
+   receipt: the whole amount the guest paid is expected on the bank. At the date of supply Gala's book shows
+   Dr OTA Receivable (full amount), Cr Client Money (landlord's share), Cr Booking Agent Commission Payable
+   (2450, the agent's cut). Paying the agent clears 2450 (stage AGT); a payment to the agent is expected a week
+   after check-in so it can be matched.
+3. **The agent's cut is a channel charge, like OTA commission:** on the landlord's books as Booking Agent
+   Commission (5530), in the "OTA charges" column of the statements, and taken off before the management fee
+   (every fee basis that deducts OTA commission deducts it).
+4. ⚠ **The cut is the agent's percentage of everything the guest paid** (rent, cleaning and Tourism Dirham
+   included), as in the example given (5% of AED 10,000). Change it if the agreement says otherwise.
+5. **Hostaway shows an agent's booking as a direct booking.** It is put under the agent from the reservation page
+   ("Booked through an agent?"), or automatically by mapping a Hostaway channel name to the agent. A booking put
+   under an agent by hand stays there when Hostaway syncs it again. Not after its tax invoices are issued.
+6. ⚠ **VAT on the agent's cut** is on no return until the accountant answers the new Accountant question
+   ("agent_commission_vat"), separate from the OTA commission question.
+7. **Guests paying by bank transfer** need nothing new: a direct or agent booking's full amount is expected on the
+   bank around check-in and is matched like a channel payout (the reference or amount and date).
 ## Queued specs (received 2026-12-11)
 
 | Spec | File | Applies to |

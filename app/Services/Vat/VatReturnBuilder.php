@@ -632,7 +632,7 @@ class VatReturnBuilder
     {
         $rows = DB::table('journal_lines')->join('journal_entries', 'journal_entries.id', '=', 'journal_lines.journal_entry_id')
             ->join('accounts', 'accounts.id', '=', 'journal_lines.account_id')
-            ->where('journal_entries.kind', JournalEntry::POSTED)->where('journal_entries.book', Account::LANDLORD)->whereIn('accounts.code', ['5500', '5510', '5520'])
+            ->where('journal_entries.kind', JournalEntry::POSTED)->where('journal_entries.book', Account::LANDLORD)->whereIn('accounts.code', ['5500', '5510', '5520', '5530'])
             ->when($landlord, fn ($query) => $query->where('journal_entries.landlord_id', $landlord->id))
             ->whereBetween('journal_entries.entry_date', [$from, $to.' 23:59:59'])
             ->get(['journal_lines.channel_id', 'journal_lines.debit', 'journal_lines.credit'])
