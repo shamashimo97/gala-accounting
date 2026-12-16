@@ -143,14 +143,42 @@ class BankStatementTest extends TestCase
         $this->assertFalse(collect($gap->preview['checks'])->firstWhere('key', 'opening')['ok']);
         $this->assertStringContainsString('earlier statement is missing', collect($gap->preview['checks'])->firstWhere('key', 'opening')['detail']);
 
-        // Lines before the account's opening date or in the future do not fit a cycle.
-        $early = $this->preview($this->operating, $this->csv('10000.00', [['2026-09-28', 'OLD', 'X', '-1.00']], 'early.csv'));
-        $this->assertFalse(collect($early->preview['checks'])->firstWhere('key', 'range')['ok']);
+        // Lines in the future do not fit a cycle.
+        $future = $this->preview($this->operating, $this->csv('10000.00', [['2026-10-30', 'LATER', 'X', '-1.00']], 'future.csv'));
+        $this->assertFalse(collect($future->preview['checks'])->firstWhere('key', 'range')['ok']);
 
         // A discarded preview leaves nothing behind and the file can be uploaded again later.
         app(BankStatements::class)->discard($gap);
         $this->assertSame(['discarded', 0], [$gap->fresh()->status, BankLine::count()]);
         $this->assertSame('preview', $this->preview($this->operating, $this->csv('9000.00', [['2026-10-06', 'DU', 'DU-1', '-100.00']], 'gap.csv'))->status);
+    }
+
+    public function test_a_statement_that_starts_before_the_opening_date_keeps_only_the_lines_from_that_date(): void
+    {
+        $this->at('2026-10-11 09:00');
+
+        // [RULE] The bank exported from September: those lines are inside the opening balance, so they are left out.
+        $import = $this->preview($this->operating, $this->csv('10301.00', [
+            ['2026-09-15', 'OLD RENT', 'R-0', '-300.00'],
+            ['2026-09-28', 'OLD FEE', 'F-0', '-1.00'],
+            ['2026-10-02', 'DEWA BILL PAYMENT', 'DEWA-1', '-450.00'],
+        ], 'from-september.csv'));
+
+        $this->assertTrue($import->preview['can_commit'], json_encode($import->preview['checks']));
+        $this->assertSame([1, 0], [$import->preview['new'], $import->preview['duplicates']]);
+        $this->assertStringContainsString('2 dated before', collect($import->preview['checks'])->firstWhere('key', 'lines')['detail']);
+
+        app(BankStatements::class)->confirm($import, $this->accountant);
+        $this->assertSame(['2026-10-02'], BankLine::pluck('booked_on')->map(fn ($d) => $d->format('Y-m-d'))->all());
+        $cycle = $this->cycle($this->operating, '2026-10', 1);
+        $this->assertSame(['10000.00', '9550.00'], [$cycle->statement_opening, $cycle->statement_closing]);
+
+        // A September statement that does not end at the opening balance is still refused.
+        $wrong = $this->preview($this->operating, $this->csv('10500.00', [
+            ['2026-09-20', 'OLD', 'O-1', '-100.00'],
+            ['2026-10-05', 'DU', 'DU-1', '-100.00'],
+        ], 'wrong-september.csv'));
+        $this->assertFalse(collect($wrong->preview['checks'])->firstWhere('key', 'opening')['ok']);
     }
 
     public function test_a_bank_layout_is_mapped_once_and_remembered_as_a_parser_profile(): void

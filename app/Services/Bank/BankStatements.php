@@ -222,7 +222,10 @@ class BankStatements
         $cycleLabels = [];
 
         foreach ($rows as &$row) {
-            $row['duplicate'] = $known->has($row['fingerprint']);
+            // A bank exports whatever range was asked for: movements before the account's opening date are already
+            // inside its opening balance, so they are left out rather than refused.
+            $row['duplicate'] = $known->has($row['fingerprint']) || $row['booked_on'] < $openingDate;
+            $row['before_opening'] = $row['booked_on'] < $openingDate;
             $locked = $lockedCycles->first(fn ($c) => $row['booked_on'] >= $c->from_date->toDateString() && $row['booked_on'] <= $c->to_date->toDateString());
             $row['locked'] = $locked !== null;
             $row['cycle'] = $this->cycleLabel($row['booked_on']);
@@ -236,7 +239,9 @@ class BankStatements
         unset($row);
 
         $new = array_values(array_filter($rows, fn ($r) => ! $r['duplicate']));
-        $duplicates = count($rows) - count($new);
+        $beforeOpening = array_values(array_filter($rows, fn ($r) => $r['before_opening']));
+        $early = count($beforeOpening);
+        $duplicates = count($rows) - count($new) - $early;
         $sum = array_sum(array_column($rows, 'amount'));
         $from = $rows === [] ? null : min(array_column($rows, 'booked_on'));
         $to = $rows === [] ? null : max(array_column($rows, 'booked_on'));
@@ -250,7 +255,8 @@ class BankStatements
         $add('lines', 'Movements found', $new !== [], true, match (true) {
             $rows === [] => 'No movements were found in this file.',
             $new === [] => 'Every movement in this file was already imported.',
-            default => count($new).' new movement(s)'.($duplicates ? ", {$duplicates} already imported and skipped." : '.'),
+            default => count($new).' new movement(s)'.($duplicates ? ", {$duplicates} already imported and skipped" : '')
+                .($early ? ", {$early} dated before the account's opening date ({$openingDate}) left out, as they are inside its opening balance" : '').'.',
         });
 
         $addsUp = $opening === null || $closing === null || $opening + $sum === $closing;
@@ -260,18 +266,20 @@ class BankStatements
             default => $fmt($opening).' + '.$fmt($sum).' = '.$fmt($opening + $sum).', but the statement closes at '.$fmt($closing).'. A line is missing or misread.',
         });
 
-        $carried = $from === null ? null : $this->cycles->balanceAt($account, CarbonImmutable::parse($from)->subDay()->toDateString());
-        $carriesOn = $opening === null || $carried === null || $opening === $carried;
+        // With movements left out before the opening date, the part kept has to open at the account's opening balance.
+        $keptFrom = $early > 0 ? max($from, $openingDate) : $from;
+        $keptOpening = $opening === null ? null : $opening + array_sum(array_column($beforeOpening, 'amount'));
+        $carried = $keptFrom === null ? null : $this->cycles->balanceAt($account, CarbonImmutable::parse($keptFrom)->subDay()->toDateString());
+        $carriesOn = $keptOpening === null || $carried === null || $keptOpening === $carried;
         $add('opening', 'Opening balance = balance already held', $carriesOn, true, match (true) {
             $opening === null => 'No opening balance to compare. The balance carried forward is '.($carried === null ? 'unknown' : $fmt($carried)).'.',
-            $carriesOn => 'Statement opens at '.$fmt($opening).', which is the balance carried forward.',
-            default => 'Statement opens at '.$fmt($opening).' but the balance carried forward to '.$from.' is '.$fmt($carried).'. An earlier statement is missing, or the opening balance of the account is wrong.',
+            $carriesOn => 'Statement opens at '.$fmt($keptOpening).($early ? ' on '.$keptFrom : '').', which is the balance carried forward.',
+            default => 'Statement opens at '.$fmt($keptOpening).' but the balance carried forward to '.$keptFrom.' is '.$fmt($carried).'. An earlier statement is missing, or the opening balance of the account is wrong.',
         });
 
-        $rangeOk = $lockedNew === 0 && $early === 0 && $future === 0;
+        $rangeOk = $lockedNew === 0 && $future === 0;
         $add('range', 'Dates fit open cycles', $rangeOk, true, match (true) {
             $lockedNew > 0 => "{$lockedNew} new movement(s) fall in a locked cycle. A locked cycle is read-only; the Owner has to unlock it first.",
-            $early > 0 => "{$early} movement(s) are dated before the account's opening date ({$openingDate}).",
             $future > 0 => "{$future} movement(s) are dated in the future.",
             $rows === [] => 'Nothing to place.',
             default => "{$from} to {$to}: ".implode(', ', array_keys($cycleLabels)).'.',
