@@ -13,6 +13,7 @@ use App\Models\PeriodLock;
 use App\Models\Property;
 use App\Models\Reservation;
 use App\Models\SyncRun;
+use App\Services\AccountantQuestions;
 use App\Services\Bank\BankCycles;
 use App\Services\MasterData\MasterDataCompleteness;
 use App\Services\Vat\VatMonitor;
@@ -22,7 +23,7 @@ use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    public function __invoke(Request $request, MasterDataCompleteness $completeness, VatMonitor $vat, BankCycles $cycles): View
+    public function __invoke(Request $request, MasterDataCompleteness $completeness, VatMonitor $vat, BankCycles $cycles, AccountantQuestions $questions): View
     {
         $bankDue = $cycles->due();
 
@@ -42,6 +43,7 @@ class DashboardController extends Controller
             'unconfirmedAgreements' => FeeAgreement::whereNull('confirmed_at')->count(),
             'activeLocks' => PeriodLock::active()->count(),
             'latestLock' => PeriodLock::active()->where('entity_type', PeriodLock::ENTITY_GALA)->max('period'),
+            'accountantQuestionsOpen' => $questions->openCount(),
             'recentActivity' => $request->user()->can('view-audit-log')
                 ? AuditLog::with('user')->latest('id')->limit(8)->get()
                 : collect(),

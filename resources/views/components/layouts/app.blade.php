@@ -43,6 +43,7 @@
         [null, 'System', null, null],
         ['Company profile', 'company.edit', null, 'company.*'],
         ['Settings', 'settings.index', null, 'settings.*'],
+        ['Accountant questions', 'accountant-questions.index', null, 'accountant-questions.*'],
         ['Audit log', 'audit-log.index', 'view-audit-log', 'audit-log.*'],
         ['MCP activity', 'mcp-activity.index', 'view-audit-log', 'mcp-activity.*'],
         ['API tokens', 'api-tokens.index', 'manage-settings', 'api-tokens.*'],

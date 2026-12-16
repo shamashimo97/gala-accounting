@@ -62,8 +62,14 @@ class GuestInvoiceBuilder
         $method = 'none';
 
         if (! $registered) {
-            if ($vatLine !== 0) {
-                $problems['guest_vat_mismatch'] = ['reason' => 'Hostaway reports VAT collected but the landlord is not VAT-registered.', 'hostaway_vat' => Money::decimal($vatLine)];
+            $treatment = $this->settings->get('unregistered_vat_collected');
+
+            if ($vatLine !== 0 && $treatment === 'owner_rent' && $accommodationAt !== false) {
+                // [RULE] Accountant's answer (setting): the channel's VAT goes to the owner as part of the rent.
+                $amounts[$accommodationAt] += $vatLine;
+            } elseif ($vatLine !== 0) {
+                $problems['guest_vat_mismatch'] = ['reason' => 'Hostaway reports VAT collected but the landlord is not VAT-registered.'
+                    .($treatment === 'hold' ? ' Waiting for the accountant\'s answer (Accountant questions).' : ''), 'hostaway_vat' => Money::decimal($vatLine)];
             }
         } elseif ($rule === 'hold') {
             $problems['guest_vat_rule_hold'] = ['reason' => 'Invoicing for VAT-registered landlords is on hold in Settings.'];

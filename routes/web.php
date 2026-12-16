@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AccountantQuestionController;
 use App\Http\Controllers\ApiTokenController;
 use App\Http\Controllers\AttachmentController;
 use App\Http\Controllers\AuditLogController;
@@ -267,6 +268,10 @@ Route::middleware(['auth', 'active'])->group(function () {
 
         Route::get('/settings', [SettingsController::class, 'index'])->name('settings.index');
         Route::put('/settings', [SettingsController::class, 'update'])->name('settings.update')->middleware('can:manage-settings');
+
+        Route::get('/accountant-questions', [AccountantQuestionController::class, 'index'])->name('accountant-questions.index');
+        Route::post('/accountant-questions/{key}', [AccountantQuestionController::class, 'answer'])->name('accountant-questions.answer')
+            ->middleware('can:answer-accountant-questions')->where('key', '[a-z_]+');
 
         Route::get('/period-locks', [PeriodLockController::class, 'index'])->name('period-locks.index');
         Route::post('/period-locks', [PeriodLockController::class, 'store'])->name('period-locks.store')->middleware('can:lock-periods');

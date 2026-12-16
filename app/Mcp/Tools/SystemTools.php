@@ -20,6 +20,7 @@ use App\Models\PeriodLock;
 use App\Models\Property;
 use App\Models\Reservation;
 use App\Models\SyncRun;
+use App\Services\AccountantQuestions;
 use App\Services\Bank\BankCycles;
 use App\Services\CompanyProfile;
 use App\Services\Digest\DailyDigest;
@@ -115,6 +116,20 @@ final class SystemTools
 
                     return Result::ok(['changed' => $changes], $changes === [] ? 'Nothing changed.' : 'Changed: '.implode(', ', array_keys($changes)).'.');
                 }),
+
+            Tool::make('list_accountant_questions', 'Open tax questions for the accountant, with their options, the current setting and any answer given.')
+                ->covers('AccountantQuestionController@index')
+                ->handle(function () {
+                    $questions = app(AccountantQuestions::class);
+                    $data = collect($questions->all())->map(fn ($q) => array_diff_key($q, ['target' => true]))->all();
+
+                    return Result::ok($data, $questions->openCount().' open question(s).');
+                }),
+
+            Tool::make('answer_accountant_question', 'Record the accountant\'s answer to a tax question. The answer is applied at once (it sets the matching setting or channel treatment).')
+                ->scope('admin')->can('answer-accountant-questions')->confirm()->covers('AccountantQuestionController@answer')
+                ->args(['key!' => S::string('Question key from list_accountant_questions', 60), 'answer!' => S::string('One of the question\'s option keys', 60), 'note' => S::string('', 2000)])
+                ->handle(fn (array $a, Call $call) => Result::ok(app(AccountantQuestions::class)->answer($a['key'], $a['answer'], $a['note'] ?? null, $call->user), 'Answer saved and applied.')),
 
             Tool::make('get_company', 'Gala Guests\' company profile as printed on fee invoices (IBAN shown by its last 4 characters).')
                 ->covers('CompanyController@edit')

@@ -53,6 +53,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('issue-documents', fn (User $user) => $user->hasRole(Role::SuperAdmin, Role::Accountant));
         Gate::define('manage-users', fn (User $user) => $user->hasRole(Role::SuperAdmin));
         Gate::define('manage-settings', fn (User $user) => $user->hasRole(Role::SuperAdmin));
+        Gate::define('answer-accountant-questions', fn (User $user) => $user->hasRole(Role::SuperAdmin, Role::Accountant));
         Gate::define('lock-periods', fn (User $user) => $user->hasRole(Role::SuperAdmin, Role::Accountant));
         Gate::define('unlock-periods', fn (User $user) => $user->hasRole(Role::SuperAdmin));
         Gate::define('view-audit-log', fn (User $user) => $user->hasRole(Role::SuperAdmin, Role::Accountant, Role::ReadOnly));

@@ -87,6 +87,28 @@ return [
             'options' => ['gala_recovers' => 'Gala Guests recovers the cleaning fee', 'landlord_keeps' => 'The landlord keeps the cleaning fee'],
             'default' => 'gala_recovers',
         ],
+        'expedia_uplift_treatment' => [
+            'label' => 'Expedia 12% on top of the booking',
+            'help' => 'Expedia charges the guest 12% on top of rent, cleaning and Tourism Dirham, with no breakdown of what it is. Until this is answered those bookings do not tie and stay on pro forma. Question for the accountant.',
+            'type' => 'enum',
+            'options' => [
+                'hold' => 'Hold: keep Expedia bookings on pro forma',
+                'vat_and_municipality' => '5% VAT plus 7% municipality fee',
+                'accommodation' => 'Part of the rent (no tax in it)',
+            ],
+            'default' => 'hold',
+        ],
+        'unregistered_vat_collected' => [
+            'label' => 'VAT a channel collected for an owner who is not VAT-registered',
+            'help' => 'Booking.com (and Expedia, once its 12% is split) charges guests 5% VAT even where the owner is not VAT-registered. Question for the accountant.',
+            'type' => 'enum',
+            'options' => [
+                'hold' => 'Hold: keep those bookings on pro forma',
+                'owner_rent' => 'Goes to the owner as part of the rent (invoice without VAT)',
+                'gala_declares' => 'Gala Guests declares it as output VAT (needs a small build first; bookings stay on hold)',
+            ],
+            'default' => 'hold',
+        ],
         'fee_basis_default' => [
             'label' => 'Default management fee basis',
             'help' => 'Used when a fee agreement does not choose its own basis.',

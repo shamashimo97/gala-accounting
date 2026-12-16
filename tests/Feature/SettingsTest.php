@@ -26,6 +26,8 @@ class SettingsTest extends TestCase
             'guest_vat_rule' => 'hostaway_line_else_inclusive',
             'fee_base_guest_vat' => 'exclude',
             'cleaning_fee_treatment' => 'gala_recovers',
+            'expedia_uplift_treatment' => 'hold',
+            'unregistered_vat_collected' => 'hold',
             'fee_basis_default' => 'net_of_ota_and_pass_through',
             'vat_rate' => '5.00',
             'vat_stagger' => 'jan_mar',

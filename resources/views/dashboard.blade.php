@@ -62,4 +62,14 @@
             </table>
         </div>
     @endcan
+
+    <a href="{{ route('accountant-questions.index') }}" class="card mt-6 flex items-center justify-between gap-4 p-5 transition hover:border-slate-300">
+        <div>
+            <div class="text-xs font-medium tracking-wide text-slate-500 uppercase">Questions for the accountant</div>
+            <div class="mt-1 text-sm text-slate-700">
+                {{ $accountantQuestionsOpen > 0 ? $accountantQuestionsOpen.' open tax question(s). Bookings that depend on them stay on pro forma until they are answered.' : 'All answered.' }}
+            </div>
+        </div>
+        <span class="btn btn-primary">Review</span>
+    </a>
 </x-layouts.app>

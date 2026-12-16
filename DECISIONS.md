@@ -770,6 +770,18 @@ The Owner's answers in the project thread on 16 Dec 2026. They replace the draft
 24. **Test listing:** "Lovely 2BR Holiday Home" (Hostaway 122458, a 365-night placeholder booking, no owner) is
     a test listing, as the Owner said. It is flagged internal-only, and bookings already stored on an
     internal-only listing are now left out of pro formas, conversion and the backfill, not reported as blocked.
+25. **Accountant questions** (Owner, 2026-12-16: "flag them as questions ... for the accountant to review"). Open tax
+    points are listed under System → Accountant questions, with a link at the bottom of the dashboard. The
+    accountant (or an admin) picks an answer and it is applied at once: it sets the matching setting, or the
+    OTA commission VAT treatment on every channel. Two new settings start on **hold**, so nothing is invoiced on a guess:
+    - `expedia_uplift_treatment`: Expedia's 12% on top of rent, cleaning and Tourism Dirham. "5% VAT + 7%
+      municipality" splits it as VAT at the VAT rate on the lines VAT applies to (so it matches the guest invoice)
+      and the rest as municipality fee; only an exact 12% gap is split. "Part of the rent" adds it as an other fee.
+      Answering re-derives every Expedia booking from its stored Hostaway data.
+    - `unregistered_vat_collected`: VAT a channel collected for an owner who is not registered. "Goes to the owner
+      as rent" folds it into the accommodation line (the invoice shows no VAT). "Gala declares it" is not built
+      yet; those bookings stay on hold until it is.
+    The backfill is committed with these bookings left on pro forma; they convert at the next run after the answer.
 
 ## Queued specs (received 2026-12-11)
 
