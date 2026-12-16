@@ -15,7 +15,7 @@
                 @endforeach
                 </tbody>
             </table>
-            <p class="mt-2 text-xs text-slate-500">B2B and B2G are in scope; B2C (guest invoices) is out of scope for now. Management fee invoices and credit notes to landlords are Gala's B2B documents. Penalties start only from the go-live date.</p>
+            <p class="mt-2 text-xs text-slate-500">B2B and B2G are in scope; B2C (guest invoices) is out of scope for now. Management fee invoices and credit notes to landlords with a TRN are Gala's B2B documents; landlords without a TRN are treated as B2C. Penalties start only from the go-live date.</p>
         </div>
         <div class="card p-4">
             <div class="text-sm font-semibold text-brand-950">Gala Guests readiness</div>
@@ -34,8 +34,8 @@
         <div class="w-64">
             <label class="label" for="scope">Documents</label>
             <select class="input" id="scope" name="scope" onchange="this.form.submit()">
-                <option value="b2b" @selected($scope === 'b2b')>Management fee (B2B, in scope)</option>
-                <option value="b2c" @selected($scope === 'b2c')>Guest (B2C, out of scope)</option>
+                <option value="b2b" @selected($scope === 'b2b')>Management fee</option>
+                <option value="b2c" @selected($scope === 'b2c')>Guest</option>
                 <option value="all" @selected($scope === 'all')>All tax documents</option>
             </select>
         </div>

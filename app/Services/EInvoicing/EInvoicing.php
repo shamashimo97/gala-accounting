@@ -27,12 +27,17 @@ class EInvoicing
     }
 
     /**
-     * b2b: Gala's management fee to a landlord, in scope from Gala's go-live date.
-     * b2c: a guest invoice issued as disclosed agent, out of scope while B2C is excluded.
+     * b2b: Gala's management fee to a landlord with a TRN, in scope from Gala's go-live date.
+     * b2c: a guest invoice issued as disclosed agent, or a fee to a landlord without a TRN (Owner's decision,
+     * 16 Dec 2026): out of scope while B2C is excluded.
      */
     public function scope(Document $document): string
     {
-        return in_array($document->type, [DocumentType::TaxInvoiceFee, DocumentType::CreditNoteFee], true) ? 'b2b' : 'b2c';
+        if (! in_array($document->type, [DocumentType::TaxInvoiceFee, DocumentType::CreditNoteFee], true)) {
+            return 'b2c';
+        }
+
+        return filled($document->data()['recipient']['trn'] ?? null) ? 'b2b' : 'b2c';
     }
 
     /** @return list<string> what Gala must fix in the company profile before any e-invoice can be valid */
@@ -62,9 +67,6 @@ class EInvoicing
         if (filled($buyer['trn']) && ! PintAe::validTrn($buyer['trn'])) {
             $problems[] = "Landlord TRN {$buyer['trn']} is not a valid TRN.";
         }
-        if ($this->scope($document) === 'b2b' && blank($buyer['trn'])) {
-            $problems[] = 'Landlord has no TRN: sent to the non-live buyer endpoint 0235:'.PintAe::ENDPOINT_NON_LIVE_BUYER.' with the landlord code as buyer identifier (see DECISIONS.md).';
-        }
         $lines = $this->builder->lines($d);
         if (array_sum(array_column($lines, 'net')) !== Money::fils($d['totals']['net'])) {
             $problems[] = 'Line amounts do not add up to the net total.';
@@ -92,6 +94,9 @@ class EInvoicing
         }
         if ($problems = $this->companyProblems()) {
             throw ValidationException::withMessages(['einvoicing' => implode(' ', $problems)]);
+        }
+        if ($this->scope($document) !== 'b2b') {
+            throw ValidationException::withMessages(['einvoicing' => "{$document->serial} is B2C (guest, or a landlord without a TRN) and is not e-invoiced."]);
         }
         if (EInvoiceSubmission::where('document_id', $document->id)->whereIn('status', ['queued', 'sent', 'accepted'])->exists()) {
             throw ValidationException::withMessages(['einvoicing' => "{$document->serial} has already been handed to the ASP."]);

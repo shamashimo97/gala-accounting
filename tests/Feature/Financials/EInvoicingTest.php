@@ -5,6 +5,7 @@ namespace Tests\Feature\Financials;
 use App\Enums\Role;
 use App\Models\Company;
 use App\Models\EInvoiceSubmission;
+use App\Models\Reservation;
 use App\Services\EInvoicing\EInvoicing;
 use App\Services\EInvoicing\PintAe;
 use Carbon\CarbonImmutable;
@@ -56,6 +57,7 @@ class EInvoicingTest extends TestCase
         $this->assertSame((string) $fee->gross, $v('/*/cac:InvoiceLine/cac:ItemPriceExtension/cbc:Amount'));
         $this->assertSame([], app(EInvoicing::class)->companyProblems());
         $this->assertSame([], app(EInvoicing::class)->documentProblems($fee));
+        $this->assertSame('b2b', app(EInvoicing::class)->scope($fee));
 
         // The guest invoice is B2C and carries the disclosed-agent flag.
         $guest = $this->invoice($reservation);
@@ -72,12 +74,21 @@ class EInvoicingTest extends TestCase
         $fee = $this->invoice($reservation, 'tax_invoice_fee');
         $this->actingAs($this->userWithRole(Role::Accountant));
 
-        $this->get(route('einvoicing.index'))->assertOk()->assertSee($fee->serial)->assertSee('Revenue under AED 50m')->assertSee('non-live buyer endpoint')
+        $this->get(route('einvoicing.index'))->assertOk()->assertSee($fee->serial)->assertSee('Revenue under AED 50m')
             ->assertDontSee('Send to ASP');
         $this->get(route('einvoicing.xml', $fee))->assertOk()->assertHeader('Content-Type', 'application/xml');
 
         config(['gala.einvoicing.connector' => 'outbox']);
         Company::current()->update(['trn' => '100123456700003', 'trade_licence_no' => '1234567', 'address_street' => 'Office 1', 'address_city' => 'Dubai', 'emirate' => 'DXB']);
+        // A landlord without a TRN is B2C: not e-invoiced.
+        $this->assertSame('b2c', app(EInvoicing::class)->scope($fee));
+        $this->post(route('einvoicing.submit', $fee))->assertSessionHasErrors('einvoicing');
+        $this->assertSame(0, EInvoiceSubmission::count());
+
+        $this->book($this->unit(registered: true), 5002);
+        $this->convert();
+        $fee = $this->invoice(Reservation::where('hostaway_reservation_id', 5002)->sole(), 'tax_invoice_fee');
+        $this->assertSame('b2b', app(EInvoicing::class)->scope($fee));
         $this->post(route('einvoicing.submit', $fee))->assertRedirect();
         $submission = EInvoiceSubmission::sole();
         $this->assertSame('queued', $submission->status);

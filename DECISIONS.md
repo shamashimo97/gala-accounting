@@ -938,9 +938,9 @@ E-invoicing readiness (Control → E-invoicing, `/einvoicing`):
 12. ASP connector interface (`AspConnector`): `none` (default; XML download only) and `outbox` (writes files
     to storage/app/einvoicing/outbox for an ASP that collects files). A real ASP = one new class + the
     `GALA_EINVOICE_CONNECTOR` setting. One live hand-over per document.
-13. ⚠ Needs a decision / the tax agent: (a) landlords without a TRN are treated as business buyers (B2B) and
-    sent to the non-live endpoint 0235:9900000098 with the landlord code as buyer identifier; alternative is
-    to treat unregistered individual landlords as B2C (out of scope). (b) Which ASP. (c) Golden Pearl
+13. Decided by the Owner on 2026-12-16: landlords without a TRN are B2C, so their management fee invoices
+    are not e-invoiced (no send button; XML still downloadable). Only fee documents to landlords with a TRN
+    are B2B. ⚠ Still open: (b) Which ASP. (c) Golden Pearl
     self-billed invoices: Gala must issue them as PINT AE self-billing (389) once Golden Pearl is in scope;
     they are expense records today, not issued documents. (d) Identifiers marked [VERIFY] in
     `app/Services/EInvoicing/PintAe.php` (self-billing IDs, ProfileID) and the full schematron run: the
