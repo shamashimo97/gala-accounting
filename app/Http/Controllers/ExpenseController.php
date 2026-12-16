@@ -5,12 +5,16 @@ namespace App\Http\Controllers;
 use App\Enums\AttachmentType;
 use App\Enums\VatTreatment;
 use App\Models\Account;
+use App\Models\BankAccount;
+use App\Models\BankLine;
 use App\Models\CompanyExpense;
 use App\Models\RecurringExpenseRule;
 use App\Models\Supplier;
 use App\Services\Expenses\ExpenseService;
+use App\Services\Expenses\RecurringExpenses;
 use App\Services\MasterData\AttachmentService;
 use App\Support\Dubai;
+use App\Support\Money;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -109,14 +113,64 @@ class ExpenseController extends Controller
 
     // ---- Recurring bills ---------------------------------------------------------------------
 
-    public function recurring(): View
+    public function recurring(Request $request, RecurringExpenses $recurring): View
     {
-        return view('expenses.recurring', ['rules' => RecurringExpenseRule::with(['supplier', 'account'])->orderBy('next_due')->get()] + $this->options());
+        $month = (string) $request->query('month', Dubai::today()->format('Y-m'));
+
+        return view('expenses.recurring', [
+            'rules' => RecurringExpenseRule::with(['supplier', 'account'])->orderBy('active', 'desc')->orderBy('due_day')->orderBy('next_due')->get(),
+            'schedule' => $recurring->month($month),
+            'detected' => $request->user()->can('manage-expenses') ? $recurring->detect() : [],
+            'bankAccounts' => BankAccount::where('active', true)->orderBy('id')->get(),
+        ] + $this->options());
+    }
+
+    /** "Mark paid": book the month's bill if needed and record its payment. */
+    public function markRecurringPaid(Request $request, RecurringExpenseRule $rule, RecurringExpenses $recurring): RedirectResponse
+    {
+        $expense = $recurring->markPaid($rule, (string) $request->input('month'), $request->only(['amount', 'paid_on', 'reference', 'bank_account_id']), $request->file('invoice'), $request->user());
+
+        return back()->with('status', "{$expense->ref}: {$rule->supplier->name} ".Money::format($expense->gross).' marked paid on '.$expense->paid_on->format('d M Y').'.');
+    }
+
+    /** Book the month's bill at the bank amount and match the bank line to it. */
+    public function bookRecurringFromBank(Request $request, RecurringExpenseRule $rule, BankLine $line, RecurringExpenses $recurring): RedirectResponse
+    {
+        $expense = $recurring->bookFromBank($rule, $line, $request->user());
+
+        return back()->with('status', "{$expense->ref} booked from the bank line of ".$line->booked_on->format('d M Y').' and matched.');
+    }
+
+    /** Book and match every bank line that a rule recognises and that is not booked yet. */
+    public function bookAllRecurringFromBank(Request $request, RecurringExpenses $recurring): RedirectResponse
+    {
+        $done = collect($recurring->bookAllFromBank($request->user(), $request->input('from')));
+        $failed = $done->whereNotNull('error');
+
+        return back()->with('status', $done->whereNull('error')->count().' recurring bill(s) booked from the bank and matched.'
+            .($failed->isNotEmpty() ? ' Not done: '.$failed->map(fn ($d) => "{$d['rule']} {$d['month']} ({$d['error']})")->implode('; ') : ''));
+    }
+
+    /** A payee found on the bank statement becomes a monthly rule. */
+    public function storeDetectedRecurring(Request $request, RecurringExpenses $recurring): RedirectResponse
+    {
+        $rule = $recurring->createRule($request->only(['name', 'pattern', 'amount', 'day', 'account', 'vat_treatment', 'country', 'first_month']), $request->user());
+
+        return back()->with('status', "Recurring bill added: {$rule->supplier->name}, due on the {$rule->due_day}th, found on the bank by \"{$rule->bank_pattern}\".");
+    }
+
+    public function updateRecurringMatching(Request $request, RecurringExpenseRule $rule): RedirectResponse
+    {
+        $data = $request->validate(['due_day' => ['nullable', 'integer', 'between:1,28'], 'bank_pattern' => ['nullable', 'string', 'min:5', 'max:100']],
+            ['bank_pattern.min' => 'Use at least five letters, so the bank words are specific to this payee.']);
+        $rule->update(['due_day' => $data['due_day'] ?? null, 'bank_pattern' => filled($data['bank_pattern'] ?? null) ? mb_strtoupper(trim($data['bank_pattern'])) : null]);
+
+        return back()->with('status', 'Recurring bill updated.');
     }
 
     public function storeRecurring(Request $request, ExpenseService $expenses): RedirectResponse
     {
-        $expenses->saveRecurringRule($request->only(['supplier_id', 'description', 'account', 'cost_centre', 'net', 'vat_treatment', 'frequency', 'next_due']), $request->user());
+        $expenses->saveRecurringRule($request->only(['supplier_id', 'description', 'account', 'cost_centre', 'net', 'vat_treatment', 'frequency', 'next_due', 'due_day', 'bank_pattern']), $request->user());
 
         return back()->with('status', 'Recurring bill added. A draft is created each time it falls due.');
     }

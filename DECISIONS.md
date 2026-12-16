@@ -993,6 +993,53 @@ Asked by Mazen: some bookings come through an agent with a referral agreement, a
    ("agent_commission_vat"), separate from the OTA commission question.
 7. **Guests paying by bank transfer** need nothing new: a direct or agent booking's full amount is expected on the
    bank around check-in and is matched like a channel payout (the reference or amount and date).
+
+## Reconciliations: Tourism Dirham, owner payout cycles, cleaning, recurring bills (2026-12-16)
+
+Asked for by Mazen on 2026-12-16. Decided in build under his standing approval; nothing here changes tax
+treatment, numbering or the management fee calculation.
+
+1. **Tourism Dirham** (Control → Tourism Dirham). Collected = Tourism Dirham + municipality fee on each confirmed
+   stay's latest Hostaway breakdown (mapped, not internal-only listings), by **check-in month** (DTCM registers guests
+   at check-in; a switch shows the check-out month instead). Paid = DTCM payments recorded with a required proof,
+   for a month and either one property or all properties. Position = collected − paid: surplus = still owed to
+   DTCM, deficit = paid more than collected. The position runs from month to month. Payments for all properties
+   stay at month level and are not split across properties.
+2. Each DTCM payment is **tied to the ledger** by amount within ten days of a payment out of 2100 (an S6 entry or a
+   bank line booked to 2100). Bank payments without a proof and proofs without a bank payment are both listed.
+   Recording a proof does not post anything: the bank line does that, as before. Payments are reversed, never deleted.
+3. **Owner payout cycle** (Control → Owner payout cycles). The cycle runs from the 15th to the 14th, paid on the 15th;
+   payouts dated from the 15th to the next 14th belong to it. Owed = carried in + earned; difference = owed − paid,
+   which should be zero, and carries into the next cycle. Earned = each stay whose date of supply is in the cycle at
+   its full net to the owner from the landlord ledger (deductions counted with the stay, whenever they post), less
+   deductions still on a pro forma (as the payout screen holds back), plus other ledger adjustments and **owner
+   expenses and extras** dated in the cycle (they are on the statements, so owners are paid net of them).
+   Statuses: cycle running, due now, part paid, settled, underpaid, overpaid. Calendar-month statements are unchanged.
+4. **Cleaning** (Control → Cleaning check). Per reservation, by check-out month (same basis as the self-billed
+   invoice): cleaning fee collected against what the cleaning company charged. Charges come from the company's job
+   list (CSV/Excel; columns found by heading: reservation id or confirmation code, date, amount, reference,
+   property) or are added on the row. Rows without a reservation match on property + check-out date, else wait in
+   "not matched". The same job uploaded twice is added once. The month also shows the self-billed invoice and
+   whether it was paid. ⚠ The self-billed invoice is still the collected cleaning fees, as decided; this screen only
+   shows where the cleaners' own charges differ.
+5. **Recurring bills** (Money → Recurring bills). Each rule has a due day and the words that identify it on the bank
+   statement. Per month each rule is paid, in the bank but not booked, booked, due, overdue or upcoming. "Mark paid"
+   books the month's expense (`REC-<rule>-<YYYY-MM>`) and records its payment in one step. "Book from bank" books it at
+   the bank amount and matches the line. When a statement is uploaded after "Mark paid", the line is suggested
+   against the recorded payment (linked, not posted twice). The daily run no longer drafts a month that is booked.
+6. ⚠ **A recurring bill may be posted before its invoice is attached**; it shows "invoice missing" until one is.
+   Input VAT is still only recovered with the tax invoice attached (a rule with recoverable VAT cannot be posted
+   without it).
+7. **Detection.** Payments out that repeat in at least two months at a steady day and a similar amount (within 35%),
+   or that name a known payee (Hostaway, PriceLabs, SwiftStay), are offered as new rules. Landlord payouts,
+   government fees, VAT, transfers and channel lines are left out. Category defaults: software 6020 for Hostaway,
+   PriceLabs and SwiftStay, professional fees 6070 for accountant / revenue manager words, else 6090.
+   `php artisan expenses:recurring-from-bank` lists them; `--apply` sets them up; `--book --from=2026-10` books
+   and matches past months from the bank.
+8. ⚠ **VAT treatment offered for a detected payee** (the person picks it on the screen): reverse charge for a
+   supplier outside the UAE (Hostaway, PriceLabs), out of scope for a UAE supplier without a tax invoice. This is
+   the default shown, not a rule; confirm with Mazen / the accountant before `--apply`.
+
 ## Queued specs (received 2026-12-11)
 
 | Spec | File | Applies to |

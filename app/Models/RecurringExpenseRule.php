@@ -18,7 +18,7 @@ class RecurringExpenseRule extends Model
 
     protected function casts(): array
     {
-        return ['vat_treatment' => VatTreatment::class, 'next_due' => 'date', 'net' => 'decimal:2', 'active' => 'boolean'];
+        return ['vat_treatment' => VatTreatment::class, 'next_due' => 'date', 'net' => 'decimal:2', 'active' => 'boolean', 'due_day' => 'integer'];
     }
 
     public function supplier(): BelongsTo

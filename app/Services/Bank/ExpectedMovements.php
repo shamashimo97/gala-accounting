@@ -287,11 +287,12 @@ class ExpectedMovements
 
     private function supplierBills(): Collection
     {
-        return CompanyExpense::where('status', CompanyExpense::POSTED)->with('supplier')->get()->toBase()->map(fn (CompanyExpense $e) => [
+        // A recurring bill is expected on its due date, and found on the statement by the words its rule names.
+        return CompanyExpense::where('status', CompanyExpense::POSTED)->with(['supplier', 'recurringRule'])->get()->toBase()->map(fn (CompanyExpense $e) => [
             'key' => "exp:{$e->id}", 'source' => 'supplier_bill', 'direction' => 'out', 'account_type' => BankAccount::OPERATING,
-            'reference' => $e->payment_reference ?: ($e->supplier_invoice_no ?: $e->ref), 'description' => "{$e->supplier->name}, {$e->ref}",
+            'reference' => $e->payment_reference ?: ($e->recurringRule?->bank_pattern ?: ($e->supplier_invoice_no ?: $e->ref)), 'description' => "{$e->supplier->name}, {$e->ref}",
             'gross' => $e->gross, 'deductions' => '0.00', 'expected_net' => $e->gross,
-            'expected_date' => ($e->paid_on ?? CarbonImmutable::parse(($e->invoice_date ?? $e->posted_on)->toDateString())->addDays(30))->toDateString(),
+            'expected_date' => ($e->paid_on ?? ($e->recurringRule ? $e->invoice_date : null) ?? CarbonImmutable::parse(($e->invoice_date ?? $e->posted_on)->toDateString())->addDays(30))->toDateString(),
             'journal_entry_id' => $e->payment_entry_id, 'details' => ['expense_id' => $e->id],
         ]);
     }

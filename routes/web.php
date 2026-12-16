@@ -26,6 +26,7 @@ use App\Http\Controllers\LedgerController;
 use App\Http\Controllers\ListingController;
 use App\Http\Controllers\McpActivityController;
 use App\Http\Controllers\OwnerExpenseController;
+use App\Http\Controllers\ReconcileController;
 use App\Http\Controllers\PayoutController;
 use App\Http\Controllers\PeriodLockController;
 use App\Http\Controllers\PropertyController;
@@ -248,6 +249,11 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::post('/expenses', [ExpenseController::class, 'store'])->name('expenses.store');
             Route::post('/expenses/recurring', [ExpenseController::class, 'storeRecurring'])->name('expenses.recurring.store');
             Route::post('/expenses/recurring/{rule}/toggle', [ExpenseController::class, 'toggleRecurring'])->name('expenses.recurring.toggle');
+            Route::post('/expenses/recurring/{rule}/paid', [ExpenseController::class, 'markRecurringPaid'])->name('expenses.recurring.paid');
+            Route::post('/expenses/recurring/{rule}/matching', [ExpenseController::class, 'updateRecurringMatching'])->name('expenses.recurring.matching');
+            Route::post('/expenses/recurring/{rule}/from-bank/{line}', [ExpenseController::class, 'bookRecurringFromBank'])->name('expenses.recurring.from-bank');
+            Route::post('/expenses/recurring-from-bank', [ExpenseController::class, 'bookAllRecurringFromBank'])->name('expenses.recurring.from-bank-all');
+            Route::post('/expenses/recurring-detected', [ExpenseController::class, 'storeDetectedRecurring'])->name('expenses.recurring.detected');
             Route::get('/expenses/{expense}/edit', [ExpenseController::class, 'edit'])->name('expenses.edit');
             Route::put('/expenses/{expense}', [ExpenseController::class, 'update'])->name('expenses.update');
             Route::delete('/expenses/{expense}', [ExpenseController::class, 'destroy'])->name('expenses.destroy');
@@ -257,6 +263,21 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::post('/expenses/{expense}/reverse', [ExpenseController::class, 'reverse'])->name('expenses.reverse');
         });
         Route::get('/expenses/{expense}', [ExpenseController::class, 'show'])->name('expenses.show');
+
+        // Reconciliations: Tourism Dirham against DTCM, owner payouts on the 15th–14th cycle, cleaning per reservation
+        Route::get('/reconcile/tourism-dirham', [ReconcileController::class, 'tourismDirham'])->name('reconcile.tourism-dirham');
+        Route::get('/reconcile/owner-payouts', [ReconcileController::class, 'ownerPayouts'])->name('reconcile.owner-payouts');
+        Route::get('/reconcile/owner-payouts/{landlord}', [ReconcileController::class, 'ownerPayoutsLandlord'])->name('reconcile.owner-payouts.landlord');
+        Route::get('/reconcile/cleaning', [ReconcileController::class, 'cleaning'])->name('reconcile.cleaning');
+        Route::middleware('can:record-payouts')->group(function () {
+            Route::post('/reconcile/tourism-dirham/payments', [ReconcileController::class, 'storeRemittance'])->name('reconcile.tourism-dirham.store');
+            Route::post('/reconcile/tourism-dirham/payments/{remittance}/link', [ReconcileController::class, 'linkRemittance'])->name('reconcile.tourism-dirham.link');
+            Route::post('/reconcile/tourism-dirham/payments/{remittance}/reverse', [ReconcileController::class, 'reverseRemittance'])->name('reconcile.tourism-dirham.reverse');
+            Route::post('/reconcile/cleaning/import', [ReconcileController::class, 'importCleaning'])->name('reconcile.cleaning.import');
+            Route::post('/reconcile/cleaning/reservations/{reservation}', [ReconcileController::class, 'storeCleaningCharge'])->name('reconcile.cleaning.store');
+            Route::post('/reconcile/cleaning/charges/{charge}/assign', [ReconcileController::class, 'assignCleaningCharge'])->name('reconcile.cleaning.assign');
+            Route::post('/reconcile/cleaning/charges/{charge}/void', [ReconcileController::class, 'voidCleaningCharge'])->name('reconcile.cleaning.void');
+        });
 
         // Owner expenses and extras (Hostaway "Expenses & Extras"), allocated to property statements only
         Route::get('/owner-expenses', [OwnerExpenseController::class, 'index'])->name('owner-expenses.index');

@@ -71,6 +71,11 @@ class CompanyExpense extends Model
         return $this->belongsTo(JournalEntry::class, 'payment_entry_id');
     }
 
+    public function recurringRule(): BelongsTo
+    {
+        return $this->belongsTo(RecurringExpenseRule::class, 'recurring_expense_rule_id');
+    }
+
     public function postedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'posted_by');

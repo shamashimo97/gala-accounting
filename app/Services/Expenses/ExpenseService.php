@@ -128,9 +128,9 @@ class ExpenseService
     }
 
     /** Post a draft to the ledger. */
-    public function post(CompanyExpense $expense): CompanyExpense
+    public function post(CompanyExpense $expense, bool $invoiceToFollow = false): CompanyExpense
     {
-        return DB::transaction(function () use ($expense) {
+        return DB::transaction(function () use ($expense, $invoiceToFollow) {
             $expense = CompanyExpense::whereKey($expense->id)->lockForUpdate()->firstOrFail()->load(['lines.account', 'supplier']);
             $supplier = $expense->supplier;
             $problems = [];
@@ -140,7 +140,11 @@ class ExpenseService
             }
 
             // [RULE] The supplier's invoice must be attached before an expense is posted.
-            if (! $expense->attachments()->current()->exists()) {
+            // A recurring bill may be booked when it is paid and its invoice attached later (Owner, 2026-12-16),
+            // unless input VAT is being recovered: that still needs the tax invoice.
+            $recoversVat = $expense->lines->contains(fn ($l) => $l->vat_treatment === VatTreatment::StandardRecoverable);
+            $mayFollow = $invoiceToFollow && $expense->recurring_expense_rule_id !== null && ! $recoversVat;
+            if (! $mayFollow && ! $expense->attachments()->current()->exists()) {
                 $problems[] = 'Attach the supplier\'s invoice before posting.';
             }
             if (blank($expense->supplier_invoice_no) || $expense->invoice_date === null) {
@@ -275,7 +279,11 @@ class ExpenseService
             'vat_treatment' => ['required', Rule::enum(VatTreatment::class)],
             'frequency' => ['required', Rule::in(array_keys(RecurringExpenseRule::FREQUENCIES))],
             'next_due' => ['required', 'date_format:Y-m-d'],
+            'due_day' => ['nullable', 'integer', 'between:1,28'],
+            'bank_pattern' => ['nullable', 'string', 'min:5', 'max:100'],
         ])->validate();
+        $data['bank_pattern'] = filled($data['bank_pattern'] ?? null) ? mb_strtoupper(trim($data['bank_pattern'])) : null;
+        $data['due_day'] = filled($data['due_day'] ?? null) ? (int) $data['due_day'] : null;
 
         return RecurringExpenseRule::create(['account_id' => Account::of(Account::GALA, $data['account'])->id, 'created_by' => $by->id] + collect($data)->except('account')->all());
     }
@@ -300,8 +308,18 @@ class ExpenseService
         RecurringExpenseRule::where('active', true)->whereDate('next_due', '<=', $asOf)->with('account')->orderBy('id')->get()
             ->each(function (RecurringExpenseRule $rule) use ($asOf, &$created) {
                 while ($rule->next_due->format('Y-m-d') <= $asOf) {
+                    // The month's bill may already be booked ("Mark paid" on the recurring screen, or booked from the bank).
+                    $number = sprintf('REC-%d-%s', $rule->id, $rule->next_due->format('Y-m'));
+                    if (CompanyExpense::where('recurring_expense_rule_id', $rule->id)->where('supplier_invoice_no', $number)->where('status', '!=', CompanyExpense::REVERSED)->exists()) {
+                        $rule->update(['next_due' => $rule->next_due->toImmutable()->addMonthsNoOverflow(RecurringExpenseRule::FREQUENCIES[$rule->frequency])]);
+
+                        continue;
+                    }
+
                     $created[] = $this->saveDraft([
                         'supplier_id' => $rule->supplier_id,
+                        'supplier_invoice_no' => $number,
+                        'invoice_date' => $rule->next_due->format('Y-m-d'),
                         'cost_centre' => $rule->cost_centre,
                         'notes' => 'Recurring: due '.$rule->next_due->format('d M Y').'. Attach the actual invoice and check the amounts before posting.',
                         'recurring_expense_rule_id' => $rule->id,
