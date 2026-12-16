@@ -85,6 +85,20 @@ class VatFilingTest extends TestCase
         $this->travelTo(CarbonImmutable::parse($dubaiTime, 'Asia/Dubai'));
     }
 
+    /** The accountant confirms every box that carries a figure, then signs off. */
+    private function signOff(VatReturn $return): VatReturn
+    {
+        $filing = app(VatFilingService::class);
+        $review = app(\App\Services\Vat\VatAccountantReview::class);
+        $figures = $filing->figures($return);
+        $open = $review->outstanding($return, $figures);
+        if ($open !== []) {
+            $review->confirm($return, $figures, $open, [], $this->accountant);
+        }
+
+        return $filing->markReviewed($return, $this->accountant);
+    }
+
     private function pdf(string $name = 'acknowledgment.pdf'): UploadedFile
     {
         return UploadedFile::fake()->createWithContent($name, '%PDF-1.4 '.$name.' '.uniqid());
@@ -256,15 +270,19 @@ class VatFilingTest extends TestCase
         // Ready to file needs a review first.
         $this->at('2027-01-15 10:00');
         $this->assertRefused(fn () => $filing->markReady($return, $this->accountant), 'reviewed first');
-        $this->post(route('vat.returns.advance', [$return, 'review']))->assertSessionHasNoErrors();
-        $this->assertSame(['reviewed', $this->accountant->id], [$return->refresh()->status, $return->reviewed_by]);
+        // The accountant signs off only once every box with a figure is confirmed, and with the declaration ticked.
+        $this->post(route('vat.returns.advance', [$return, 'review']), ['declaration' => '1'])->assertSessionHasErrors(['confirm']);
+        $this->post(route('vat.returns.confirm', $return), ['boxes' => ['1b', '3', '9', '10'], 'box_notes' => ['9' => 'Three blocked-VAT lines checked: entertainment.']])->assertSessionHasNoErrors();
+        $this->post(route('vat.returns.advance', [$return, 'review']))->assertSessionHasErrors(['declaration']);
+        $this->post(route('vat.returns.advance', [$return, 'review']), ['declaration' => '1', 'review_note' => 'Q4 checked line by line.'])->assertSessionHasNoErrors();
+        $this->assertSame(['reviewed', $this->accountant->id, 'Q4 checked line by line.'], [$return->refresh()->status, $return->reviewed_by, $return->review_note]);
 
         // An adjustment needs a note and a supporting file, posts to the ledger, and sends the return back to draft.
         $adjustment = ['box' => '9', 'vat' => '-5.00', 'reason_type' => 'input_apportionment', 'correction_route' => 'not_a_correction', 'contra_account' => '6030',
             'note' => 'Annual wash-up of input tax on the office rent'];
         $this->assertRefused(fn () => $filing->addAdjustment($return, $adjustment, null, $this->accountant), 'Attach the document');
         $this->assertRefused(fn () => $filing->addAdjustment($return, ['note' => ''] + $adjustment, $this->pdf(), $this->accountant), 'Say what this adjustment is');
-        $this->assertRefused(fn () => $filing->addAdjustment($return, ['box' => '4'] + $adjustment, $this->pdf(), $this->accountant), 'a box that carries VAT');
+        $this->assertRefused(fn () => $filing->addAdjustment($return, ['box' => '4'] + $adjustment, $this->pdf(), $this->accountant), 'has an Adjustment column');
         $this->assertRefused(fn () => $filing->addAdjustment($return, ['contra_account' => '2300'] + $adjustment, $this->pdf(), $this->accountant), 'not a VAT account');
         $this->assertRefused(fn () => $filing->addAdjustment($return, ['reason_type' => 'prior_period_error'] + $adjustment, $this->pdf(), $this->accountant), 'names that period');
 
@@ -286,7 +304,7 @@ class VatFilingTest extends TestCase
         $this->assertNotNull($added->journalEntry->fresh()->reversal);
 
         // Ready: reviewed, period ended, tie-out passes.
-        $filing->markReviewed($return, $this->accountant);
+        $this->signOff($return);
         $this->post(route('vat.returns.advance', [$return, 'ready']))->assertSessionHasNoErrors();
         $this->assertSame('ready_to_file', $return->refresh()->status);
         $this->get(route('vat.gala.file', '2026-Q4'))->assertOk()->assertSee('You submit, and you pay')->assertSee('data-copy="11813.10"', false)->assertSee('data-copy="590.66"', false);
@@ -300,7 +318,7 @@ class VatFilingTest extends TestCase
         $this->at('2027-01-20 11:00');
         $this->assertRefused(fn () => $filing->recordFiling($return, $file, $this->pdf(), $this->accountant), 'figures changed');
         $this->assertSame('draft', $return->refresh()->status);
-        $filing->markReviewed($return, $this->accountant);
+        $this->signOff($return);
         $filing->markReady($return, $this->accountant);
 
         // Filing needs the FTA reference and the acknowledgment.
@@ -389,7 +407,7 @@ class VatFilingTest extends TestCase
         // The quarter has not ended.
         $this->at('2026-12-20 10:00');
         $current = $this->gala();
-        $filing->markReviewed($current, $this->accountant);
+        $this->signOff($current);
         $this->assertRefused(fn () => $filing->markReady($current, $this->accountant), 'has not ended');
 
         // Output VAT posted straight into the database, with no invoice behind it.
@@ -451,7 +469,7 @@ class VatFilingTest extends TestCase
 
         $this->registered->update(['gala_files_return' => true]);
         $record->refresh();
-        $filing->markReviewed($record, $this->accountant);
+        $this->signOff($record);
         $filing->markReady($record, $this->accountant);
         $this->get(route('vat.landlord.file', [$this->registered, '2026-Q4']))->assertOk()->assertSee('data-copy="4380.96"', false);
         $journals = JournalEntry::count();
@@ -557,7 +575,7 @@ class VatFilingTest extends TestCase
         $filing = app(VatFilingService::class);
         $return = $this->gala();
         $this->at('2027-01-20 09:00');
-        $filing->markReviewed($return, $this->accountant);
+        $this->signOff($return);
         $filing->markReady($return, $this->accountant);
         $filing->recordFiling($return, ['fta_reference' => 'FTA-1', 'filed_on' => '2027-01-20'], $this->pdf(), $this->accountant);
         $this->assertSame('VAT return 2026-Q4 is filed but 16.46 is not recorded as paid. Payment is due by 28 Jan 2027.', $on('2027-01-22')['message']);
@@ -628,5 +646,51 @@ class VatFilingTest extends TestCase
         $property->landlord->update(['trn' => '12345']);
         $this->post(route('vat.faf'), ['from' => '2026-10-01', 'to' => '2026-12-31'])->assertSessionHasErrors('faf');
         $this->assertSame(1, AuditLog::where('event', 'faf.generated')->count());
+    }
+
+    public function test_the_accountant_confirms_each_box_and_the_copy_sheet_mirrors_the_emaratax_form(): void
+    {
+        $this->fixtureQuarter();
+        $filing = app(VatFilingService::class);
+        $review = app(\App\Services\Vat\VatAccountantReview::class);
+        $this->at('2027-01-15 10:00');
+        $return = $this->gala();
+
+        // Boxes with a figure must be confirmed; nil boxes need not be.
+        $this->assertSame(['1b', '3', '9', '10'], $review->outstanding($return, $filing->figures($return)));
+        $rows = $review->boxes($return, $filing->figures($return));
+        $this->assertSame('nil', $rows['4']['state']);
+        $this->assertSame(['tax_invoices' => 38, 'credit_notes' => 2, 'expenses' => 0, 'reversals' => 0], $rows['1b']['composition']);
+
+        $this->signOff($return);
+        $this->assertSame('reviewed', $return->refresh()->status);
+
+        // An adjustment moves Box 9: its confirmation goes stale and the return cannot be marked ready.
+        $filing->addAdjustment($return, ['box' => '9', 'vat' => '-5.00', 'reason_type' => 'input_apportionment', 'correction_route' => 'not_a_correction',
+            'contra_account' => '6030', 'note' => 'Apportionment wash-up for the quarter.'], $this->pdf('workings.pdf'), $this->accountant);
+        $this->assertSame('draft', $return->refresh()->status);
+        $this->assertSame(['9'], $review->outstanding($return, $filing->figures($return)));
+        $this->assertSame('changed', $review->boxes($return, $filing->figures($return))['9']['state']);
+        $this->assertRefused(fn () => $filing->markReviewed($return, $this->accountant), 'Box 9');
+
+        // Adjustments only where the form has an Adjustment column.
+        $this->assertRefused(fn () => $filing->addAdjustment($return, ['box' => '10', 'vat' => '1.00', 'reason_type' => 'other', 'correction_route' => 'not_a_correction',
+            'contra_account' => '6030', 'note' => 'Not a column on the form.'], $this->pdf(), $this->accountant), 'has an Adjustment column');
+
+        // Notes are kept with the return.
+        $this->post(route('vat.returns.notes', $return), ['box' => '9', 'body' => 'Apportionment per partial exemption workings.'])->assertSessionHasNoErrors();
+        $this->post(route('vat.returns.notes', $return), ['body' => ''])->assertSessionHasErrors(['body']);
+
+        // The return page shows the review, the sources and the open pro formas.
+        $this->get(route('vat.gala', '2026-Q4'))->assertOk()->assertSee('Accountant review')->assertSee('38 tax invoices · 2 credit notes')
+            ->assertSee('Changed since confirmed')->assertSee('Pro formas are not on the return')->assertSee('Apportionment per partial exemption workings.')->assertSee(route('accountant-questions.index'), false);
+
+        // The copy sheet: the form's own section names and columns; no copy button where the form has no input.
+        $this->signOff($return);
+        $filing->markReady($return->refresh(), $this->accountant);
+        $sheet = $this->get(route('vat.gala.file', '2026-Q4'))->assertOk()
+            ->assertSeeInOrder(['VAT on Sales and All Other Outputs', 'Amount (AED)', 'VAT Amount (AED)', 'Adjustment (AED)', 'VAT on Expenses and All Other Inputs', 'Recoverable VAT Amount (AED)', 'Net VAT Due', 'Additional Reporting Requirements'])
+            ->assertSee('id="box-1b-amount">11813.10', false)->assertSee('id="box-1b-vat">590.66', false)->assertSee('id="box-9-adjustment">-5.00', false)
+            ->assertDontSee('id="box-4-vat"', false)->assertDontSee('id="box-3-adjustment"', false)->assertDontSee('id="box-10-adjustment"', false);
     }
 }

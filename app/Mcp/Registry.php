@@ -29,6 +29,8 @@ final class Registry
         'BankController@unlock' => 'Unlocking a bank cycle is the Owner\'s, in the app only.',
         'LandlordController@decideBankChange' => 'A change of landlord bank details needs a second person\'s approval in the app.',
         'FeeAgreementController@confirm' => 'Fee agreements entered or imported through the MCP are confirmed by a person in the app (fee calculation).',
+        'VatController@confirmBoxes' => 'The accountant confirms each VAT201 box in the app, as a person.',
+        'VatController@storeNote' => 'Notes on a VAT return are the accountant\'s, written in the app.',
         'UserController@update' => 'People and their access are managed in the app only.',
         'InvitationController@store' => 'People and their access are managed in the app only.',
         'InvitationController@destroy' => 'People and their access are managed in the app only.',

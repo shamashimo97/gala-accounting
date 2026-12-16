@@ -7,7 +7,10 @@ use App\Models\AuditLog;
 use App\Models\Landlord;
 use App\Models\VatAdjustment;
 use App\Models\VatReturn;
+use App\Enums\DocumentType;
+use App\Models\Document;
 use App\Services\Vat\FafGenerator;
+use App\Services\Vat\VatAccountantReview;
 use App\Services\Vat\FafValidator;
 use App\Services\Vat\LandlordVatPack;
 use App\Services\Vat\VatFilingService;
@@ -120,7 +123,7 @@ class VatController extends Controller
         $user = $request->user();
 
         $message = match ($action) {
-            'review' => [$this->filing->markReviewed($return, $user), 'Marked as reviewed.'][1],
+            'review' => [$this->signOff($request, $return), 'Signed off by '.$user->name.'. The return is reviewed.'][1],
             'ready' => [$this->filing->markReady($return, $user), 'Ready to file. Nothing is sent to the FTA from here: file it on EmaraTax, then record the filing.'][1],
             'reopen' => [$this->filing->reopen($return), 'Back in draft.'][1],
             'filed' => [$this->filing->recordFiling($return, $request->only(['fta_reference', 'filed_on', 'refund_requested']), $request->file('acknowledgment'), $user),
@@ -130,6 +133,28 @@ class VatController extends Controller
         };
 
         return redirect($this->returnUrl($return))->with('status', $message);
+    }
+
+    /** The accountant ticks the boxes checked, each with an optional note. */
+    public function confirmBoxes(Request $request, VatReturn $return, VatAccountantReview $review): RedirectResponse
+    {
+        $count = $review->confirm($return, $this->filing->figures($return), (array) $request->input('boxes', []), (array) $request->input('box_notes', []), $request->user());
+
+        return redirect($this->returnUrl($return).'#accountant-review')->with('status', $count === 1 ? 'Box confirmed.' : "{$count} boxes confirmed.");
+    }
+
+    public function storeNote(Request $request, VatReturn $return, VatAccountantReview $review): RedirectResponse
+    {
+        $review->addNote($return, $request->input('box'), $request->input('body'), $request->user());
+
+        return redirect($this->returnUrl($return).'#accountant-notes')->with('status', 'Note added.');
+    }
+
+    private function signOff(Request $request, VatReturn $return): VatReturn
+    {
+        $request->validate(['declaration' => ['accepted']], ['declaration.accepted' => 'Tick the declaration to sign off.']);
+
+        return $this->filing->markReviewed($return, $request->user(), $request->input('review_note'));
     }
 
     public function storeAdjustment(Request $request, VatReturn $return): RedirectResponse
@@ -200,8 +225,14 @@ class VatController extends Controller
         $from = CarbonImmutable::parse($return['from'], 'UTC');
         $to = CarbonImmutable::parse($return['to'], 'UTC');
 
+        $figures = ['refund_requested' => $record->refund_requested] + $return;
+
         return view('vat.return', [
-            'r' => ['refund_requested' => $record->refund_requested] + $return,
+            'r' => $figures,
+            'review' => app(VatAccountantReview::class)->boxes($record, $figures),
+            'notes' => $record->notes()->with('user')->get(),
+            'proFormas' => $this->openProFormas($return, $landlord),
+            'questionsUrl' => $this->accountantQuestionsUrl(),
             'record' => $record->load(['adjustments.attachments', 'adjustments.journalEntry', 'adjustments.createdBy', 'reviewedBy', 'readyBy', 'filedBy', 'paidBy', 'closingEntry', 'paymentEntry']),
             'landlord' => $landlord,
             'previous' => $this->vat->periodFor($from->subDay(), $landlord),
@@ -214,6 +245,32 @@ class VatController extends Controller
             'contraAccounts' => $landlord ? collect() : Account::where('book', Account::GALA)->whereNull('dimension')
                 ->whereNotIn('code', ['2200', '2210', '1300', '1310', '1320', '2300'])->orderBy('code')->get(),
         ]);
+    }
+
+    /**
+     * Pro formas are not tax documents and are never on a return. Those still open for supplies in
+     * the period are shown so the accountant knows what will reach a return once invoiced.
+     *
+     * @return array{count: int, net: string, vat: string, url: string}
+     */
+    private function openProFormas(array $return, ?Landlord $landlord): array
+    {
+        $query = Document::currentProForma()->where('type', $landlord ? DocumentType::ProFormaGuest : DocumentType::ProFormaFee)
+            ->whereBetween('date_of_supply', [$return['from'], $return['to']])
+            ->when($landlord, fn ($q) => $q->where('landlord_id', $landlord->id));
+
+        return [
+            'count' => (clone $query)->count(),
+            'net' => (string) (clone $query)->sum('net'),
+            'vat' => (string) (clone $query)->sum('vat'),
+            'url' => route('documents.index', array_filter(['kind' => 'pro_formas', 'side' => $landlord ? 'guest' : 'fee', 'landlord_id' => $landlord?->id])),
+        ];
+    }
+
+    /** The accountant's questionnaire on open tax treatments, where the app has one. */
+    private function accountantQuestionsUrl(): ?string
+    {
+        return \Illuminate\Support\Facades\Route::has('accountant-questions.index') ? route('accountant-questions.index') : null;
     }
 
     private function boxPage(array $return, string $box, ?Landlord $landlord): View

@@ -68,14 +68,28 @@ class VatFilingService
         return ['refund_requested' => $return->refund_requested] + $figures;
     }
 
-    public function markReviewed(VatReturn $return, User $by): VatReturn
+    /**
+     * The accountant's sign-off. [RULE] Every box of the form that carries a figure must be confirmed
+     * by the accountant against the figures as they stand now.
+     */
+    public function markReviewed(VatReturn $return, User $by, ?string $note = null): VatReturn
     {
         $this->expect($return, [VatReturn::DRAFT], 'Only a draft return can be marked as reviewed.');
         $this->assertGalaMayFile($return);
+        $this->assertBoxesConfirmed($return);
 
-        $return->update(['status' => VatReturn::REVIEWED, 'reviewed_by' => $by->id, 'reviewed_at' => now()]);
+        $return->update(['status' => VatReturn::REVIEWED, 'reviewed_by' => $by->id, 'reviewed_at' => now(), 'review_note' => filled($note) ? mb_substr(trim($note), 0, 5000) : null]);
+        AuditLog::record('vat_return.signed_off', $return, meta: ['period' => $return->period, 'entity' => $return->landlord?->code ?? 'gala', 'by' => $by->name]);
 
         return $return;
+    }
+
+    private function assertBoxesConfirmed(VatReturn $return): void
+    {
+        $open = app(VatAccountantReview::class)->outstanding($return, $this->figures($return));
+        if ($open !== []) {
+            throw ValidationException::withMessages(['confirm' => 'The accountant has not confirmed '.(count($open) === 1 ? 'Box ' : 'Boxes ').implode(', ', $open).' against the current figures.']);
+        }
     }
 
     /** [RULE] A return whose tie-out fails cannot become ready to file. */
@@ -89,6 +103,10 @@ class VatFilingService
 
         if (Dubai::today()->toDateString() <= $figures['to']) {
             $problems[] = 'The period has not ended yet ('.$return->to_date->format('d M Y').').';
+        }
+        $open = app(VatAccountantReview::class)->outstanding($return, $figures);
+        if ($open !== []) {
+            $problems[] = 'The figures of '.(count($open) === 1 ? 'Box ' : 'Boxes ').implode(', ', $open).' changed after the accountant confirmed them, or were never confirmed.';
         }
         if (! preg_match('/^\d{15}$/', (string) $figures['taxable_person']['trn'])) {
             $problems[] = 'The TRN of '.$figures['taxable_person']['name'].' is missing or is not 15 digits.';
@@ -111,7 +129,7 @@ class VatFilingService
     public function reopen(VatReturn $return): VatReturn
     {
         $this->expect($return, [VatReturn::REVIEWED, VatReturn::READY], 'Only a reviewed or ready return goes back to draft. A filed return is never reopened.');
-        $return->update(['status' => VatReturn::DRAFT, 'reviewed_by' => null, 'reviewed_at' => null, 'ready_by' => null, 'ready_at' => null, 'figures_hash' => null]);
+        $return->update(['status' => VatReturn::DRAFT, 'reviewed_by' => null, 'reviewed_at' => null, 'review_note' => null, 'ready_by' => null, 'ready_at' => null, 'figures_hash' => null]);
 
         return $return;
     }
@@ -239,7 +257,8 @@ class VatFilingService
         }
         $this->expect($return, [VatReturn::DRAFT, VatReturn::REVIEWED, VatReturn::READY], 'A filed return is not adjusted. Enter the correction on the next return.');
 
-        $boxes = array_merge(VatReturnBuilder::STANDARD_BOXES, ['3', '6', '7', '9', '10']);
+        // [RULE] Only where the VAT201 form itself has an Adjustment column, so every adjustment can be typed in.
+        $boxes = VatReturnBuilder::ADJUSTMENT_BOXES;
         $data = Validator::make($input + ['file' => $file], [
             'box' => ['required', Rule::in($boxes)],
             'vat' => ['required', 'regex:/^-?\d{1,11}(\.\d{1,2})?$/', 'not_in:0,0.0,0.00,-0,-0.0,-0.00'],
@@ -250,7 +269,7 @@ class VatFilingService
             'contra_account' => ['required', Rule::exists('accounts', 'code')->where('book', Account::GALA)->whereNull('dimension'), Rule::notIn(self::VAT_ACCOUNTS)],
             'file' => ['required', 'file', 'max:'.AttachmentService::MAX_KILOBYTES],
         ], [
-            'box.in' => 'Adjustments are entered on a box that carries VAT: 1a to 1g, 3, 6, 7, 9 or 10.',
+            'box.in' => 'Adjustments are entered only where the VAT201 form has an Adjustment column: Boxes 1a to 1g and 9.',
             'note.required' => 'Say what this adjustment is and why. The note is kept with the return.',
             'note.min' => 'Say what this adjustment is and why, in a sentence.',
             'file.required' => 'Attach the document that supports this adjustment.',

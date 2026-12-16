@@ -68,6 +68,16 @@ class VatReturn extends Model
         return $this->hasMany(VatAdjustment::class)->whereNull('removed_at')->orderBy('id');
     }
 
+    public function confirmations(): HasMany
+    {
+        return $this->hasMany(VatBoxConfirmation::class)->orderBy('id');
+    }
+
+    public function notes(): HasMany
+    {
+        return $this->hasMany(VatReturnNote::class)->latest('id');
+    }
+
     public function attachments(): MorphMany
     {
         return $this->morphMany(Attachment::class, 'attachable');

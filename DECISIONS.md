@@ -783,6 +783,38 @@ The Owner's answers in the project thread on 16 Dec 2026. They replace the draft
       yet; those bookings stay on hold until it is.
     The backfill is committed with these bookings left on pro forma; they convert at the next run after the answer.
 
+## VAT201 copy sheet and accountant sign-off (2026-12-16)
+
+Asked by Mazen: a VAT section with exactly the inputs and format of the FTA form, copy-paste ready, with an
+accountant confirmation. Extends the Phase 7b VAT return; nothing is duplicated and no tax treatment changed.
+
+1. **D-VAT201-FORM. The copy sheet mirrors the EmaraTax VAT201 form.** Same section names ("VAT on Sales and
+   All Other Outputs", "VAT on Expenses and All Other Inputs", "Net VAT Due", "Additional Reporting
+   Requirements"), box numbers, labels, order and column headings. A Copy button sits only where the form has
+   an input: 1a–1g amount, VAT, adjustment; 2, 3, 6, 7, 10 amount and VAT; 4, 5 amount only; 9 amount,
+   recoverable VAT, adjustment. 8, 11, 12, 13, 14 are shown for checking only (the portal calculates them).
+   Values are copied as the portal takes them: two decimals, no thousands separator. Checked on 16 Dec 2026
+   against published descriptions of the form (NetSuite UAE VAT report box map; sarmat.ae VAT 201 guide).
+   tax.gov.ae itself was not reachable from the build environment; re-check against the live portal on first filing.
+2. **Adjustments only on 1a–1g and 9.** The form has an Adjustment column on those boxes only. Phase 7b also
+   allowed 3, 6, 7 and 10; an adjustment there could not have been typed into EmaraTax. A correction of a
+   reverse-charge or import box goes through a source document or a voluntary disclosure.
+3. **Accountant review per box.** Every form box with a figure must be ticked by the accountant (Owner or
+   Accountant role), with an optional note. The tick stores the box's figures; if they later change (new
+   invoice, credit note, expense, adjustment), the box shows "Changed since confirmed" and must be ticked again.
+   Each box shows what goes in it (FTA guidance + the tax codes used here) and what it is built from
+   (tax invoices, credit notes, expenses, reversals), linking to the line-level drill-down.
+4. **"Mark as reviewed" is now the accountant's sign-off**: all boxes confirmed + a declaration ticked +
+   optional sign-off note. Mark ready to file also refuses if any box went stale.
+5. **Accountant notes**: free notes on the return (whole return or one box), never edited, allowed after filing.
+6. **Pro formas never feed the return** (not tax invoices; VAT follows the tax invoice date). The review shows
+   the open pro formas for supplies in the period (count, net, VAT) so the accountant knows what is still to come.
+7. Box confirmation and notes are app-only (MCP FORBIDDEN): the sign-off is a person's.
+8. 2026 rule changes noted in the box guidance: no reverse-charge self-invoice since 1 Jan 2026 (keep the
+   supplier invoice); 5-year limit on reclaiming excess recoverable tax; input-tax verification duties from
+   1 Oct 2026. Due date stays the 28th day after the period end.
+9. If an "Accountant questions" screen exists (route `accountant-questions.index`), the review links to it.
+
 ## Queued specs (received 2026-12-11)
 
 | Spec | File | Applies to |

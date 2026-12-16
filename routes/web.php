@@ -199,6 +199,8 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/vat/returns/{return}/download/{kind}', [VatController::class, 'download'])->name('vat.returns.download');
         Route::middleware('can:manage-vat')->group(function () {
             Route::post('/vat/returns/{return}/adjustments', [VatController::class, 'storeAdjustment'])->name('vat.adjustments.store');
+            Route::post('/vat/returns/{return}/confirm-boxes', [VatController::class, 'confirmBoxes'])->name('vat.returns.confirm');
+            Route::post('/vat/returns/{return}/notes', [VatController::class, 'storeNote'])->name('vat.returns.notes');
             Route::delete('/vat/adjustments/{adjustment}', [VatController::class, 'destroyAdjustment'])->name('vat.adjustments.destroy');
             Route::post('/vat/returns/{return}/{action}', [VatController::class, 'advance'])->name('vat.returns.advance')->whereIn('action', ['review', 'ready', 'reopen', 'filed', 'paid']);
             Route::post('/vat/faf', [VatController::class, 'faf'])->name('vat.faf');

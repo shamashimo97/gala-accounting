@@ -40,7 +40,7 @@ class VatReturnBuilder
         '1e' => 'Standard rated supplies in Umm Al Quwain',
         '1f' => 'Standard rated supplies in Ras Al Khaimah',
         '1g' => 'Standard rated supplies in Fujairah',
-        '2' => 'Tax refunds provided to tourists under the Tax Refunds for Tourists Scheme',
+        '2' => 'Tax Refunds provided to Tourists under the Tax Refunds for Tourists Scheme',
         '3' => 'Supplies subject to the reverse charge provisions',
         '4' => 'Zero rated supplies',
         '5' => 'Exempt supplies',
@@ -49,6 +49,66 @@ class VatReturnBuilder
         '9' => 'Standard rated expenses',
         '10' => 'Supplies subject to the reverse charge provisions',
     ];
+
+    /**
+     * The VAT201 form on EmaraTax, field by field: which columns each box takes. A box shows a value
+     * to type only where the form has an input; everything else is calculated by the portal.
+     * Checked 16 Dec 2026 against the form's published layout (see DECISIONS.md, D-VAT201-FORM).
+     */
+    public const FORM_FIELDS = [
+        '1a' => ['amount', 'vat', 'adjustment'], '1b' => ['amount', 'vat', 'adjustment'], '1c' => ['amount', 'vat', 'adjustment'],
+        '1d' => ['amount', 'vat', 'adjustment'], '1e' => ['amount', 'vat', 'adjustment'], '1f' => ['amount', 'vat', 'adjustment'],
+        '1g' => ['amount', 'vat', 'adjustment'],
+        '2' => ['amount', 'vat'],
+        '3' => ['amount', 'vat'],
+        '4' => ['amount'],
+        '5' => ['amount'],
+        '6' => ['amount', 'vat'],
+        '7' => ['amount', 'vat'],
+        '9' => ['amount', 'vat', 'adjustment'],
+        '10' => ['amount', 'vat'],
+    ];
+
+    /** The form's own wording for the parts of the VAT201 that are not boxes 1 to 10. */
+    public const FORM_TEXT = [
+        'outputs' => 'VAT on Sales and All Other Outputs',
+        'inputs' => 'VAT on Expenses and All Other Inputs',
+        'net' => 'Net VAT Due',
+        'additional' => 'Additional Reporting Requirements',
+        'amount' => 'Amount (AED)',
+        'vat' => 'VAT Amount (AED)',
+        'recoverable' => 'Recoverable VAT Amount (AED)',
+        'adjustment' => 'Adjustment (AED)',
+        '8' => 'Totals',
+        '11' => 'Totals',
+        '12' => 'Total value of due tax for the period',
+        '13' => 'Total value of recoverable tax for the period',
+        '14' => 'Payable tax for the period',
+        '15' => 'Do you want to request a refund for the above amount of excess recoverable tax?',
+        'pms' => 'Did you apply the profit margin scheme in respect of any supplies made during the tax period?',
+    ];
+
+    /** What belongs in each box under FTA guidance, and where this system takes it from. Shown to the accountant. */
+    public const BOX_GUIDANCE = [
+        '1a' => 'Standard-rated (5%) supplies made from an establishment in Abu Dhabi. Here: management-fee invoices less credit notes coded SR-AUH.',
+        '1b' => 'Standard-rated (5%) supplies by emirate of the supplier\'s establishment. Here: Gala Guests\' management-fee tax invoices less credit notes, by issue date (coded SR-DXB).',
+        '1c' => 'Standard-rated supplies from an establishment in Sharjah (SR-SHJ).',
+        '1d' => 'Standard-rated supplies from an establishment in Ajman (SR-AJM).',
+        '1e' => 'Standard-rated supplies from an establishment in Umm Al Quwain (SR-UAQ).',
+        '1f' => 'Standard-rated supplies from an establishment in Ras Al Khaimah (SR-RAK).',
+        '1g' => 'Standard-rated supplies from an establishment in Fujairah (SR-FUJ).',
+        '2' => 'Only for retailers in the Tax Refunds for Tourists Scheme. Not applicable to Gala Guests: 0.',
+        '3' => 'Imported services and goods under the reverse charge: value and the VAT you account for yourself. Here: expense lines coded P-RC (e.g. foreign software). Since 1 Jan 2026 no self-invoice is needed; keep the supplier invoice.',
+        '4' => 'Zero-rated supplies (exports of services, international transport, etc.): value only. Here: lines coded ZR.',
+        '5' => 'Exempt supplies (e.g. residential leases, bare land, some financial services): value only. Short-stay holiday-home lets are standard-rated, not exempt. Here: lines coded EX.',
+        '6' => 'Goods imported through UAE customs. EmaraTax pre-fills this from customs declarations linked to the TRN; check it against this figure.',
+        '7' => 'Corrections to Box 6 where the pre-filled customs figure is wrong. Normally 0.',
+        '9' => 'Standard-rated purchases and expenses with a valid tax invoice: full value, and only the VAT you may recover. Blocked VAT (entertainment, some motor vehicle costs) is in the amount but not in the VAT. Here: expense lines coded P-SR and P-SR-NR, by posting date.',
+        '10' => 'Recoverable side of the reverse charge in Box 3 (and imported goods in Box 6), to the extent the VAT is recoverable.',
+    ];
+
+    /** Boxes where the form has an Adjustment column. */
+    public const ADJUSTMENT_BOXES = ['1a', '1b', '1c', '1d', '1e', '1f', '1g', '9'];
 
     public const OUTPUT_BOXES = ['1a', '1b', '1c', '1d', '1e', '1f', '1g', '2', '3', '4', '5', '6', '7'];
 
@@ -393,6 +453,28 @@ class VatReturnBuilder
                 'relates_to_period' => $adj->relates_to_period, 'note' => $adj->note, 'journal' => $adj->journalEntry?->ref,
             ])->values()->all(),
         ];
+    }
+
+    /**
+     * What a box is made of: how many tax invoices, credit notes, expenses and expense reversals.
+     *
+     * @param  list<array<string, mixed>>  $items
+     * @return array<string, int>
+     */
+    public static function composition(array $items): array
+    {
+        $count = ['tax_invoices' => [], 'credit_notes' => [], 'expenses' => [], 'reversals' => []];
+        foreach ($items as $item) {
+            $key = match (true) {
+                ($item['kind'] ?? null) === 'expense' && ($item['reversal'] ?? false) => 'reversals',
+                ($item['kind'] ?? null) === 'expense' => 'expenses',
+                (bool) ($item['credit_note'] ?? false) => 'credit_notes',
+                default => 'tax_invoices',
+            };
+            $count[$key][$item['kind'].':'.$item['id']] = true;
+        }
+
+        return array_map('count', $count);
     }
 
     private function output(array $q, array $a, array $tieOut, array $extra): array

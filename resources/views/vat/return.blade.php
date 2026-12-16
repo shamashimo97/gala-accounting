@@ -18,6 +18,7 @@
         <a class="btn btn-secondary" href="{{ route('vat.index') }}">VAT overview</a>
         <a class="btn btn-secondary" href="{{ $page($previous) }}">{{ $previous }}</a>
         @if ($r['period'] !== $current)<a class="btn btn-secondary" href="{{ $page($next) }}">{{ $next }}</a>@endif
+        @can('manage-vat')@if ($canFile && (! $landlord || $landlord->vat_registered))<a class="btn btn-secondary" href="{{ $landlord ? route('vat.landlord.file', [$landlord, $r['period']]) : route('vat.gala.file', $r['period']) }}">EmaraTax copy sheet</a>@endif @endcan
         <a class="btn btn-secondary" href="{{ $exportUrl() }}">CSV</a>
         <a class="btn btn-secondary" href="{{ $exportUrl('json') }}">JSON</a>
     </x-slot:actions>
@@ -62,6 +63,10 @@
             </ol>
         </div>
 
+        @if ($record->reviewed_at)
+            <p class="mt-3 text-sm text-slate-700">Signed off by <strong>{{ $record->reviewedBy?->name }}</strong> on @dubai($record->reviewed_at).@if ($record->review_note) <span class="text-slate-600">“{{ $record->review_note }}”</span>@endif</p>
+        @endif
+
         @if ($record->isFiled())
             <dl class="mt-4 grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
                 <div><dt class="text-slate-500">FTA reference</dt><dd class="font-mono">{{ $record->fta_reference }}</dd></div>
@@ -94,9 +99,14 @@
             @if (! $canFile)
                 <p class="mt-4 text-sm text-slate-600">Gala Guests does not file this landlord's return. The landlord or their accountant files it from the VAT pack.</p>
             @elseif ($record->status === VatReturn::DRAFT)
-                <form method="POST" action="{{ $advance('review') }}" class="mt-4 flex items-center gap-3">@csrf
-                    <button class="btn btn-primary">Mark as reviewed</button>
-                    <span class="text-sm text-slate-600">You have checked the boxes and the lines behind them.</span>
+                @php $open = collect($review)->filter(fn ($row) => $row['required'] && $row['state'] !== 'confirmed')->keys(); @endphp
+                <form method="POST" action="{{ $advance('review') }}" class="mt-4 space-y-3">@csrf
+                    <p class="text-sm text-slate-700"><strong>Accountant sign-off.</strong>
+                        @if ($open->isEmpty()) Every box with a figure is confirmed against the current figures. @else Confirm {{ $open->count() === 1 ? 'Box' : 'Boxes' }} {{ $open->implode(', ') }} in <a class="text-brand-600 hover:underline" href="#accountant-review">Accountant review</a> first. @endif</p>
+                    <textarea class="input" name="review_note" rows="2" placeholder="Sign-off note (optional): anything the owner should know before filing">{{ old('review_note') }}</textarea>
+                    <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="declaration" value="1" class="mt-1" required>
+                        <span>I have checked each box against the tax invoices, credit notes, expenses and adjustments behind it, and the figures are correct and complete for {{ $r['label'] }} to the best of my knowledge.</span></label>
+                    <button class="btn btn-primary" @disabled($open->isNotEmpty())>Sign off as accountant</button>
                 </form>
             @elseif ($record->status === VatReturn::REVIEWED)
                 <div class="mt-4 flex flex-wrap items-center gap-3">
@@ -217,6 +227,8 @@
         </div>
     </div>
 
+    @include('vat.partials.accountant-review')
+
     @unless ($landlord)
         <div class="card overflow-x-auto">
             <div class="card-header"><h2 class="card-title">Adjustments</h2><span class="text-xs text-slate-500">Bad-debt relief, apportionment wash-ups and corrections of earlier periods. Each has a note and a supporting file, and posts to the ledger.</span></div>
@@ -254,7 +266,7 @@
                     <details class="border-t border-slate-100 p-5" @if ($errors->hasAny(['box', 'vat', 'note', 'file', 'contra_account', 'reason_type', 'correction_route', 'relates_to_period'])) open @endif>
                         <summary class="cursor-pointer text-sm font-medium text-brand-600">Add an adjustment</summary>
                         <form method="POST" enctype="multipart/form-data" action="{{ route('vat.adjustments.store', $record) }}" class="mt-4 grid gap-4 lg:grid-cols-4">@csrf
-                            <x-select name="box" label="Box" :options="collect(array_merge(V::STANDARD_BOXES, ['3', '6', '7', '9', '10']))->mapWithKeys(fn ($b) => [$b => $b.' · '.V::BOXES[$b]])->all()" />
+                            <x-select name="box" label="Box" :options="collect(V::ADJUSTMENT_BOXES)->mapWithKeys(fn ($b) => [$b => $b.' · '.V::BOXES[$b]])->all()" />
                             <x-field name="vat" label="VAT adjustment (AED)" inputmode="decimal" help="Positive adds to the box, negative reduces it." required />
                             <x-select name="reason_type" label="Reason" :options="VatAdjustment::REASONS" />
                             <x-select name="correction_route" label="Correction route" :options="VatAdjustment::ROUTES" />
