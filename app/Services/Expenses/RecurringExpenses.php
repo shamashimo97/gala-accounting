@@ -253,7 +253,7 @@ class RecurringExpenses
 
     /**
      * Turn a detected payee into a monthly rule. The VAT treatment is the person's choice; the default offered
-     * is reverse charge for a supplier outside the UAE and out of scope for one inside (no tax invoice yet).
+     * is out of scope (Owner, 2026-12-16: foreign software suppliers charge their own VAT).
      *
      * @param  array<string, mixed>  $input  name, pattern, amount, day, account, vat_treatment, country, first_month
      */

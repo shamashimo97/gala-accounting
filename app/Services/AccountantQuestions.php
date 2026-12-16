@@ -105,6 +105,15 @@ class AccountantQuestions
                 'options' => ['confirmed' => 'Yes, the codes are right', 'changes' => 'Some need changing (say which in the note)'],
                 'recommended' => null,
             ],
+            'foreign_saas_reverse_charge' => [
+                'topic' => 'VAT',
+                'question' => 'Gala pays foreign software suppliers monthly (Hostaway, PriceLabs). Does UAE reverse charge VAT apply to them?',
+                'context' => 'Mazen (2026-12-16): they charge their own foreign VAT, so UAE VAT is not applicable; they are booked as out of scope. '
+                    .'If Gala is VAT-registered, UAE law normally treats services bought from abroad as reverse charge (5% output and input VAT, net nil). Say which.',
+                'target' => null,
+                'options' => ['out_of_scope' => 'Out of scope is right', 'reverse_charge' => 'Reverse charge applies (rebook as reverse charge)'],
+                'recommended' => null,
+            ],
         ];
     }
 

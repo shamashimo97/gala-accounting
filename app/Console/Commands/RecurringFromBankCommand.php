@@ -13,7 +13,7 @@ use Illuminate\Console\Command;
 class RecurringFromBankCommand extends Command
 {
     protected $signature = 'expenses:recurring-from-bank
-        {--apply : Set up a monthly bill for every repeating payee found (VAT: reverse charge outside the UAE, out of scope inside)}
+        {--apply : Set up a monthly bill for every repeating payee found (VAT: out of scope, Owner 2026-12-16)}
         {--book : Book and match every bank line a monthly bill recognises that is not booked yet}
         {--from= : First month to book, YYYY-MM (default three months back)}';
 
@@ -40,7 +40,7 @@ class RecurringFromBankCommand extends Command
                     $rule = $recurring->createRule([
                         'name' => $d['name'], 'pattern' => $d['pattern'], 'amount' => Money::decimal($d['amount']), 'day' => min(28, $d['day']),
                         'account' => $d['account'], 'country' => $d['country'], 'first_month' => $d['months'][0],
-                        'vat_treatment' => $d['country'] === 'AE' ? 'out_of_scope' : 'reverse_charge_import_services',
+                        'vat_treatment' => 'out_of_scope',
                     ], $user);
                     $this->info("Monthly bill set up: {$rule->description}, due on the {$rule->due_day}, bank words {$rule->bank_pattern}.");
                 }

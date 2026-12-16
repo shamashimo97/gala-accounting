@@ -6,7 +6,7 @@
         'booked' => 'bg-slate-100 text-slate-700', 'due' => 'bg-amber-100 text-amber-800', 'overdue' => 'bg-red-100 text-red-800', 'upcoming' => 'bg-slate-100 text-slate-700'];
     $word = ['paid' => 'Paid', 'paid_in_bank' => 'Paid (booked from the bank)', 'in_bank' => 'In the bank, not booked', 'booked' => 'Booked, not paid',
         'due' => 'Due', 'overdue' => 'Overdue', 'upcoming' => 'Upcoming'];
-    $vatDefault = fn (string $country) => $country === 'AE' ? 'out_of_scope' : 'reverse_charge_import_services';
+    $vatDefault = fn (string $country) => 'out_of_scope'; // Owner, 2026-12-16: foreign SaaS charge their own VAT; UAE VAT not applicable
 @endphp
 <x-layouts.app title="Recurring bills">
     <x-slot:subtitle>Bills that repeat every month (Hostaway, PriceLabs, the revenue manager, the accountant, SwiftStay…). Each month shows whether it is paid. "Mark paid" books and pays it in one step; when the bank statement is uploaded, its line is matched to the bill by the bank words on the rule.</x-slot:subtitle>

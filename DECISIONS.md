@@ -1036,9 +1036,10 @@ treatment, numbering or the management fee calculation.
    PriceLabs and SwiftStay, professional fees 6070 for accountant / revenue manager words, else 6090.
    `php artisan expenses:recurring-from-bank` lists them; `--apply` sets them up; `--book --from=2026-10` books
    and matches past months from the bank.
-8. ⚠ **VAT treatment offered for a detected payee** (the person picks it on the screen): reverse charge for a
-   supplier outside the UAE (Hostaway, PriceLabs), out of scope for a UAE supplier without a tax invoice. This is
-   the default shown, not a rule; confirm with Mazen / the accountant before `--apply`.
+8. **VAT on recurring bills: out of scope** (Mazen, 2026-12-16: "They have foreign VAT which is not applicable").
+   Hostaway, PriceLabs and the UAE payees are booked out of scope by default; the person can still pick another
+   treatment per rule. ⚠ Whether UAE reverse charge applies to foreign software is on the Accountant questions page
+   ("foreign_saas_reverse_charge") for the accountant to confirm; if so, those bills are rebooked.
 
 ## Queued specs (received 2026-12-11)
 

@@ -46,7 +46,7 @@ class AccountantQuestionsTest extends TestCase
 
         $this->get(route('dashboard'))->assertOk()
             ->assertSee('Questions for the accountant')
-            ->assertSee('9 open tax question(s)');
+            ->assertSee('10 open tax question(s)');
     }
 
     public function test_only_the_accountant_or_an_admin_can_answer(): void
