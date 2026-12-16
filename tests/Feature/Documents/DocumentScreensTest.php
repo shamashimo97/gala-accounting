@@ -86,9 +86,9 @@ class DocumentScreensTest extends TestCase
         $this->travelTo(CarbonImmutable::parse('2026-10-21 10:00', 'Asia/Dubai'));
         $this->book($property, 5002, ['arrivalDate' => '2026-10-14', 'departureDate' => '2026-10-18']);  // due 28 Oct: waiting
         $this->book($property, 5003, ['arrivalDate' => '2026-10-06', 'departureDate' => '2026-10-10', 'totalPrice' => 9999]); // due 20 Oct: no pro forma, blocked
-        $noPermit = $this->unit();
-        $noPermit->update(['dtcm_permit_no' => null]);
-        $this->book($noPermit, 5004, ['arrivalDate' => '2026-10-07', 'departureDate' => '2026-10-11']);   // due 21 Oct: pro forma, blocked
+        $noDeed = $this->unit();
+        $noDeed->update(['title_deed_no' => null]);
+        $this->book($noDeed, 5004, ['arrivalDate' => '2026-10-07', 'departureDate' => '2026-10-11']);   // due 21 Oct: pro forma, blocked
         $this->book($property, 5005, ['arrivalDate' => '2026-10-15', 'departureDate' => '2026-10-19']);
         $this->book($property, 5005, ['arrivalDate' => '2026-10-15', 'departureDate' => '2026-10-19', 'status' => 'cancelled', 'totalPrice' => 0], []); // voided today
 
@@ -98,12 +98,12 @@ class DocumentScreensTest extends TestCase
             ->assertSee('October 2026')
             ->assertSeeInOrder(['Due to convert: 1', 'Converted: 1', 'Blocked: 2', 'Voided: 1'])
             ->assertSee('LL0001-INV-000001')->assertSee('GG-LL0001-000001')
-            ->assertSee('DTCM permit number missing')->assertSee('The financial breakdown does not tie')
+            ->assertSee('Title deed number missing')->assertSee('The financial breakdown does not tie')
             ->assertSee('No pro forma yet')
             ->assertDontSee('Convert due now');
 
         $this->get(route('conversions.index', ['view' => 'week', 'date' => '2026-10-19']))->assertOk()->assertSee('Week of 19 Oct 2026')->assertSee('Mon 19 Oct');
-        $this->get(route('conversions.index', ['property_id' => $noPermit->id]))->assertOk()->assertSee('Blocked: 1')->assertSee('Converted: 0');
+        $this->get(route('conversions.index', ['property_id' => $noDeed->id]))->assertOk()->assertSee('Blocked: 1')->assertSee('Converted: 0');
         $this->get(route('conversions.index', ['channel_id' => 999]))->assertOk()->assertSee('Nothing is due, converted, blocked or voided');
 
         $csv = $this->get(route('conversions.export'))->assertOk()->streamedContent();

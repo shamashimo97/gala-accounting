@@ -129,9 +129,7 @@ class InvoiceReadiness
         if (blank($property->title_deed_no)) {
             $block('conversion', 'title_deed_no', 'Title deed number missing');
         }
-        if (blank($property->dtcm_permit_no)) {
-            $block('conversion', 'dtcm_permit_no', 'DTCM permit number missing');
-        }
+        // A missing DTCM permit is a master-data gap, not an invoicing blocker (Owner, 2026-12-16).
 
         $company = Company::current();
 

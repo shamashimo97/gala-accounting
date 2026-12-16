@@ -73,6 +73,20 @@ class GuestInvoiceBuilder
             $expected = Money::ratio($taxableSum, $rateBp, 10000);
             $tolerance = max(1, count(array_filter($taxable)));
 
+            // [RULE] Where the channel charged no VAT on the cleaning fee, cleaning carries none (Owner, 2026-12-16).
+            if (abs($expected - $vatLine) > $tolerance) {
+                $isCleaning = $source->map(fn ($l) => $l->code === BreakdownCode::CleaningFee)->all();
+                $withoutCleaning = array_map(fn ($amount, $cleaning) => $cleaning ? 0 : $amount, $taxableAmounts, $isCleaning);
+                $expectedWithoutCleaning = Money::ratio(array_sum($withoutCleaning), $rateBp, 10000);
+
+                if (in_array(true, $isCleaning, true) && abs($expectedWithoutCleaning - $vatLine) <= $tolerance) {
+                    $taxable = array_map(fn ($isTaxable, $cleaning) => $isTaxable && ! $cleaning, $taxable, $isCleaning);
+                    $taxableAmounts = $withoutCleaning;
+                    $taxableSum = array_sum($taxableAmounts);
+                    $expected = $expectedWithoutCleaning;
+                }
+            }
+
             if (abs($expected - $vatLine) > $tolerance) {
                 $problems['guest_vat_mismatch'] = [
                     'reason' => 'Hostaway\'s VAT line is not the VAT rate on the taxable lines.',

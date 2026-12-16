@@ -756,6 +756,14 @@ The Owner's answers in the project thread on 16 Dec 2026. They replace the draft
     not the "Land Registration No." of the purchase). The 10 units added later have no deed in ShimyOps.
 19. **Landlord VAT status:** Haya PMG is VAT-registered (its TRN is on file); the nine individual owners
     are not registered. Their guest invoices therefore carry no VAT.
+20. **DTCM permit** is not needed for accounting: a missing permit number no longer blocks a tax invoice.
+    It stays on the master-data completeness list.
+21. **Long stays:** one invoice for the whole booking when the guest paid the stay upfront, which is how
+    Hostaway bookings are paid. Setting `long_stay_invoicing` = `single` on the live site; switch to
+    `periodic_monthly` only for a stay paid month by month.
+22. **VAT on cleaning:** where the channel charged no VAT on the cleaning fee (Booking.com charges 5% on the
+    nightly rate only), cleaning carries no VAT on the guest invoice. Detected when Hostaway's VAT line equals
+    the rate on the taxable lines without cleaning (`GuestInvoiceBuilder`).
 
 ## Queued specs (received 2026-12-11)
 

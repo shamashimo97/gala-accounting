@@ -177,6 +177,21 @@ class InvoiceEngineTest extends TestCase
         $this->assertSame('1700.00', $this->proForma($reservation, 'proforma_fee')->data()['fee']['fee_base']);
     }
 
+    public function test_a_cleaning_fee_the_channel_charged_no_vat_on_carries_no_vat(): void
+    {
+        // Booking.com style: 5% on the nightly rate only (100 = 5% of 2,000), none on cleaning.
+        $reservation = $this->book($this->unit(registered: true), 5001, ['totalPrice' => 2360], [
+            ['name' => 'baseRate', 'total' => 2000], ['name' => 'cleaningFee', 'total' => 200], ['name' => 'vat', 'total' => 100],
+            ['name' => 'tourismFee', 'total' => 60],
+        ]);
+        $pf = $this->proForma($reservation);
+
+        $this->assertSame(['2260.00', '100.00', '2360.00'], [$pf->net, $pf->vat, $pf->gross]);
+        $this->assertSame(['100.00', '0.00', '0.00'], $pf->lines->pluck('vat')->all());
+        $this->assertSame(['SR-DXB', 'OS', 'OS'], $pf->lines->pluck('tax_code')->all());
+        $this->assertSame([], Discrepancy::active()->pluck('type')->all());
+    }
+
     public function test_registered_landlord_without_a_vat_line_treats_prices_as_vat_inclusive(): void
     {
         $reservation = $this->book($this->unit(registered: true), 5001, ['totalPrice' => 2370], [
