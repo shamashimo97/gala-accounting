@@ -25,6 +25,7 @@ use App\Http\Controllers\McpActivityController;
 use App\Http\Controllers\PayoutController;
 use App\Http\Controllers\PeriodLockController;
 use App\Http\Controllers\PropertyController;
+use App\Http\Controllers\PropertyStatementController;
 use App\Http\Controllers\ReconciliationController;
 use App\Http\Controllers\ReservationController;
 use App\Http\Controllers\SecurityController;
@@ -238,6 +239,17 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::post('/expenses/{expense}/reverse', [ExpenseController::class, 'reverse'])->name('expenses.reverse');
         });
         Route::get('/expenses/{expense}', [ExpenseController::class, 'show'])->name('expenses.show');
+
+        // Owner statements per property (calendar month, pro rata, reconciled against Hostaway)
+        Route::get('/property-statements', [PropertyStatementController::class, 'index'])->name('property-statements.index');
+        Route::get('/property-statements/{property}/{period}', [PropertyStatementController::class, 'show'])->name('property-statements.show')->where('period', '\d{4}-\d{2}');
+        Route::get('/property-statements/{statement}/pdf', [PropertyStatementController::class, 'pdf'])->name('property-statements.pdf');
+        Route::middleware('can:manage-statements')->group(function () {
+            Route::post('/property-statements/generate', [PropertyStatementController::class, 'generateAll'])->name('property-statements.generate-all');
+            Route::post('/property-statements/{property}/{period}/generate', [PropertyStatementController::class, 'generate'])->name('property-statements.generate')->where('period', '\d{4}-\d{2}');
+            Route::post('/property-statements/{statement}/finalise', [PropertyStatementController::class, 'finalise'])->name('property-statements.finalise');
+            Route::post('/property-statements/{statement}/reopen', [PropertyStatementController::class, 'reopen'])->name('property-statements.reopen');
+        });
 
         // Owner statements
         Route::get('/statements', [StatementController::class, 'index'])->name('statements.index');

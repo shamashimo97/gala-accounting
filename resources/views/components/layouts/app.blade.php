@@ -21,6 +21,7 @@
         ['Company expenses', 'expenses.index', null, 'expenses.*'],
         ['Suppliers', 'suppliers.index', null, 'suppliers.*'],
         ['Owner statements', 'statements.index', null, 'statements.*'],
+        ['Property statements', 'property-statements.index', null, 'property-statements.*'],
         ['Payouts', 'payouts.index', null, 'payouts.*'],
         [null, 'Bank', null, null],
         ['Bank cycles', 'bank.index', null, ['bank.index', 'bank.cycles.*', 'bank.accounts']],

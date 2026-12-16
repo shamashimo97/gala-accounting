@@ -96,6 +96,7 @@ class DailyDigestTest extends TestCase
             'ledger:verify' => '30 3 * * *',
             'documents:verify' => '45 3 * * *',
             'reconcile:run --scheduled' => '0 4 * * *',
+            'statements:properties --scheduled' => '0 5 1 * *',
             'expenses:recurring --scheduled' => '0 6 * * *',
             'payables:monthly --scheduled' => '15 6 1 * *',
             'digest:send --scheduled' => '0 7 * * *',

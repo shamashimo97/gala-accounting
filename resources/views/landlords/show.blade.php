@@ -90,6 +90,28 @@
         </table>
     </div>
 
+    @php $propertyStatements = \App\Models\PropertyStatement::where('landlord_id', $landlord->id)->with('property')->orderByDesc('period')->orderBy('property_id')->limit(24)->get(); @endphp
+    <div class="card overflow-hidden">
+        <div class="card-header"><h2 class="card-title">Monthly property statements</h2></div>
+        <table class="table">
+            <thead><tr><th>Month</th><th>Property</th><th class="text-right">Owner share</th><th class="text-right">Still to come</th><th>Hostaway check</th><th>Status</th></tr></thead>
+            <tbody>
+            @forelse ($propertyStatements as $ps)
+                <tr>
+                    <td><a class="font-medium text-brand-600 hover:underline" href="{{ route('property-statements.show', [$ps->property, $ps->period]) }}">{{ \Carbon\CarbonImmutable::parse($ps->period.'-01')->format('M Y') }}</a></td>
+                    <td>{{ $ps->property->official_name }}</td>
+                    <td class="text-right tabular-nums">{{ \App\Support\Money::format($ps->owner_share) }}</td>
+                    <td class="text-right tabular-nums">{{ \App\Support\Money::format($ps->future_owner_share) }}</td>
+                    <td class="text-sm">{{ $ps->reconciled_at ? ($ps->differences ? $ps->differences.' differences' : 'Matches') : 'Not run' }}</td>
+                    <td><x-statement-status :status="$ps->status" /></td>
+                </tr>
+            @empty
+                <tr><td colspan="6" class="text-slate-500">No property statements yet. They are generated on the 1st of each month.</td></tr>
+            @endforelse
+            </tbody>
+        </table>
+    </div>
+
     <x-attachments :attachments="$landlord->attachments" target-type="landlord" :target-id="$landlord->id" :types="$attachmentTypes" />
 
     @if ($landlord->notes)

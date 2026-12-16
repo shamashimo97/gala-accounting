@@ -63,6 +63,40 @@ class HostawaySync
         });
     }
 
+    /**
+     * Re-pull every reservation on the given listings whose stay touches the window, then fetch fresh any
+     * reservation we hold for those listings in the window that Hostaway did not list (moved or removed).
+     * Returns the run; $seen receives the Hostaway ids returned, $missing those Hostaway no longer knows.
+     */
+    public function listingsWindow(array $listingIds, string $from, string $to, string $source = 'sync', ?int $userId = null, array &$seen = [], array &$missing = []): SyncRun
+    {
+        return $this->run('statement', ['listings' => $listingIds, 'from' => $from, 'to' => $to], $source, $userId, function (SyncRun $run, array &$counts) use ($listingIds, $from, $to, $source, &$seen, &$missing) {
+            foreach ($listingIds as $listingId) {
+                foreach ($this->client->reservationsForListing((int) $listingId, $from, $to) as $payload) {
+                    $counts['fetched']++;
+                    $seen[] = (int) ($payload['id'] ?? $payload['hostawayReservationId'] ?? 0);
+                    $counts[$this->importer->import($payload, $source, $run)]++;
+                }
+            }
+
+            $held = Reservation::whereIn('hostaway_listing_id', $listingIds)
+                ->where('check_in', '<=', $to)->where('check_out', '>=', $from)
+                ->whereNotIn('hostaway_reservation_id', $seen ?: [0])->pluck('hostaway_reservation_id');
+
+            foreach ($held as $id) {
+                $payload = $this->client->reservation((int) $id);
+                if ($payload === null) {
+                    $missing[] = (int) $id;
+
+                    continue;
+                }
+                $counts['fetched']++;
+                $seen[] = (int) $id;
+                $counts[$this->importer->import($payload, $source, $run)]++;
+            }
+        });
+    }
+
     private function syncListings(array &$counts): void
     {
         foreach ($this->client->listings() as $listing) {
