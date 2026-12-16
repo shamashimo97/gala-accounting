@@ -22,6 +22,7 @@ use App\Http\Controllers\LandlordController;
 use App\Http\Controllers\LedgerController;
 use App\Http\Controllers\ListingController;
 use App\Http\Controllers\McpActivityController;
+use App\Http\Controllers\OwnerExpenseController;
 use App\Http\Controllers\PayoutController;
 use App\Http\Controllers\PeriodLockController;
 use App\Http\Controllers\PropertyController;
@@ -239,6 +240,15 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::post('/expenses/{expense}/reverse', [ExpenseController::class, 'reverse'])->name('expenses.reverse');
         });
         Route::get('/expenses/{expense}', [ExpenseController::class, 'show'])->name('expenses.show');
+
+        // Owner expenses and extras (Hostaway "Expenses & Extras"), allocated to property statements only
+        Route::get('/owner-expenses', [OwnerExpenseController::class, 'index'])->name('owner-expenses.index');
+        Route::middleware('can:manage-statements')->group(function () {
+            Route::post('/owner-expenses/pull', [OwnerExpenseController::class, 'pull'])->name('owner-expenses.pull');
+            Route::post('/owner-expenses', [OwnerExpenseController::class, 'store'])->name('owner-expenses.store');
+            Route::post('/owner-expenses/{expense}/exclude', [OwnerExpenseController::class, 'exclude'])->name('owner-expenses.exclude');
+            Route::post('/owner-expenses/{expense}/assign', [OwnerExpenseController::class, 'assign'])->name('owner-expenses.assign');
+        });
 
         // Owner statements per property (calendar month, pro rata, reconciled against Hostaway)
         Route::get('/property-statements', [PropertyStatementController::class, 'index'])->name('property-statements.index');

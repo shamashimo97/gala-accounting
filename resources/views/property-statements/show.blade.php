@@ -22,6 +22,8 @@
                 <p class="text-slate-600">Last re-pull {{ \App\Support\Dubai::format($statement->reconciled_at, 'd M Y H:i') }}:
                     @if ($rec['pulled'] ?? false) {{ $rec['counts']['fetched'] ?? 0 }} fetched, {{ $rec['counts']['created'] ?? 0 }} new, {{ $rec['counts']['updated'] ?? 0 }} changed, {{ $rec['counts']['unchanged'] ?? 0 }} unchanged.
                     @else <span class="text-amber-700">not pulled ({{ $rec['pull_error'] ?? 'skipped' }}).</span>@endif
+                    @if ($rec['expenses'] ?? null) Expenses &amp; Extras: {{ $rec['expenses']['created'] }} new, {{ $rec['expenses']['updated'] }} changed.@endif
+                    @if ($rec['expenses_error'] ?? null)<span class="text-amber-700">Expenses not pulled ({{ $rec['expenses_error'] }}).</span>@endif
                 </p>
                 @if ($rec['differences'] ?? [])
                     <ul class="mt-2 list-disc pl-5 text-red-800">@foreach ($rec['differences'] as $d)<li>{{ $d['summary'] }}</li>@endforeach</ul>
@@ -41,6 +43,12 @@
     <div class="card overflow-x-auto">
         <div class="card-header"><h2 class="card-title">Reservations</h2></div>
         @include('property-statements._body', ['s' => $s, 'links' => true])
+    </div>
+
+    <div class="card overflow-x-auto">
+        <div class="card-header"><h2 class="card-title">Expenses and extras</h2>
+            <a class="text-sm text-brand-600 hover:underline" href="{{ route('owner-expenses.index', ['month' => $statement->period, 'property_id' => $property->id]) }}">Manage on the Owner expenses tab</a></div>
+        @include('property-statements._expenses', ['s' => $s])
     </div>
 
     <div class="grid gap-4 lg:grid-cols-2">

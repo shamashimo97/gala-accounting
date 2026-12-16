@@ -836,8 +836,7 @@ statement (one per landlord, ledger-based), which is unchanged. Decided under st
    the fee tax invoice, else the current fee pro forma. Owner share = rental revenue + guest VAT − OTA charges −
    management fee (incl. VAT). Cleaning (kept by Gala) and government fees (to DTCM) are shown, not paid out.
    Same formula as the landlord ledger, so no tax treatment or fee calculation changed.
-6. **Expenses**: none. Follow-up 5 removed property/landlord expenses; the line shows 0. If owner-charged
-   expenses are wanted later that is a new spec.
+6. **Expenses**: see "Owner expenses on property statements" below (added the same day).
 7. **Owner link**: each statement shows the owner's account for the month (opening, owner share posted,
    payouts, closing) from the landlord statement, which covers all their properties, and links to it. The
    landlord page lists the property statements; the owner statement links to each property's.
@@ -856,6 +855,26 @@ statement (one per landlord, ledger-based), which is unchanged. Decided under st
 11. **Backfill**: `php artisan statements:properties --from=2026-10 --to=2026-11` (December after it closes, or
     automatically on 1 Jan). Add `--no-pull` to skip Hostaway, `--property=ID` for one property.
 12. Guest names are left off the statement (owner-facing PDF).
+
+## Owner expenses on property statements (2026-12-16)
+
+Mazen, 2026-12-16: "Most of them are shown in the expenses tab... make a separate tab called expenses... allocate
+them only to the statements." Read as: owner expenses (maintenance, DEWA and the like) are kept in Hostaway's
+"Expenses & Extras"; bring them in on their own tab and apply them to the owner statements only.
+
+1. **Owner expenses tab** (Money → Owner expenses), separate from Company expenses. Rows come from Hostaway
+   `GET /expenses` (Expenses & Extras), pulled with each property statement run for that month and by the
+   "Pull from Hostaway" button; ones missing in Hostaway can be entered by hand (expense or extra).
+2. **Sign** follows Hostaway: negative = expense deducted from the owner, positive = extra added.
+3. **Property**: through the expense's listing mapping; can be set by hand when Hostaway has none or the wrong one.
+4. **Statement only**: each property statement lists the month's expenses and extras (by expense date) and shows
+   net to owner = owner share + extras − expenses. No journal, no VAT, no invoice; the landlord ledger, the
+   owner statement (landlord level) and the payable balance are unchanged. ⚠ So a payout from the payable
+   balance does not deduct them: pay the property statement's net to owner, or ask to post them to the
+   landlord ledger later (that would change the money rules, so it needs Mazen's yes).
+5. Expenses Hostaway marks hidden from owner statements are kept but not allocated. Any expense can be excluded
+   with a reason; nothing is deleted. Hostaway field names are read defensively (expenseDate/date,
+   concept/description, amount, listingMapId, categoriesNames, reservationId, isHidden); the raw row is stored.
 
 ## Queued specs (received 2026-12-11)
 

@@ -93,6 +93,16 @@ class HostawayClient
         }
     }
 
+    /**
+     * Hostaway "Expenses & Extras" (Financial reporting). Negative amounts are expenses, positive are extras.
+     *
+     * @return Generator<int, array<string, mixed>>
+     */
+    public function expenses(): Generator
+    {
+        yield from $this->paginate('expenses', []);
+    }
+
     /** @return array<string, mixed>|null null when Hostaway does not know the reservation */
     public function reservation(int $id): ?array
     {

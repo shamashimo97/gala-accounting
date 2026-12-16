@@ -40,13 +40,18 @@ use Throwable;
  * cleaning fee and passes government fees to DTCM, so neither reaches the owner; both are shown.
  *
  * The owner's account (opening, payouts, closing) is the landlord-level statement for the same month, so a
- * property statement always links back to its owner. There are no property expenses (Follow-up 5).
+ * property statement always links back to its owner. Owner expenses and extras (Hostaway "Expenses &
+ * Extras", or entered on the Owner expenses tab) are allocated to the statement only: net to owner = owner
+ * share + extras − expenses. They never reach the ledger, VAT or invoices.
  *
  * All amounts in the built array are decimal strings.
  */
 class PropertyStatementService
 {
     private const COLUMNS = ['guest_total', 'revenue', 'cleaning', 'govt_fees', 'vat', 'ota_charges', 'management_fee', 'owner_share'];
+
+    /** @var array<string, array> expense pulls already made in this run, by month */
+    private array $expensePulls = [];
 
     private const REVENUE = [BreakdownCode::Accommodation, BreakdownCode::Discount, BreakdownCode::ExtraGuestFee, BreakdownCode::PetFee, BreakdownCode::OtherGuestFee];
 
@@ -56,6 +61,7 @@ class PropertyStatementService
         private HostawayClient $client,
         private DiscrepancyService $discrepancies,
         private DocumentPdf $pdf,
+        private OwnerExpenseService $expenses,
     ) {}
 
     /** The statement for a property-month, from the data as it stands now. */
@@ -152,6 +158,9 @@ class PropertyStatementService
             $futureTotals['owner_share'] += $figures['amounts']['owner_share'];
         }
 
+        $expenses = $this->expenses->forStatement($property, $from->toDateString(), $to->toDateString());
+        $expensesTotal = array_sum(array_column($expenses, 'amount'));
+
         $days = $from->daysInMonth;
         $landlord = $property->landlord;
 
@@ -180,7 +189,9 @@ class PropertyStatementService
             'future_totals' => ['nights' => $futureTotals['nights'], 'revenue' => Money::decimal($futureTotals['revenue']), 'owner_share' => Money::decimal($futureTotals['owner_share'])],
             'posted' => $this->posted($property, $period),
             'owner_account' => $this->ownerAccount($property, $period),
-            'expenses' => [],
+            'expenses' => array_map(fn ($e) => ['amount' => Money::decimal($e['amount'])] + $e, $expenses),
+            'expenses_total' => Money::decimal($expensesTotal),
+            'net_to_owner' => Money::decimal($month['owner_share'] + $expensesTotal),
         ];
     }
 
@@ -220,6 +231,17 @@ class PropertyStatementService
             }
         } elseif ($pull) {
             $result['pull_error'] = $listingIds === [] ? 'No Hostaway listing is mapped to this property.' : 'Hostaway is not configured.';
+        }
+
+        // Owner expenses and extras from Hostaway "Expenses & Extras" for the month.
+        if ($pull && $this->client->isConfigured()) {
+            try {
+                // One pull per month per run, however many properties are generated.
+                $key = $from->toDateString();
+                $result['expenses'] = $this->expensePulls[$key] ??= $this->expenses->pull($from->toDateString(), $to->toDateString());
+            } catch (Throwable $e) {
+                $result['expenses_error'] = mb_substr($e->getMessage(), 0, 300);
+            }
         }
 
         $data = $this->build($property, $statement->period);

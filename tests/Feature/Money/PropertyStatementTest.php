@@ -4,11 +4,14 @@ namespace Tests\Feature\Money;
 
 use App\Enums\Role;
 use App\Models\Discrepancy;
+use App\Models\JournalEntry;
+use App\Models\OwnerExpense;
 use App\Models\Property;
 use App\Models\PropertyStatement;
 use App\Models\Reservation;
 use App\Models\User;
 use App\Services\Documents\ProFormaService;
+use App\Services\Statements\OwnerExpenseService;
 use App\Services\Statements\PropertyStatementService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -196,6 +199,47 @@ class PropertyStatementTest extends TestCase
         $statement = PropertyStatement::where('period', '2026-10')->first();
         $this->post(route('property-statements.finalise', $statement))->assertRedirect();
         $this->get(route('property-statements.pdf', $statement))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+    }
+
+    public function test_owner_expenses_from_hostaway_and_entered_here_go_on_the_statement_only(): void
+    {
+        $this->fakeHostaway();
+        $reservation = $this->stay(7009, '2026-10-05', '2026-10-09');
+        $this->remote = [7009 => $reservation->latestSnapshot->data()];
+        $listing = $this->property->listings()->first()->hostaway_listing_id;
+        $this->hostawayExpenses = [
+            ['id' => 901, 'listingMapId' => $listing, 'expenseDate' => '2026-10-12', 'concept' => 'AC repair', 'amount' => -450, 'categoriesNames' => ['Maintenance']],
+            ['id' => 902, 'listingMapId' => $listing, 'expenseDate' => '2026-10-20', 'concept' => 'DEWA October', 'amount' => -380.5],
+            ['id' => 903, 'listingMapId' => $listing, 'expenseDate' => '2026-10-21', 'concept' => 'Internal only', 'amount' => -99, 'isHidden' => true],
+            ['id' => 904, 'listingMapId' => $listing, 'expenseDate' => '2026-11-02', 'concept' => 'Next month', 'amount' => -10],
+        ];
+        $journalsBefore = JournalEntry::count();
+
+        $this->at('2026-11-01 05:00');
+        $statement = $this->service()->generate($this->property, '2026-10');
+
+        $this->assertSame(['fetched' => 4, 'created' => 3, 'updated' => 0, 'unchanged' => 0, 'skipped' => 1], $statement->reconciliation['expenses']);
+        $data = $statement->data();
+        $this->assertSame(['AC repair', 'DEWA October'], array_column($data['expenses'], 'concept'));
+        $this->assertSame('-830.50', $data['expenses_total']);
+        $this->assertSame('469.84', $data['net_to_owner']); // 1,300.34 − 830.50
+        $this->assertSame(self::OWNER_SHARE, $data['totals']['owner_share']);
+        $this->assertSame($journalsBefore, JournalEntry::count(), 'Owner expenses must not post to the ledger.');
+
+        // Entered by hand, and excluded with a reason, on the Owner expenses tab.
+        $this->post(route('owner-expenses.store'), ['property_id' => $this->property->id, 'expense_date' => '2026-11-05', 'kind' => 'extra', 'amount' => '200', 'concept' => 'Linen refund'])->assertRedirect();
+        $ac = OwnerExpense::where('hostaway_expense_id', 901)->first();
+        $this->post(route('owner-expenses.exclude', $ac), ['exclude' => 1])->assertSessionHasErrors('reason');
+        $this->post(route('owner-expenses.exclude', $ac), ['exclude' => 1, 'reason' => 'Charged to the guest'])->assertRedirect();
+
+        $november = $this->service()->build($this->property, '2026-11');
+        $this->assertSame('200.00', $november['expenses_total']);
+        $this->get(route('owner-expenses.index', ['month' => '2026-10']))->assertOk()->assertSee('DEWA October')->assertSee('Charged to the guest');
+        $this->get(route('property-statements.show', [$this->property, '2026-10']))->assertOk()->assertSee('Net to owner')->assertSee('DEWA October');
+
+        // A full pull adds only the November one the October run left out; the rest are unchanged.
+        $pull = app(OwnerExpenseService::class)->pull();
+        $this->assertSame([1, 0, 3], [$pull['created'], $pull['updated'], $pull['unchanged']]);
     }
 
     public function test_read_only_users_can_see_but_not_generate(): void

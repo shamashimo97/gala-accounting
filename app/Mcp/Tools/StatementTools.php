@@ -9,6 +9,7 @@ use App\Mcp\Tool;
 use App\Mcp\ToolError;
 use App\Mcp\Uploads;
 use App\Models\Landlord;
+use App\Models\OwnerExpense;
 use App\Models\Payout;
 use App\Models\Property;
 use App\Models\PropertyStatement;
@@ -16,11 +17,13 @@ use App\Models\Reservation;
 use App\Models\Statement;
 use App\Services\Ledger\LedgerReports;
 use App\Services\Ledger\MoneyMovements;
+use App\Services\Statements\OwnerExpenseService;
 use App\Services\Statements\PayoutService;
 use App\Services\Statements\PropertyStatementService;
 use App\Services\Statements\StatementService;
 use App\Support\Dubai;
 use App\Support\Money;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Storage;
 
 /** Owner statements (draft → final → locked) and money out: landlord payouts, channel receipts, government fees. */
@@ -159,6 +162,39 @@ final class StatementTools
                 ->scope('write:finance')->can('manage-statements')->confirm()->covers('PropertyStatementController@reopen')
                 ->args(['statement_id!' => S::int(), 'reason!' => S::string('', 255)])
                 ->handle(fn (array $a) => Result::ok(app(PropertyStatementService::class)->reopen(PropertyStatement::findOrFail($a['statement_id']), $a['reason']), 'Back in draft.')),
+
+            Tool::make('list_owner_expenses', 'Owner expenses and extras for a month (Hostaway "Expenses & Extras" or entered here). Negative amounts are deducted from the owner, positive are added. They go on property statements only, never the ledger.')
+                ->covers('OwnerExpenseController@index')
+                ->args(['month' => S::month('Default: this month'), 'property_id' => S::int()])
+                ->handle(function (array $a) {
+                    $from = CarbonImmutable::parse(($a['month'] ?? Dubai::today()->format('Y-m')).'-01');
+                    $property = isset($a['property_id']) ? Property::findOrFail($a['property_id']) : null;
+                    $rows = OwnerExpense::whereBetween('expense_date', [$from->toDateString(), $from->endOfMonth()->toDateString()])
+                        ->when($property, fn ($q) => $q->forProperty($property))->orderBy('expense_date')->get()
+                        ->map(fn (OwnerExpense $e) => $e->only(['id', 'hostaway_expense_id', 'hostaway_listing_id', 'property_id', 'concept', 'category', 'amount', 'source', 'excluded', 'excluded_reason', 'hidden_in_hostaway'])
+                            + ['date' => $e->expense_date->format('Y-m-d'), 'resolved_property_id' => $e->resolvedProperty()?->id]);
+
+                    return Result::ok(['expenses' => $rows], $rows->count().' owner expenses and extras.');
+                }),
+
+            Tool::make('pull_owner_expenses', 'Read every expense and extra from Hostaway "Expenses & Extras" and store new or changed ones.')
+                ->scope('write:finance')->can('manage-statements')->covers('OwnerExpenseController@pull')
+                ->handle(fn () => Result::ok(app(OwnerExpenseService::class)->pull(), 'Hostaway expenses pulled.')),
+
+            Tool::make('add_owner_expense', 'Add an owner expense (deducted) or extra (added) that is not in Hostaway, for a property statement.')
+                ->scope('write:finance')->can('manage-statements')->confirm()->covers('OwnerExpenseController@store')
+                ->args(['property_id!' => S::int(), 'expense_date!' => S::date(), 'kind!' => S::string('expense or extra', 10), 'amount!' => S::money(), 'concept!' => S::string('', 255), 'category' => S::string('', 100)])
+                ->handle(fn (array $a, Call $call) => Result::ok(app(OwnerExpenseService::class)->create($a, $call->user), 'Added to the owner statement.')),
+
+            Tool::make('exclude_owner_expense', 'Keep an owner expense off the statements (exclude=true, reason required) or put it back (exclude=false).')
+                ->scope('write:finance')->can('manage-statements')->confirm()->covers('OwnerExpenseController@exclude')
+                ->args(['expense_id!' => S::int(), 'exclude!' => S::bool(), 'reason' => S::string('', 255)])
+                ->handle(fn (array $a, Call $call) => Result::ok(app(OwnerExpenseService::class)->exclude(OwnerExpense::findOrFail($a['expense_id']), (bool) $a['exclude'], $a['reason'] ?? null, $call->user), 'Updated.')),
+
+            Tool::make('assign_owner_expense', 'Put an owner expense on a property (when Hostaway has no or the wrong listing); leave property_id out to go back to the listing.')
+                ->scope('write:finance')->can('manage-statements')->covers('OwnerExpenseController@assign')
+                ->args(['expense_id!' => S::int(), 'property_id' => S::int()])
+                ->handle(fn (array $a) => Result::ok(app(OwnerExpenseService::class)->assign(OwnerExpense::findOrFail($a['expense_id']), isset($a['property_id']) ? Property::findOrFail($a['property_id']) : null), 'Assigned.')),
 
             Tool::make('landlord_balance', 'What Gala holds for a landlord now and what can be paid out (expected deductions held back).')
                 ->covers('PayoutController@create')

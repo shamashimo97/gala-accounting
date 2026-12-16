@@ -33,10 +33,13 @@
 <div class="rule"></div>
 <div><strong>{{ $s['property']['name'] }}</strong></div>
 <div>{{ $s['landlord']['legal_name'] }} ({{ $s['landlord']['code'] }})@if ($s['landlord']['vat_registered']) · TRN {{ $s['landlord']['trn'] }}@endif @if ($s['fee_agreement']) · {{ $s['fee_agreement'] }}@endif</div>
-<div class="small">All amounts in AED. Every stay that touches the month is listed; a stay that crosses the month end is shared pro rata by night, and the nights after the month are shown under "Still to come". Cleaning fees are retained by Gala Guests and government fees are paid to DTCM; neither forms part of the owner share.</div>
+<div class="small">All amounts in AED. Every stay that touches the month is listed; a stay that crosses the month end is shared pro rata by night, and the nights after the month are shown under "Still to come". Cleaning fees are retained by Gala Guests and government fees are paid to DTCM; neither forms part of the owner share. Expenses are deducted and extras added to give the net to owner.</div>
 
 <h2>Reservations</h2>
 @include('property-statements._body', ['s' => $s, 'links' => false])
+
+<h2>Expenses and extras</h2>
+@include('property-statements._expenses', ['s' => $s])
 
 <h2>Summary</h2>
 <div class="half">@include('property-statements._summary', ['s' => $s])</div>

@@ -15,6 +15,9 @@ trait FakesHostaway
     /** @var array<int, array<string, mixed>> keyed by reservation id */
     protected array $remote = [];
 
+    /** @var list<array<string, mixed>> Hostaway "Expenses & Extras" */
+    protected array $hostawayExpenses = [];
+
     protected int $tokenRequests = 0;
 
     /** Like the live account: the list endpoint returns an empty financeField; the single endpoint has it. */
@@ -52,6 +55,10 @@ trait FakesHostaway
 
             if (str_ends_with($path, '/listings')) {
                 return $this->page($this->listings, $query);
+            }
+
+            if (str_ends_with($path, '/expenses')) {
+                return $this->page($this->hostawayExpenses, $query);
             }
 
             if (str_ends_with($path, '/reservations')) {

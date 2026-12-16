@@ -8,8 +8,9 @@
     @if ((float) $s['totals']['vat'] !== 0.0)<tr><td>Guest VAT</td><td class="num text-right tabular-nums">{{ Money::format($s['totals']['vat']) }}</td></tr>@endif
     <tr><td>Less OTA charges</td><td class="num text-right tabular-nums">{{ Money::format(-(float) $s['totals']['ota_charges']) }}</td></tr>
     <tr><td>Less management fee</td><td class="num text-right tabular-nums">{{ Money::format(-(float) $s['totals']['management_fee']) }}</td></tr>
-    <tr><td>Property expenses</td><td class="num text-right tabular-nums">{{ Money::format(0) }}</td></tr>
-    <tr class="total font-semibold"><td>Owner share earned in {{ $s['period_label'] }}</td><td class="num text-right tabular-nums">{{ Money::format($s['totals']['owner_share']) }}</td></tr>
+    <tr class="font-semibold"><td>Owner share earned in {{ $s['period_label'] }}</td><td class="num text-right tabular-nums">{{ Money::format($s['totals']['owner_share']) }}</td></tr>
+    <tr><td>Expenses and extras ({{ count($s['expenses'] ?? []) }})</td><td class="num text-right tabular-nums">{{ Money::format($s['expenses_total'] ?? 0) }}</td></tr>
+    <tr class="total font-semibold"><td>Net to owner for {{ $s['period_label'] }}</td><td class="num text-right tabular-nums">{{ Money::format($s['net_to_owner'] ?? $s['totals']['owner_share']) }}</td></tr>
     <tr><td>Still to come from existing bookings ({{ $s['future_totals']['nights'] }} nights)</td><td class="num text-right tabular-nums">{{ Money::format($s['future_totals']['owner_share']) }}</td></tr>
     </tbody>
 </table>

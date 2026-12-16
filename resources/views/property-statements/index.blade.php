@@ -23,7 +23,7 @@
 
     <div class="card overflow-x-auto">
         <table class="table">
-            <thead><tr><th>Property</th><th>Owner</th><th class="text-right">Reservations</th><th class="text-right">Nights</th><th class="text-right">Revenue</th><th class="text-right">Mgmt fee</th><th class="text-right">Owner share</th><th class="text-right">Still to come</th><th>Hostaway check</th><th>Statement</th></tr></thead>
+            <thead><tr><th>Property</th><th>Owner</th><th class="text-right">Reservations</th><th class="text-right">Nights</th><th class="text-right">Revenue</th><th class="text-right">Mgmt fee</th><th class="text-right">Owner share</th><th class="text-right">Expenses</th><th class="text-right">Net to owner</th><th class="text-right">Still to come</th><th>Hostaway check</th><th>Statement</th></tr></thead>
             <tbody>
             @forelse ($rows as $row)
                 @php $st = $row['statement']; @endphp
@@ -34,7 +34,9 @@
                     <td class="text-right tabular-nums">{{ $row['kpis']['nights_sold'] }}</td>
                     <td class="text-right tabular-nums">{{ Money::format($row['totals']['revenue']) }}</td>
                     <td class="text-right tabular-nums">{{ Money::format($row['totals']['management_fee']) }}</td>
-                    <td class="text-right font-medium tabular-nums">{{ Money::format($row['totals']['owner_share']) }}</td>
+                    <td class="text-right tabular-nums">{{ Money::format($row['totals']['owner_share']) }}</td>
+                    <td class="text-right tabular-nums">{{ Money::format($row['expenses_total']) }}</td>
+                    <td class="text-right font-medium tabular-nums">{{ Money::format($row['net_to_owner']) }}</td>
                     <td class="text-right tabular-nums">{{ Money::format($row['future']['owner_share']) }}</td>
                     <td class="text-sm">
                         @if (! $st?->reconciled_at)<span class="text-slate-400">Not run</span>
@@ -45,7 +47,7 @@
                     <td><x-statement-status :status="$st?->status" :active="$row['kpis']['reservations'] > 0" /></td>
                 </tr>
             @empty
-                <tr><td colspan="10" class="text-slate-500">No properties for this month.</td></tr>
+                <tr><td colspan="12" class="text-slate-500">No properties for this month.</td></tr>
             @endforelse
             </tbody>
         </table>
