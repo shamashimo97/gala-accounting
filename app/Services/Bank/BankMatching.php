@@ -232,7 +232,7 @@ class BankMatching
     public function candidates(BankLine $line): Collection
     {
         return ExpectedMovement::open()->where('direction', Money::fils($line->amount) > 0 ? 'in' : 'out')
-            ->whereIn('account_type', ['any', $line->account->holdsClientMoney() ? BankAccount::CLIENT_MONEY : BankAccount::OPERATING])
+            ->whereIn('account_type', $line->account->expectedTypes())
             ->orderBy('expected_date')->get();
     }
 
@@ -394,7 +394,7 @@ class BankMatching
             throw ValidationException::withMessages(['line' => "\"{$m->description}\" is money ".($m->direction === 'in' ? 'in' : 'out').', the bank line is the other way.']);
         }
         // [RULE] Client money and Gala's own money never cross.
-        if ($m->account_type !== 'any' && ($m->account_type === BankAccount::CLIENT_MONEY) !== $account->holdsClientMoney()) {
+        if (! in_array($m->account_type, $account->expectedTypes(), true)) {
             throw ValidationException::withMessages(['line' => $account->holdsClientMoney()
                 ? "{$account->name} is a client money account: it only takes landlord-money movements. \"{$m->description}\" is Gala Guests' own."
                 : "{$account->name} is not a client money account. \"{$m->description}\" is landlords' money and belongs on the client money account."]);
@@ -562,7 +562,7 @@ class BankMatching
             throw ValidationException::withMessages(['line' => 'Choose a ledger account for this line (not a bank account and not Client Money).']);
         }
         // [RULE] Gala's own costs and income do not go through a client money account.
-        if ($account->holdsClientMoney() && $category === 'other') {
+        if ($account->holdsClientMoney() && ! $account->isMixed() && $category === 'other') {
             throw ValidationException::withMessages(['line' => "{$account->name} is a client money account: it only takes landlord-money movements. Record this on the operating account, as a transfer, or park it in suspense until the money is moved back."]);
         }
         if ($target->dimension === 'channel' && empty($e['channel_id'])) {

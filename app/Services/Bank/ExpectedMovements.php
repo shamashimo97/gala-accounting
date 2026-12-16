@@ -223,9 +223,17 @@ class ExpectedMovements
         return $recorded->merge($owed);
     }
 
-    /** Gala's own fees and the VAT on them leave the client money account for the operating account once a month. */
+    /**
+     * Gala's own fees and the VAT on them leave the client money account for the operating account once a month.
+     * With one combined account (no separate client money and operating accounts) the fees never move, so nothing is expected.
+     */
     private function feeTransfers(): Collection
     {
+        $active = BankAccount::where('active', true)->pluck('type');
+        if (! $active->contains(BankAccount::CLIENT_MONEY) || ! $active->contains(BankAccount::OPERATING)) {
+            return collect();
+        }
+
         $accounts = Account::where('book', Account::GALA)->whereIn('code', ['4000', '4100', '2200', '2210'])->pluck('id');
         $thisMonth = Dubai::today()->format('Y-m');
 

@@ -118,7 +118,7 @@ class BankCycles
             return $cycle;
         }
 
-        if ($cycle->uploaded_at === null) {
+        if ($cycle->uploaded_at === null && ! $cycle->account->recordedByHand()) {
             $waiting = StatementImport::where('bank_account_id', $cycle->bank_account_id)->where('status', 'preview')
                 ->whereDate('from_date', '<=', $cycle->to_date->toDateString())->whereDate('to_date', '>=', $cycle->from_date->toDateString())->exists();
             $status = $waiting ? BankCycle::UPLOADED : BankCycle::AWAITING;
@@ -164,8 +164,12 @@ class BankCycles
             $checks[] = compact('key', 'label', 'ok', 'detail');
         };
 
-        $add('uploaded', 'Statement uploaded', $cycle->uploaded_at !== null,
-            $cycle->uploaded_at ? 'Uploaded '.Dubai::format($cycle->uploaded_at) : 'No statement has been uploaded for this cycle.');
+        $byHand = $account->recordedByHand();
+        $add('uploaded', 'Statement uploaded', $byHand || $cycle->uploaded_at !== null, match (true) {
+            $byHand => 'Cash and crypto have no statement: every movement is recorded by hand.',
+            $cycle->uploaded_at !== null => 'Uploaded '.Dubai::format($cycle->uploaded_at),
+            default => 'No statement has been uploaded for this cycle.',
+        });
 
         $add('previous', 'Previous cycle locked', $previous === null || $previous->isLocked(),
             $previous === null ? 'This is the account\'s first cycle.' : ($previous->isLocked() ? "{$previous->label()} is locked." : "{$previous->label()} has to be locked first."));
@@ -177,9 +181,9 @@ class BankCycles
                 : "Statement {$ccy} ".Money::format(Money::decimal($statementOpening)).", carried forward {$ccy} ".Money::format(Money::decimal($opening)).'.');
 
         $statementClosing = $cycle->statement_closing === null ? null : Money::fils($cycle->statement_closing);
-        $add('closing', 'Closing balance = statement closing balance', $statementClosing !== null && $statementClosing === $closing,
+        $add('closing', 'Closing balance = statement closing balance', ($byHand && $statementClosing === null) || $statementClosing === $closing,
             $statementClosing === null
-                ? 'The statement closing balance is not known. Enter it on the cycle.'
+                ? ($byHand ? "The records add up to {$ccy} ".Money::format(Money::decimal($closing)).'. Enter the counted balance on the cycle to check it.' : 'The statement closing balance is not known. Enter it on the cycle.')
                 : "Statement {$ccy} ".Money::format(Money::decimal($statementClosing)).", lines add up to {$ccy} ".Money::format(Money::decimal($closing)).'.');
 
         $open = ($counts['unmatched'] ?? 0) + ($counts['suggested'] ?? 0);
@@ -361,7 +365,7 @@ class BankCycles
 
         return BankCycle::with('account')->whereNull('uploaded_at')->where('status', '!=', BankCycle::LOCKED)
             ->whereDate('to_date', '<=', $today->toDateString())
-            ->whereHas('account', fn ($q) => $q->where('active', true))
+            ->whereHas('account', fn ($q) => $q->where('active', true)->whereNotIn('type', [BankAccount::CASH, BankAccount::CRYPTO]))
             ->orderBy('to_date')->get()
             ->each(function (BankCycle $cycle) use ($today, $grace) {
                 $cycle->days_late = (int) CarbonImmutable::parse($cycle->to_date->toDateString())->diffInDays(CarbonImmutable::parse($today->toDateString()));

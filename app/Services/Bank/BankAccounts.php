@@ -96,7 +96,7 @@ class BankAccounts
     {
         $taken = BankAccount::pluck('account_id')->all();
         $preferred = match ($type) {
-            BankAccount::CLIENT_MONEY => Account::BANK_CLIENT,
+            BankAccount::CLIENT_MONEY, BankAccount::COMBINED => Account::BANK_CLIENT,
             BankAccount::OPERATING => Account::BANK_OPERATING,
             default => null,
         };
@@ -110,7 +110,7 @@ class BankAccounts
 
         for ($code = 1020; $code < 1100; $code += 10) {
             if (! Account::where('book', Account::GALA)->where('code', (string) $code)->exists()) {
-                return Account::create(['book' => Account::GALA, 'code' => (string) $code, 'name' => mb_substr("Bank – {$name}", 0, 100), 'type' => 'asset', 'dimension' => null, 'system' => true]);
+                return Account::create(['book' => Account::GALA, 'code' => (string) $code, 'name' => mb_substr(in_array($type, [BankAccount::CASH, BankAccount::CRYPTO], true) ? $name : "Bank – {$name}", 0, 100), 'type' => 'asset', 'dimension' => null, 'system' => true]);
             }
         }
 

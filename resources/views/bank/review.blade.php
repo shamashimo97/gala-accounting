@@ -82,7 +82,7 @@
                 <div class="card p-5">
                     <div class="flex items-start justify-between gap-4">
                         <div class="min-w-0">
-                            <div class="text-xs font-medium tracking-wide text-slate-500 uppercase">{{ $line->account->name }} · {{ $line->cycle?->label() }} · {{ $line->account->holdsClientMoney() ? 'Client money' : 'Gala Guests\' own money' }}</div>
+                            <div class="text-xs font-medium tracking-wide text-slate-500 uppercase">{{ $line->account->name }} · {{ $line->cycle?->label() }} · {{ $line->account->isMixed() ? 'Client money and Gala Guests\' own' : ($line->account->holdsClientMoney() ? 'Client money' : 'Gala Guests\' own money') }}</div>
                             <div class="mt-1 text-base font-semibold text-slate-900">{{ $line->description ?: 'Bank line' }}</div>
                             <div class="mt-1 text-sm text-slate-600">Booked {{ $line->booked_on->format('d M Y') }}@if ($line->value_date && ! $line->value_date->equalTo($line->booked_on)) · value date {{ $line->value_date->format('d M Y') }}@endif
                                 @if ($line->reference) · reference <span class="font-mono text-xs">{{ $line->reference }}</span>@endif</div>
@@ -165,7 +165,7 @@
                                             <td class="text-right"><input class="input take w-28 py-1 text-right tabular-nums" name="amount[{{ $m->id }}]" value="{{ Money::decimal($take) }}" inputmode="decimal" aria-label="Amount to match"></td>
                                         </tr>
                                     @empty
-                                        <tr><td colspan="5" class="text-slate-500">Nothing open is expected {{ $line->amount < 0 ? 'out of' : 'into' }} a {{ $line->account->holdsClientMoney() ? 'client money' : 'non-client' }} account{{ $search ? ' that matches the search' : '' }}. Explain the line below.</td></tr>
+                                        <tr><td colspan="5" class="text-slate-500">Nothing open is expected {{ $line->amount < 0 ? 'out of' : 'into' }} {{ $line->account->isMixed() ? 'this' : 'a '.($line->account->holdsClientMoney() ? 'client money' : 'non-client') }} account{{ $search ? ' that matches the search' : '' }}. Explain the line below.</td></tr>
                                     @endforelse
                                     </tbody>
                                 </table>

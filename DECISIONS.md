@@ -948,6 +948,27 @@ E-invoicing readiness (Control → E-invoicing, `/einvoicing`):
     has been checked against the published mandatory-field list, not the schematron. The ASP's validator is
     the final check.
 
+## One bank account, cash and crypto (2026-12-16)
+
+Confirmed by Mazen: account 8981 is Gala Guests' only bank account, and some guests pay in cash or crypto.
+This replaces item 1 of the bank module decisions (separate client money and operating accounts) for Gala Guests.
+
+1. **Combined account type.** "Client money and Gala Guests' own (one account)" uses ledger account 1000. It
+   settles every expected movement (channel payouts, landlord payouts, supplier bills, VAT, government fees) and
+   takes company costs and other explanations. The client money liability (2000) still shows, per landlord, what
+   of the balance belongs to landlords; the rest is Gala's own.
+2. **No monthly fee transfer is expected** unless there is both a dedicated client money account and an operating
+   account: with one account the fees never move.
+3. **Cash in hand and Crypto wallet** are account types with no statement. Each movement is recorded by hand
+   (date, signed AED amount, description, optional receipt; a written record is kept when there is no receipt) as
+   one line, which is then matched or explained like a bank line. Their cycles do not wait for a statement and
+   never count as overdue; a counted balance can be entered on a cycle to check it. They take landlords' money
+   and Gala's own, like the combined account. Each gets its own ledger account from 1020 up.
+4. **A booking paid in cash or crypto** is recorded and matched to its expected payout in one step from Missing
+   money ("Paid in cash or crypto"), so it no longer shows as missing. Until then it is flagged as not having
+   reached the bank or been recorded as cash or crypto: Hostaway does not tell us how a guest paid.
+5. ⚠ **Crypto is recorded at its AED value on the day received.** Gains or losses on holding or converting
+   crypto are not tracked here; when crypto is converted, record the AED that arrives and explain the difference.
 ## Queued specs (received 2026-12-11)
 
 | Spec | File | Applies to |

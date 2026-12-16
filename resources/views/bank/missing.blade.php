@@ -28,6 +28,18 @@
                     <td class="text-right font-semibold tabular-nums text-red-700">{{ Money::format($m->outstanding) }}</td>
                     <td class="text-right">
                         @can('manage-bank')
+                            @if ($handAccounts->isNotEmpty())
+                                <details class="mb-1 text-left"><summary class="cursor-pointer text-brand-600">Paid in cash or crypto</summary>
+                                    <form method="POST" action="{{ route('bank.expected.by-hand', $m) }}" enctype="multipart/form-data" class="mt-2 w-64 space-y-2">@csrf
+                                        <select class="input" name="bank_account_id">@foreach ($handAccounts as $a)<option value="{{ $a->id }}">{{ $a->name }}</option>@endforeach</select>
+                                        <input class="input" type="date" name="date" value="{{ \App\Support\Dubai::today()->toDateString() }}" required>
+                                        <input class="input" name="amount" value="{{ Money::decimal(Money::fils($m->expected_net) - Money::fils($m->matched_amount)) }}" required>
+                                        <input class="input" name="note" placeholder="Note (optional)">
+                                        <input class="input" type="file" name="receipt">
+                                        <p class="help">Recorded on that account and matched to this booking. It stops showing as missing.</p>
+                                        <button class="btn btn-primary">Record and match</button>
+                                    </form></details>
+                            @endif
                             <details class="text-left"><summary class="cursor-pointer text-brand-600">Write off</summary>
                                 <form method="POST" action="{{ route('bank.expected.write-off', $m) }}" class="mt-2 w-64 space-y-2">@csrf
                                     <input class="input" name="reason" placeholder="Why it will not be received" required>

@@ -20,6 +20,7 @@ use App\Services\Bank\BankMatching;
 use App\Services\Bank\BankReports;
 use App\Services\Bank\BankStatements;
 use App\Services\Bank\ExpectedMovements;
+use App\Services\Bank\HandRecords;
 use App\Support\Dubai;
 use App\Support\Money;
 use Illuminate\Http\RedirectResponse;
@@ -268,7 +269,7 @@ class BankController extends Controller
             'landlords' => Landlord::orderBy('code')->get()->mapWithKeys(fn (Landlord $l) => [$l->id => $l->code.' '.$l->legal_name]),
             'channels' => Channel::orderBy('sort')->pluck('name', 'id'),
             'explanations' => collect(BankLineMatch::EXPLANATIONS)->when(! $line->account->holdsClientMoney(), fn ($c) => $c->except('owner_contribution'))
-                ->when($line->account->holdsClientMoney(), fn ($c) => $c->except('other'))->all(),
+                ->when($line->account->holdsClientMoney() && ! $line->account->isMixed(), fn ($c) => $c->except('other'))->all(),
         ];
     }
 
@@ -408,10 +409,29 @@ class BankController extends Controller
         $rows = $this->reports->missingMoney();
 
         return view('bank.missing', [
-            'rows' => $rows, 'ageing' => $this->reports->otaAgeing(),
+            'rows' => $rows, 'handAccounts' => BankAccount::where('active', true)->whereIn('type', [BankAccount::CASH, BankAccount::CRYPTO])->orderBy('id')->get(), 'ageing' => $this->reports->otaAgeing(),
             'total' => Money::decimal($rows->sum(fn ($m) => Money::fils($m->outstanding))),
             'late' => ExpectedMovement::open()->where('direction', 'in')->where('status', ExpectedMovement::DUE)->with('channel')->orderBy('expected_date')->get(),
         ]);
+    }
+
+    /** Cash or crypto: one movement recorded by hand, then matched like a bank line. */
+    public function recordByHand(Request $request, BankAccount $account, HandRecords $records): RedirectResponse
+    {
+        $line = $records->record($account, $request->only(['date', 'amount', 'description', 'reference']) + ['receipt' => $request->file('receipt')], $request->user());
+        $this->matching->suggestForAccount($account);
+
+        return redirect()->route('bank.review', ['account' => $account->id, 'line' => $line->id])->with('status', "Recorded on {$account->name}. Match or explain it below.");
+    }
+
+    /** Money that was expected in the bank was paid in cash or crypto: recorded and matched in one step. */
+    public function settleByHand(Request $request, ExpectedMovement $movement, HandRecords $records): RedirectResponse
+    {
+        $request->validate(['bank_account_id' => ['required', Rule::exists('bank_accounts', 'id')->whereIn('type', [BankAccount::CASH, BankAccount::CRYPTO])]]);
+        $account = BankAccount::findOrFail($request->integer('bank_account_id'));
+        $records->settle($movement, $account, $request->only(['date', 'amount', 'note', 'reference']) + ['receipt' => $request->file('receipt')], $request->user());
+
+        return back()->with('status', "Recorded on {$account->name} and matched: {$movement->description}.");
     }
 
     public function writeOff(Request $request, ExpectedMovement $movement): RedirectResponse

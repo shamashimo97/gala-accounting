@@ -345,10 +345,10 @@ class ReconciliationRunner
         foreach (ExpectedMovement::where('status', ExpectedMovement::OVERDUE)->with(['reservation', 'channel'])->get() as $m) {
             if ($m->direction === 'in') {
                 $this->flag('bank', 'missing_money', Discrepancy::MEDIUM,
-                    sprintf('%s of %s expected on %s has not reached the bank.', $m->description, Money::decimal(Money::fils($m->bankAmount()) - Money::fils($m->matched_amount)), $m->expected_date->format('d M Y')),
+                    sprintf('%s of %s expected on %s has not reached the bank and has not been recorded as cash or crypto.', $m->description, Money::decimal(Money::fils($m->bankAmount()) - Money::fils($m->matched_amount)), $m->expected_date->format('d M Y')),
                     ['reservation' => $m->reservation, 'subject' => "expected:{$m->id}", 'landlord_id' => $m->landlord_id, 'period' => $m->expected_date->format('Y-m'), 'link' => route('bank.missing', [], false)]);
             } elseif ($m->source === 'owner_payout' && $m->journal_entry_id
-                && BankLine::whereNotNull('bank_account_id')->whereDate('booked_on', '>=', $m->expected_date->toDateString())->whereHas('account', fn ($q) => $q->where('type', BankAccount::CLIENT_MONEY))->exists()) {
+                && BankLine::whereNotNull('bank_account_id')->whereDate('booked_on', '>=', $m->expected_date->toDateString())->whereHas('account', fn ($q) => $q->whereIn('type', [BankAccount::CLIENT_MONEY, BankAccount::COMBINED]))->exists()) {
                 $this->flag('bank', 'payout_not_in_bank', Discrepancy::HIGH,
                     "{$m->description}, recorded on {$m->expected_date->format('d M Y')}, is not on the bank statement.",
                     ['subject' => "expected:{$m->id}", 'landlord_id' => $m->landlord_id, 'period' => $m->expected_date->format('Y-m'), 'link' => route('bank.expected', [], false)]);

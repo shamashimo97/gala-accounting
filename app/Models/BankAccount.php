@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use LogicException;
 
-/** One of Gala Guests' bank accounts. Client money and Gala's own money are kept in separate accounts. */
+/** One of Gala Guests' bank accounts, or the cash and crypto it receives outside a bank. */
 class BankAccount extends Model
 {
     use Auditable;
@@ -17,7 +17,18 @@ class BankAccount extends Model
 
     public const CLIENT_MONEY = 'client_money';
 
-    public const TYPES = ['operating' => 'Operating', 'client_money' => 'Client money', 'card' => 'Card', 'other' => 'Other'];
+    /** One bank account that holds landlords' money and Gala Guests' own together (Gala Guests has only one). */
+    public const COMBINED = 'combined';
+
+    /** Money that never reaches a bank: guests who pay in cash or crypto. Recorded by hand, no statement. */
+    public const CASH = 'cash';
+
+    public const CRYPTO = 'crypto';
+
+    public const TYPES = [
+        'combined' => 'Client money and Gala Guests\' own (one account)', 'client_money' => 'Client money', 'operating' => 'Operating',
+        'cash' => 'Cash in hand', 'crypto' => 'Crypto wallet', 'card' => 'Card', 'other' => 'Other',
+    ];
 
     protected $guarded = [];
 
@@ -62,10 +73,35 @@ class BankAccount extends Model
         return $iban === '' ? 'No IBAN' : '•••• '.substr($iban, -4);
     }
 
-    /** Money that belongs to landlords may only move through a client money account, Gala's own through the others. */
+    /**
+     * Money that belongs to landlords may only move through an account that holds client money. A dedicated client
+     * money account takes nothing else; a combined account, cash and crypto take landlords' money and Gala's own.
+     */
     public function holdsClientMoney(): bool
     {
-        return $this->type === self::CLIENT_MONEY;
+        return in_array($this->type, [self::CLIENT_MONEY, self::COMBINED, self::CASH, self::CRYPTO], true);
+    }
+
+    /** Takes both landlords' money and Gala Guests' own, so no segregation rule applies inside it. */
+    public function isMixed(): bool
+    {
+        return in_array($this->type, [self::COMBINED, self::CASH, self::CRYPTO], true);
+    }
+
+    /** Cash and crypto: there is no statement, every movement is recorded by a person. */
+    public function recordedByHand(): bool
+    {
+        return in_array($this->type, [self::CASH, self::CRYPTO], true);
+    }
+
+    /** @return list<string> the expected movements (by account_type) this account can settle */
+    public function expectedTypes(): array
+    {
+        return match (true) {
+            $this->isMixed() => ['any', self::CLIENT_MONEY, self::OPERATING],
+            $this->holdsClientMoney() => ['any', self::CLIENT_MONEY],
+            default => ['any', self::OPERATING],
+        };
     }
 
     public function glCode(): string

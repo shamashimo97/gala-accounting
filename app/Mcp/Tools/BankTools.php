@@ -22,6 +22,7 @@ use App\Services\Bank\BankMatching;
 use App\Services\Bank\BankReports;
 use App\Services\Bank\BankStatements;
 use App\Services\Bank\ExpectedMovements;
+use App\Services\Bank\HandRecords;
 use App\Support\Dubai;
 use App\Support\Money;
 use Illuminate\Support\Facades\Storage;
@@ -308,6 +309,28 @@ final class BankTools
                     $m = app(ExpectedMovements::class)->writeOff(ExpectedMovement::findOrFail($a['expected_id']), $a['reason'], $call->user);
 
                     return Result::ok($m, "Written off: {$m->description}.");
+                }),
+
+            Tool::make('record_cash_movement', 'Record one cash or crypto movement by hand (there is no statement). Money in is positive, money out negative. It is then matched or explained like a bank line.')
+                ->scope('write:finance')->can('manage-bank')->covers('BankController@recordByHand')
+                ->args(['account_id!' => S::int('A cash or crypto account'), 'date!' => S::date(), 'amount!' => S::string('Signed AED amount, e.g. "1500.00" or "-80.00"', 15),
+                    'description!' => S::string('', 255), 'reference' => S::string('', 100)])
+                ->handle(function (array $a, Call $call) {
+                    $account = BankAccount::findOrFail($a['account_id']);
+                    $line = app(HandRecords::class)->record($account, $a, $call->user);
+                    app(BankMatching::class)->suggestForAccount($account);
+
+                    return Result::ok($line->fresh(), "Recorded on {$account->name}.");
+                }),
+
+            Tool::make('settle_expected_by_hand', 'A booking (or payout) expected in the bank was paid in cash or crypto: record it on that account and match it in one step. Amount defaults to what is still open.')
+                ->scope('write:finance')->can('manage-bank')->covers('BankController@settleByHand')
+                ->args(['expected_id!' => S::int(), 'account_id!' => S::int('A cash or crypto account'), 'date!' => S::date(), 'amount' => S::money(), 'note' => S::string('', 120), 'reference' => S::string('', 100)])
+                ->handle(function (array $a, Call $call) {
+                    $m = ExpectedMovement::findOrFail($a['expected_id']);
+                    $line = app(HandRecords::class)->settle($m, BankAccount::findOrFail($a['account_id']), $a, $call->user);
+
+                    return Result::ok($line, "Recorded and matched: {$m->description}.");
                 }),
 
             Tool::make('list_match_rules', 'Learned narrative rules ("CHGS" means bank charges, "DEWA" means utilities), with how often each was used.')

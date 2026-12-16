@@ -46,6 +46,21 @@
                     </span>
                 @endif
             </div>
+            @if ($account->recordedByHand())
+                @can('manage-bank')
+                    <details class="border-b border-slate-200 px-5 py-3">
+                        <summary class="cursor-pointer text-sm font-medium text-brand-600">Record a {{ $account->type === 'crypto' ? 'crypto' : 'cash' }} movement</summary>
+                        <form method="POST" action="{{ route('bank.accounts.records', $account) }}" enctype="multipart/form-data" class="mt-3 grid gap-3 sm:grid-cols-6">@csrf
+                            <x-field name="date" type="date" label="Date" :value="\App\Support\Dubai::today()->toDateString()" required />
+                            <x-field name="amount" label="Amount (AED, minus for money out)" placeholder="1500.00" required />
+                            <div class="sm:col-span-2"><x-field name="description" label="What it is" placeholder="Guest paid cash, booking 123456" required /></div>
+                            <x-field name="reference" label="Reference" />
+                            <x-field name="receipt" type="file" label="Receipt (optional)" />
+                            <div class="sm:col-span-6"><p class="help">A guest payment for a booking that was expected in the bank is easier from Missing money: it is recorded and matched in one step. Anything else is matched or explained next, like a bank line.</p><button class="btn btn-primary mt-2">Record</button></div>
+                        </form>
+                    </details>
+                @endcan
+            @endif
             <table class="table">
                 <thead><tr><th>Cycle</th><th>Dates</th><th>Status</th><th class="text-right">Opening</th><th class="text-right">Closing</th><th class="text-right">Lines</th><th class="text-right">To confirm</th><th class="text-right">Unmatched</th><th></th></tr></thead>
                 <tbody>
