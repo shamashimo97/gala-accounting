@@ -51,6 +51,8 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('override-payouts', fn (User $user) => $user->hasRole(Role::SuperAdmin));
         Gate::define('post-journals', fn (User $user) => $user->hasRole(Role::SuperAdmin, Role::Accountant));
         Gate::define('issue-documents', fn (User $user) => $user->hasRole(Role::SuperAdmin, Role::Accountant));
+        Gate::define('view-financials', fn (User $user) => $user->hasRole(Role::SuperAdmin, Role::Accountant, Role::ReadOnly));
+        Gate::define('view-insights', fn (User $user) => $user->hasRole(Role::SuperAdmin));
         Gate::define('manage-users', fn (User $user) => $user->hasRole(Role::SuperAdmin));
         Gate::define('manage-settings', fn (User $user) => $user->hasRole(Role::SuperAdmin));
         Gate::define('answer-accountant-questions', fn (User $user) => $user->hasRole(Role::SuperAdmin, Role::Accountant));

@@ -3,6 +3,7 @@
     // [label, route, ability, pattern that marks it active]; null label = group heading
     $nav = [
         ['Dashboard', 'dashboard', null, 'dashboard'],
+        ['Company insights', 'insights.index', 'view-insights', 'insights.*'],
         [null, 'Master data', null, null],
         ['Landlords', 'landlords.index', null, 'landlords.*'],
         ['Properties', 'properties.index', null, 'properties.*'],
@@ -36,10 +37,12 @@
         [null, 'Control', null, null],
         ['Reconciliation', 'reconciliation.index', null, 'reconciliation.*'],
         ['VAT', 'vat.index', null, 'vat.*'],
+        ['E-invoicing', 'einvoicing.index', 'view-financials', 'einvoicing.*'],
         ['Audit pack', 'audit-pack.form', 'export-audit-pack', 'audit-pack.*'],
         [null, 'Ledgers', null, null],
         ['Ledgers', 'ledger.index', null, ['ledger.index', 'ledger.landlord', 'ledger.account']],
         ['Journals', 'ledger.journals', null, ['ledger.journals', 'ledger.entry', 'ledger.create']],
+        ['Financial statements', 'financials.index', 'view-financials', 'financials.*'],
         ['Trial balance', 'ledger.trial-balance', null, 'ledger.trial-balance'],
         ['Period locks', 'period-locks.index', null, 'period-locks.*'],
         [null, 'System', null, null],

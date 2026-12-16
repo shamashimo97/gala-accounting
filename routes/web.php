@@ -19,7 +19,10 @@ use App\Http\Controllers\HostawayWebhookController;
 use App\Http\Controllers\ImportController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\LandlordController;
+use App\Http\Controllers\FinancialStatementController;
+use App\Http\Controllers\InsightsController;
 use App\Http\Controllers\LedgerController;
+use App\Http\Controllers\EInvoicingController;
 use App\Http\Controllers\ListingController;
 use App\Http\Controllers\McpActivityController;
 use App\Http\Controllers\OwnerExpenseController;
@@ -218,6 +221,13 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/ledger/trial-balance', [LedgerController::class, 'trialBalance'])->name('ledger.trial-balance');
         Route::get('/ledger/accounts/{account}', [LedgerController::class, 'account'])->name('ledger.account');
         Route::get('/ledger/landlords/{landlord}', [LedgerController::class, 'landlord'])->name('ledger.landlord');
+        Route::get('/financials', [FinancialStatementController::class, 'index'])->middleware('can:view-financials')->name('financials.index');
+        Route::get('/insights', [InsightsController::class, 'index'])->middleware('can:view-insights')->name('insights.index');
+        Route::middleware('can:view-financials')->group(function () {
+            Route::get('/einvoicing', [EInvoicingController::class, 'index'])->name('einvoicing.index');
+            Route::get('/einvoicing/documents/{document}/xml', [EInvoicingController::class, 'xml'])->name('einvoicing.xml');
+        });
+        Route::post('/einvoicing/documents/{document}/submit', [EInvoicingController::class, 'submit'])->middleware('can:issue-documents')->name('einvoicing.submit');
         // Company expenses and suppliers
         Route::get('/suppliers', [SupplierController::class, 'index'])->name('suppliers.index');
         Route::get('/expenses', [ExpenseController::class, 'index'])->name('expenses.index');

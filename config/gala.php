@@ -10,6 +10,9 @@ return [
 
     'invitation_expiry_days' => 7,
 
+    // Financial statements: month the financial year starts (1 = January).
+    'financial_year_start_month' => (int) env('GALA_FY_START_MONTH', 1),
+
     /*
     | Two-factor authentication. Off by default: everyone signs in with email
     | and password, and anyone may still turn 2FA on for their own account on
