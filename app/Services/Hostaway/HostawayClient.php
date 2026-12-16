@@ -68,6 +68,31 @@ class HostawayClient
         }
     }
 
+    /**
+     * One listing's reservations whose stay touches the window: check-in on or before $to and check-out on
+     * or after $from. Cancelled bookings are included. Used to re-pull a property before its monthly statement.
+     *
+     * @return Generator<int, array<string, mixed>>
+     */
+    public function reservationsForListing(int $listingId, string $from, string $to): Generator
+    {
+        $rows = $this->paginate('reservations', [
+            'listingId' => $listingId,
+            'arrivalEndDate' => $to,
+            'departureStartDate' => $from,
+            'includeResources' => 1,
+            'sortOrder' => 'arrivalDate',
+        ]);
+
+        foreach ($rows as $row) {
+            if (empty($row['financeField']) && (float) ($row['totalPrice'] ?? 0) != 0.0 && isset($row['id'])) {
+                $row = $this->reservation((int) $row['id']) ?? $row;
+            }
+
+            yield $row;
+        }
+    }
+
     /** @return array<string, mixed>|null null when Hostaway does not know the reservation */
     public function reservation(int $id): ?array
     {

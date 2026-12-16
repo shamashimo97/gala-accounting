@@ -55,7 +55,10 @@ trait FakesHostaway
             }
 
             if (str_ends_with($path, '/reservations')) {
-                $rows = array_values(array_filter($this->remote, fn ($r) => $r['arrivalDate'] >= $query['arrivalStartDate'] && $r['arrivalDate'] <= $query['arrivalEndDate']));
+                $rows = array_values(array_filter($this->remote, fn ($r) => (! isset($query['arrivalStartDate']) || $r['arrivalDate'] >= $query['arrivalStartDate'])
+                    && (! isset($query['arrivalEndDate']) || $r['arrivalDate'] <= $query['arrivalEndDate'])
+                    && (! isset($query['departureStartDate']) || $r['departureDate'] >= $query['departureStartDate'])
+                    && (! isset($query['listingId']) || (int) $r['listingMapId'] === (int) $query['listingId'])));
 
                 if ($this->listOmitsFinance) {
                     $rows = array_map(fn ($r) => ['financeField' => []] + $r, $rows);

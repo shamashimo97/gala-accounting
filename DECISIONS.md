@@ -815,6 +815,48 @@ accountant confirmation. Extends the Phase 7b VAT return; nothing is duplicated 
    1 Oct 2026. Due date stays the 28th day after the period end.
 9. If an "Accountant questions" screen exists (route `accountant-questions.index`), the review links to it.
 
+## Monthly owner statements per property (2026-12-16)
+
+Asked by Mazen on 2026-12-16: one statement per property per calendar month, every reservation, a total
+summary, backfilled, and used as the point where Hostaway is re-pulled and reconciled; linked to the owner and
+showing, pro rata, what existing reservations will still pay in future. Built next to the Phase 6 owner
+statement (one per landlord, ledger-based), which is unchanged. Decided under standing approval:
+
+1. **Period** is the calendar month, 1st to the last day ("the 30th" read as month end). The run is on the
+   **1st at 05:00 Dubai** for the month just ended (after the 02:00 sync, 03:00 conversion and 04:00 checks),
+   so the month is complete. `statements:properties`.
+2. **Which reservations**: every stay on the property's listings whose nights touch the month, plus any
+   cancelled during it. Cancelled ones are listed (greyed); they count only if a cancellation kept revenue and
+   was invoiced (existing rule). Owner stays and bookings without an invoice or pro forma are listed with a note.
+3. **Pro rata by night**: nights before / in / after the month (check-out night not counted). Each amount is
+   split by those nights so the parts add back to the booking exactly (largest remainder, to the fil).
+4. **Still to come**: the nights after month end of stays crossing it, plus confirmed stays booked by month end
+   that start later, with their owner share. This is the forward view of what the owner will still be paid.
+5. **Figures** come from the reservation's latest Hostaway breakdown (just re-pulled); the management fee is
+   the fee tax invoice, else the current fee pro forma. Owner share = rental revenue + guest VAT − OTA charges −
+   management fee (incl. VAT). Cleaning (kept by Gala) and government fees (to DTCM) are shown, not paid out.
+   Same formula as the landlord ledger, so no tax treatment or fee calculation changed.
+6. **Expenses**: none. Follow-up 5 removed property/landlord expenses; the line shows 0. If owner-charged
+   expenses are wanted later that is a new spec.
+7. **Owner link**: each statement shows the owner's account for the month (opening, owner share posted,
+   payouts, closing) from the landlord statement, which covers all their properties, and links to it. The
+   landlord page lists the property statements; the owner statement links to each property's.
+8. **Reconciliation point**: before generating, every reservation on the property's listings touching the
+   month is re-pulled from Hostaway (`listingId` + `arrivalEndDate` + `departureStartDate`); any we hold that
+   Hostaway did not list is fetched one by one. Changes flow through the normal importer (snapshots, pro forma
+   refresh, credit-note handling). Then Hostaway is compared with the books: reservation no longer in Hostaway,
+   confirmed past stay with no invoice/pro forma, guest document total ≠ Hostaway total, owner ledger revenue ≠
+   Hostaway revenue. Each difference is listed on the statement and raised as a medium discrepancy
+   `property_statement_difference` (check "statements"); it closes itself when a later re-pull no longer finds it.
+9. **Life cycle**: draft (live) → final (frozen, SHA-256, PDF). The month-end run finalises a statement only
+   when Hostaway answered and nothing differs; otherwise it stays a draft for a person. Accountant/Owner can
+   re-pull, finalise (after month end) and reopen with a reason. No ledger memo and no period lock: the
+   landlord statement remains the lock point.
+10. **Numbering**: `PS-P0001-2026-10` (property id, month). Internal reference only, not a tax serial.
+11. **Backfill**: `php artisan statements:properties --from=2026-10 --to=2026-11` (December after it closes, or
+    automatically on 1 Jan). Add `--no-pull` to skip Hostaway, `--property=ID` for one property.
+12. Guest names are left off the statement (owner-facing PDF).
+
 ## Queued specs (received 2026-12-11)
 
 | Spec | File | Applies to |

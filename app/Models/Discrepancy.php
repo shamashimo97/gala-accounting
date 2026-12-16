@@ -49,6 +49,7 @@ class Discrepancy extends Model
         'vat_tie_out' => 'VAT return does not tie to the ledger',
         'statement_tie_out' => 'Owner statement does not tie to the ledger',
         'statement_stale' => 'Ledger changed after the statement was finalised',
+        'property_statement_difference' => 'Hostaway differs from the books at the monthly property statement',
     ];
 
     protected $guarded = [];

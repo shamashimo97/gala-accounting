@@ -19,3 +19,6 @@ Schedule::command('reconcile:run --scheduled')->dailyAt('04:00')->timezone(confi
 // Phase 10: 03:45 the issued documents are checked (serials, hash chain, stored PDFs); 07:00 the daily digest.
 Schedule::command('documents:verify')->dailyAt('03:45')->timezone(config('gala.timezone'))->withoutOverlapping()->onOneServer();
 Schedule::command('digest:send --scheduled')->dailyAt('07:00')->timezone(config('gala.timezone'))->withoutOverlapping()->onOneServer();
+// 1st of the month, 05:00: last month's statement for every property. Hostaway is re-pulled for each property first;
+// a statement is finalised only when Hostaway answered and nothing differs from the books, otherwise it waits as a draft.
+Schedule::command('statements:properties --scheduled')->monthlyOn(1, '05:00')->timezone(config('gala.timezone'))->withoutOverlapping()->onOneServer();

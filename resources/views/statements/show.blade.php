@@ -19,6 +19,12 @@
 
     <div class="card overflow-x-auto">@include('statements._body', ['s' => $s, 'links' => true])</div>
 
+    @if ($landlord->properties->isNotEmpty())
+        <div class="flex flex-wrap items-center gap-2 text-sm"><span class="text-slate-600">Property statements for {{ $s['period_label'] }}:</span>
+            @foreach ($landlord->properties as $p)<a class="btn btn-secondary" href="{{ route('property-statements.show', [$p, $statement->period]) }}">{{ $p->official_name }}</a>@endforeach
+        </div>
+    @endif
+
     <div class="grid gap-4 lg:grid-cols-2">
         <div class="card overflow-x-auto">
             <div class="card-header"><h2 class="card-title">Balance</h2></div>
