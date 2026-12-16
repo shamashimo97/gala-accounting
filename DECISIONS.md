@@ -740,6 +740,23 @@ The Owner's answers in the project thread on 16 Dec 2026. They replace the draft
     month, on mapped, invoiced listings. To be confirmed by the Owner; if Golden Pearl is paid a fixed rate per
     clean instead, only `MonthlyPayables::cleaning()` changes.
 
+## Go-live data (2026-12-16)
+
+15. **Hostaway breakdown.** On the live account the reservations list returns an empty `financeField`;
+    the single-reservation endpoint returns the full breakdown. The sync now refetches any row that has a
+    total but no finance fields, one by one (`HostawayClient::reservationsByArrival`).
+16. **Finance field mappings**, checked against live bookings where base + fees + taxes = total paid:
+    `tourismFee` (Booking.com) and `cityTax` (Airbnb, direct, partners) are the **Tourism Dirham**
+    (per night, e.g. 1 night = 10, 28 nights = 560). `airbnbPassThroughTax` (same amount as `cityTax`, not
+    in the total), `totalPaid`, `cancellationHostFee` and `cancellationPayout` are **excluded**
+    (information only). Saved as mappings, so an accountant can change them on the Sync screen.
+17. **Gala's profile** comes from the FTA VAT certificate: the TRN, effective 01/01/2026, and the registered
+    address (Office 116-071, Dubai International Airport). Trade licence 1026372.
+18. **Title deed numbers** for 48 units come from the DLD title deeds stored in ShimyOps (the deed number,
+    not the "Land Registration No." of the purchase). The 10 units added later have no deed in ShimyOps.
+19. **Landlord VAT status:** Haya PMG is VAT-registered (its TRN is on file); the nine individual owners
+    are not registered. Their guest invoices therefore carry no VAT.
+
 ## Queued specs (received 2026-12-11)
 
 | Spec | File | Applies to |
