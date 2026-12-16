@@ -50,12 +50,22 @@ class HostawayClient
      */
     public function reservationsByArrival(string $from, string $to): Generator
     {
-        yield from $this->paginate('reservations', [
+        $rows = $this->paginate('reservations', [
             'arrivalStartDate' => $from,
             'arrivalEndDate' => $to,
             'includeResources' => 1,
             'sortOrder' => 'arrivalDate',
         ]);
+
+        foreach ($rows as $row) {
+            // The list endpoint can come back with an empty financeField (seen on the live account, Dec 2026)
+            // while the single-reservation endpoint carries the full breakdown. Fetch those one by one.
+            if (empty($row['financeField']) && (float) ($row['totalPrice'] ?? 0) != 0.0 && isset($row['id'])) {
+                $row = $this->reservation((int) $row['id']) ?? $row;
+            }
+
+            yield $row;
+        }
     }
 
     /** @return array<string, mixed>|null null when Hostaway does not know the reservation */

@@ -133,6 +133,18 @@ class HostawaySyncTest extends TestCase
         $this->assertSame(5, Discrepancy::where('type', 'guest_vat_mismatch')->count());
     }
 
+    public function test_a_list_row_without_finance_fields_is_fetched_again_on_its_own(): void
+    {
+        $this->listOmitsFinance = true;
+        $this->remote[2001] = $this->hostawayReservation(2001, ['arrivalDate' => '2026-10-03', 'departureDate' => '2026-10-06']);
+
+        $this->assertSame('completed', $this->sync()->status);
+
+        $reservation = Reservation::where('hostaway_reservation_id', 2001)->sole();
+        $this->assertSame('ties', $reservation->breakdown_status);
+        $this->assertSame(0, Discrepancy::where('type', 'no_finance_breakdown')->count());
+    }
+
     /** [RULE] Components sum exactly to total guest paid; total less OTA deductions equals the expected payout. */
     public function test_breakdown_lines_are_normalised_and_tie_to_the_fil(): void
     {

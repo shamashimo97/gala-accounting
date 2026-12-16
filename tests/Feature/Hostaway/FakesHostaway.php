@@ -17,6 +17,9 @@ trait FakesHostaway
 
     protected int $tokenRequests = 0;
 
+    /** Like the live account: the list endpoint returns an empty financeField; the single endpoint has it. */
+    protected bool $listOmitsFinance = false;
+
     /** @var list<int> statuses to answer with, once each, before behaving normally */
     protected array $failNext = [];
 
@@ -53,6 +56,10 @@ trait FakesHostaway
 
             if (str_ends_with($path, '/reservations')) {
                 $rows = array_values(array_filter($this->remote, fn ($r) => $r['arrivalDate'] >= $query['arrivalStartDate'] && $r['arrivalDate'] <= $query['arrivalEndDate']));
+
+                if ($this->listOmitsFinance) {
+                    $rows = array_map(fn ($r) => ['financeField' => []] + $r, $rows);
+                }
 
                 return $this->page($rows, $query);
             }
