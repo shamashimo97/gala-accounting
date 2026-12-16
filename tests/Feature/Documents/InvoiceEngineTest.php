@@ -5,6 +5,7 @@ namespace Tests\Feature\Documents;
 use App\Enums\Role;
 use App\Models\Discrepancy;
 use App\Models\Document;
+use App\Models\HostawayListing;
 use App\Models\Landlord;
 use App\Models\Reservation;
 use App\Services\Documents\CreditNoteService;
@@ -443,6 +444,19 @@ class InvoiceEngineTest extends TestCase
         // Once the rule allows single invoices, the long stay converts on the next run.
         $settings->set('long_stay_invoicing', 'single');
         $this->assertSame([6004], array_column($this->convert()['converted'], 'hostaway_reservation_id'));
+    }
+
+    public function test_bookings_already_stored_on_a_listing_later_flagged_internal_only_are_not_invoiced_or_blocked(): void
+    {
+        $this->book($this->unit(), 6101, ['listingMapId' => 777002, 'listingName' => 'Test listing']);
+        $this->assertSame([6101], array_column($this->convert()['blocked'], 'hostaway_reservation_id'));
+
+        HostawayListing::where('hostaway_listing_id', 777002)->update(['internal_only' => true, 'internal_only_reason' => 'Test listing']);
+
+        $report = $this->convert();
+        $this->assertSame([], $report['blocked']);
+        $this->assertSame([], $report['converted']);
+        $this->assertSame(0, Reservation::invoiceable()->where('hostaway_reservation_id', 6101)->count());
     }
 
     public function test_a_locked_period_blocks_an_invoice_dated_inside_it(): void

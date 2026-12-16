@@ -263,7 +263,7 @@ class Backfill
         $end = CarbonImmutable::parse($date, config('gala.timezone'))->endOfDay()->utc();
         $counts = [];
 
-        Reservation::whereIn('status', ['confirmed', 'cancelled'])
+        Reservation::invoiceable()->whereIn('status', ['confirmed', 'cancelled'])
             ->where(fn ($q) => $q->whereNull('booked_at')->orWhere('booked_at', '<=', $end))
             ->whereNotIn('id', Document::query()->select('reservation_id')->whereNotNull('reservation_id')->where(fn ($q) => $q->liveInvoices()))
             ->orderBy('check_in')->orderBy('hostaway_reservation_id')

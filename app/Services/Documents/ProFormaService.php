@@ -146,7 +146,7 @@ class ProFormaService
     {
         $counts = [];
 
-        Reservation::whereIn('status', ['confirmed', 'cancelled'])->orderBy('check_in')->orderBy('hostaway_reservation_id')
+        Reservation::invoiceable()->whereIn('status', ['confirmed', 'cancelled'])->orderBy('check_in')->orderBy('hostaway_reservation_id')
             ->each(function (Reservation $reservation) use (&$counts) {
                 $outcome = $this->sync($reservation);
                 $counts[$outcome] = ($counts[$outcome] ?? 0) + 1;

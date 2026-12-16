@@ -93,7 +93,7 @@ class ConversionService
     {
         $rows = [];
 
-        Reservation::whereIn('status', ['confirmed', 'cancelled'])->whereDate('check_in', '<=', $asOf)
+        Reservation::invoiceable()->whereIn('status', ['confirmed', 'cancelled'])->whereDate('check_in', '<=', $asOf)
             ->when($onlyReservationId, fn ($q) => $q->whereKey($onlyReservationId))
             ->whereNotIn('id', Document::query()->select('reservation_id')->where(fn ($q) => $q->currentProForma()))
             ->whereNotIn('id', Document::query()->select('reservation_id')->where(fn ($q) => $q->liveInvoices()))

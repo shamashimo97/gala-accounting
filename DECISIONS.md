@@ -767,6 +767,9 @@ The Owner's answers in the project thread on 16 Dec 2026. They replace the draft
 23. **Title deeds for the 10 later units** (and Golf Gate 1701) come from the DLD title deeds stored in
     SwiftStay: the certificate number printed under the QR code, not the "Land Registration No.". Every
     property now has a deed number.
+24. **Test listing:** "Lovely 2BR Holiday Home" (Hostaway 122458, a 365-night placeholder booking, no owner) is
+    a test listing, as the Owner said. It is flagged internal-only, and bookings already stored on an
+    internal-only listing are now left out of pro formas, conversion and the backfill, not reported as blocked.
 
 ## Queued specs (received 2026-12-11)
 

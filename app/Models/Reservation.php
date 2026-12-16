@@ -48,6 +48,12 @@ class Reservation extends Model
         return $this->belongsTo(HostawayListing::class, 'hostaway_listing_id', 'hostaway_listing_id');
     }
 
+    /** Leaves out bookings on listings flagged internal-only (test or log listings): they are never invoiced. */
+    public function scopeInvoiceable($query)
+    {
+        return $query->whereNotIn('hostaway_listing_id', HostawayListing::where('internal_only', true)->select('hostaway_listing_id'));
+    }
+
     /** The property is resolved through the listing mapping, so mapping a listing later fixes its reservations. */
     public function property(): ?Property
     {
