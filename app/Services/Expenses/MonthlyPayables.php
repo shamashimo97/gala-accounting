@@ -85,7 +85,7 @@ class MonthlyPayables
                 $lines[] = [
                     'date' => $document->issue_date->format('d M Y'),
                     'reference' => $document->serial,
-                    'property' => $agreement->property->name,
+                    'property' => $agreement->property->official_name,
                     'base' => $base,
                     'percent' => $agreement->percent,
                     'amount' => Money::ratio($base, Money::basisPoints($agreement->percent), 10000),
@@ -114,7 +114,7 @@ class MonthlyPayables
                     $lines[] = [
                         'date' => $reservation->check_out->format('d M Y'),
                         'reference' => (string) $reservation->hostaway_reservation_id,
-                        'property' => $reservation->listing->property->name,
+                        'property' => $reservation->listing->property->official_name,
                         'amount' => $fee,
                     ];
                 }

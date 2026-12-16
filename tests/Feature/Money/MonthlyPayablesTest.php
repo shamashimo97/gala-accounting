@@ -66,6 +66,7 @@ class MonthlyPayablesTest extends TestCase
         $this->assertCount(1, $calc['lines']);
         $this->assertSame(164600, $calc['lines'][0]['base']);
         $this->assertSame(8230, $calc['total']);
+        $this->assertSame($mine->official_name, $calc['lines'][0]['property']);
 
         $this->travelTo(CarbonImmutable::parse($month.'-01', 'Asia/Dubai')->addMonth()->addDays(1));
         $this->artisan('payables:monthly', ['--month' => $month])->assertSuccessful();
