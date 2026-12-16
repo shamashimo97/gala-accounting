@@ -1030,12 +1030,14 @@ treatment, numbering or the management fee calculation.
 6. ⚠ **A recurring bill may be posted before its invoice is attached**; it shows "invoice missing" until one is.
    Input VAT is still only recovered with the tax invoice attached (a rule with recoverable VAT cannot be posted
    without it).
-7. **Detection.** Payments out that repeat in at least two months at a steady day and a similar amount (within 35%),
-   or that name a known payee (Hostaway, PriceLabs, SwiftStay), are offered as new rules. Landlord payouts,
-   government fees, VAT, transfers and channel lines are left out. Category defaults: software 6020 for Hostaway,
-   PriceLabs and SwiftStay, professional fees 6070 for accountant / revenue manager words, else 6090.
-   `php artisan expenses:recurring-from-bank` lists them; `--apply` sets them up; `--book --from=2026-10` books
-   and matches past months from the bank.
+7. **Detection (tightened 2026-12-16 after a bad first run on live).** Only payees known by name (Hostaway,
+   PriceLabs, SwiftStay) are set up automatically. Other payments out that repeat on the same day (within 5 days)
+   at a similar amount (within 20%), at most once a month, are only offered on the screen for a person to confirm.
+   Lines naming an owner, an owner's bank account holder or a property, lines matching a recorded payout, and generic
+   words (PAYMENTS, ACCOUNT, MAINTENANCE, RENT…) are never bills. The revenue manager and accountant are set up by
+   name with their bank words: `expenses:recurring-from-bank --narrations` lists the lines around the 15th and 25th;
+   `--seed="Name|BANK WORDS|amount|day|account"` sets one up; `--apply` sets up the known ones; `--book --from=2026-10`
+   books and matches past months; `--dry-run` shows all of it and keeps nothing.
 8. **VAT on recurring bills: out of scope** (Mazen, 2026-12-16: "They have foreign VAT which is not applicable").
    Hostaway, PriceLabs and the UAE payees are booked out of scope by default; the person can still pick another
    treatment per rule. ⚠ Whether UAE reverse charge applies to foreign software is on the Accountant questions page

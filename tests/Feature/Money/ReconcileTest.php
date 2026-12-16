@@ -7,6 +7,8 @@ use App\Models\BankLine;
 use App\Models\CompanyExpense;
 use App\Models\DtcmRemittance;
 use App\Models\ExpectedMovement;
+use App\Models\Landlord;
+use App\Models\RecurringExpenseRule;
 use App\Models\Supplier;
 use App\Services\Bank\BankAccounts;
 use App\Services\Expenses\ExpenseService;
@@ -162,8 +164,15 @@ class ReconcileTest extends TestCase
         $this->operating->update(['active' => false]);
         $single = app(BankAccounts::class)->create(['name' => 'Gala 8981', 'currency' => 'AED', 'type' => BankAccount::COMBINED, 'opening_balance' => '50000.00', 'opening_date' => '2026-10-01'], $this->accountant);
         $this->at('2026-12-16 09:00');
+        Landlord::factory()->create(['legal_name' => 'Anro Schroeder']);
 
         $this->upload($single, '50000.00', [
+            ['2026-10-15', 'TRANSFER TO ANRO SCHROEDER', 'L10', '-3941.32'],
+            ['2026-11-15', 'TRANSFER TO ANRO SCHROEDER', 'L11', '-3941.32'],
+            ['2026-10-16', 'PAYMENTS', 'P10', '-4049.05'],
+            ['2026-11-16', 'PAYMENTS', 'P11', '-4049.05'],
+            ['2026-10-20', 'ACCOUNT TRANSFER', 'A10', '-15900.00'],
+            ['2026-11-20', 'ACCOUNT TRANSFER', 'A11', '-15900.00'],
             ['2026-10-15', 'IPP TRANSFER TO REVENUE GURU FZE', 'R10', '-3000.00'],
             ['2026-10-25', 'SWIFTSTAY TECHNOLOGIES LLC', 'S10', '-10000.00'],
             ['2026-10-26', 'DEWA BILL ONE OFF', 'D1', '-80.00'],
@@ -182,6 +191,13 @@ class ReconcileTest extends TestCase
         $this->assertNotNull($guru);
         $this->assertSame(15, $guru['day']);
         $this->assertFalse($found->contains(fn ($d) => str_contains($d['key'], 'DEWA')), 'a one-off is not recurring');
+        $this->assertTrue($found['SWIFTSTAY']['known']);
+        $this->assertFalse($guru['known'], 'an unnamed payee is only offered, not set up automatically');
+        $this->assertSame(['REVENUE GURU', 'SWIFTSTAY'], $found->pluck('key')->sort()->values()->all(), 'owners, "PAYMENTS" and "ACCOUNT" are not bills');
+
+        // The command sets up only the payees known by name; a dry run keeps nothing.
+        $this->artisan('expenses:recurring-from-bank', ['--apply' => true, '--dry-run' => true])->assertSuccessful();
+        $this->assertSame(0, RecurringExpenseRule::count());
 
         $swift = $recurring->createRule(['name' => 'SwiftStay', 'pattern' => 'SWIFTSTAY', 'amount' => '10000.00', 'day' => 25, 'account' => '6020',
             'vat_treatment' => 'out_of_scope', 'first_month' => '2026-10'], $this->owner);

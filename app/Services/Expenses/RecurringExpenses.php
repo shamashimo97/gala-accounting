@@ -11,6 +11,8 @@ use App\Models\BankMatchRule;
 use App\Models\CompanyExpense;
 use App\Models\ExpectedMovement;
 use App\Models\Landlord;
+use App\Models\Payout;
+use App\Models\Property;
 use App\Models\RecurringExpenseRule;
 use App\Models\Supplier;
 use App\Models\User;
@@ -48,16 +50,21 @@ class RecurringExpenses
         'DR', 'CR', 'CHG', 'CHARGES', 'FEE', 'LOCAL', 'INTL', 'INTERNATIONAL', 'SWIFT', 'NEFT', 'BEN', 'BENEFICIARY', 'REMITTANCE', 'SALARY', 'WPS',
         'STANDING', 'ORDER', 'SO', 'DD', 'DIRECT', 'MONTHLY', 'SUBSCRIPTION', 'WWW', 'COM', 'HTTPS', 'HTTP', 'NET', 'APPLE', 'GOOGLE'];
 
-    /** Known payees: account, and where they are (decides the VAT treatment offered). */
-    private const KNOWN = [
-        'HOSTAWAY' => ['account' => '6020', 'country' => 'US', 'name' => 'Hostaway'],
-        'PRICELABS' => ['account' => '6020', 'country' => 'US', 'name' => 'PriceLabs'],
-        'SWIFTSTAY' => ['account' => '6020', 'country' => 'AE', 'name' => 'SwiftStay'],
-        'SWIFT STAY' => ['account' => '6020', 'country' => 'AE', 'name' => 'SwiftStay'],
-        'ACCOUNT' => ['account' => '6070', 'country' => 'AE', 'name' => null],
-        'AUDIT' => ['account' => '6070', 'country' => 'AE', 'name' => null],
-        'REVENUE' => ['account' => '6070', 'country' => 'AE', 'name' => null],
+    /**
+     * Payees Gala pays every month that are recognised by name (Owner, 2026-12-16). Only these are set up
+     * automatically; anything else found on the statement is offered on the screen for a person to confirm.
+     */
+    public const KNOWN = [
+        'HOSTAWAY' => ['account' => '6020', 'country' => 'US', 'name' => 'Hostaway', 'day' => 15],
+        'PRICELABS' => ['account' => '6020', 'country' => 'US', 'name' => 'PriceLabs', 'day' => 15],
+        'SWIFTSTAY' => ['account' => '6020', 'country' => 'AE', 'name' => 'SwiftStay', 'day' => 25],
     ];
+
+    /** Words that are never a payee on their own: rent, owners, generic banking. */
+    private const GENERIC = ['PAYMENTS', 'ACCOUNT', 'ACCOUNTS', 'MAINTENANCE', 'RENT', 'RENTAL', 'OWNER', 'OWNERS', 'LANDLORD', 'PAYOUT', 'PAYOUTS',
+        'APARTMENT', 'APT', 'UNIT', 'VILLA', 'TOWER', 'RESIDENCE', 'BUILDING', 'BOOKING', 'BOOKINGS', 'GUEST', 'REFUND', 'DEPOSIT', 'CASH', 'CHEQUE',
+        'CHQ', 'ATM', 'WITHDRAWAL', 'EXPENSE', 'EXPENSES', 'MONTH', 'NOVEMBER', 'OCTOBER', 'DECEMBER', 'JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY',
+        'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'MR', 'MRS', 'MS', 'MISS', 'SERVICES', 'SERVICE', 'TRADING', 'GENERAL', 'GROUP', 'HOLDING', 'HOLDINGS'];
 
     public function __construct(
         private ExpenseService $expenses,
@@ -192,22 +199,39 @@ class RecurringExpenses
     {
         $since ??= Dubai::today()->subMonths(12)->toDateString();
         $skip = ['owner_payout', 'govt_fees', 'vat_payment', 'fee_transfer', 'channel_payout'];
-        $landlordWords = Landlord::pluck('legal_name')->flatMap(fn ($n) => $this->tokens((string) $n))->filter(fn ($t) => strlen($t) >= 4)->unique()->flip();
+
+        // Never a recurring bill: anything naming an owner, an owner's bank account holder or a property, or a recorded payout.
+        $people = Landlord::get(['legal_name', 'bank_account_name'])->flatMap(fn ($l) => [$l->legal_name, $l->bank_account_name])
+            ->merge(Property::pluck('official_name'))
+            ->flatMap(fn ($n) => $this->tokens((string) $n))->filter(fn ($t) => strlen($t) >= 4)->unique()->flip();
+        $payouts = Payout::where('status', Payout::RECORDED)->get(['amount', 'paid_on']);
 
         $lines = BankLine::whereNotNull('bank_account_id')->where('amount', '<', 0)->whereDate('booked_on', '>=', $since)
-            ->with(['matches.expected'])->orderBy('booked_on')->get()
+            ->with(['matches.expected', 'matches.journalEntry'])->orderBy('booked_on')->get()
             ->reject(fn (BankLine $l) => $l->matches->contains(fn ($m) => $m->category === 'transfer' || in_array($m->expected?->source, $skip, true)
-                || ($m->details['payout_id'] ?? null)));
+                || ($m->details['payout_id'] ?? null) || ($m->journalEntry?->stage === 'S8')))
+            ->reject(fn (BankLine $l) => $payouts->contains(fn ($p) => $p->amount === number_format(abs((float) $l->amount), 2, '.', '')
+                && abs($p->paid_on->diffInDays($l->booked_on, false)) <= 3));
 
         $groups = [];
         foreach ($lines as $line) {
-            $tokens = array_values(array_filter($this->tokens($line->narrative()), fn ($t) => ! $landlordWords->has($t)));
-            if ($tokens === []) {
+            $squashed = BankMatchRule::normalise($line->narrative());
+            $known = collect(array_keys(self::KNOWN))->first(fn ($k) => str_contains($squashed, $k));
+            if ($known) {
+                $groups[$known][] = $line;
+
                 continue;
             }
-            $known = collect(array_keys(self::KNOWN))->first(fn ($k) => str_contains(BankMatchRule::normalise($line->narrative()), str_replace(' ', '', $k)));
-            $key = $known ? str_replace(' ', '', $known) : implode(' ', array_slice($tokens, 0, 2));
-            $groups[$key][] = $line;
+
+            $words = $this->tokens($line->narrative());
+            if (collect($words)->contains(fn ($t) => $people->has($t))) {
+                continue; // names an owner or a property: an owner payout or rent, not a company bill
+            }
+            $tokens = array_values(array_filter($words, fn ($t) => strlen($t) >= 4 && ! in_array($t, self::GENERIC, true)));
+            if (count($tokens) === 0) {
+                continue;
+            }
+            $groups[implode(' ', array_slice($tokens, 0, 2))][] = $line;
         }
 
         $rules = RecurringExpenseRule::whereNotNull('bank_pattern')->get();
@@ -215,26 +239,26 @@ class RecurringExpenses
 
         foreach ($groups as $key => $group) {
             $group = collect($group);
+            $known = self::KNOWN[$key] ?? null;
             $months = $group->map(fn ($l) => $l->booked_on->format('Y-m'))->unique()->values();
-            if ($months->count() < 2) {
+            if ($months->count() < ($known ? 1 : 2)) {
                 continue;
             }
 
-            // One payment a month (take the largest when a month has two).
+            // One payment a month (the largest when a month has two).
             $monthly = $group->groupBy(fn ($l) => $l->booked_on->format('Y-m'))->map(fn ($g) => $g->sortBy(fn ($l) => Money::fils($l->amount))->first());
             $amounts = $monthly->map(fn ($l) => abs(Money::fils($l->amount)))->sort()->values();
             $days = $monthly->map(fn ($l) => (int) $l->booked_on->format('j'))->sort()->values();
             [$min, $max] = [$amounts->first(), $amounts->last()];
-            $known = self::KNOWN[$key] ?? self::KNOWN[collect(array_keys(self::KNOWN))->first(fn ($k) => str_contains($key, $k)) ?? ''] ?? null;
 
-            // A real recurring bill: similar amount (within 35%) or a known payee, and a steady day of the month.
-            if (! $known && ($min === 0 || $max > $min * 1.35 || $days->last() - $days->first() > 8)) {
+            // Anything not named: same day of the month (within 5 days), amount within 20%, at most one payment a month.
+            if (! $known && ($min === 0 || $max > $min * 1.2 || $days->last() - $days->first() > 5 || $group->count() > $months->count())) {
                 continue;
             }
 
-            $pattern = $this->pattern($key, $group);
+            $pattern = $known ? $key : $this->pattern($key, $group);
             $out[] = [
-                'key' => $key,
+                'key' => $key, 'known' => $known !== null,
                 'name' => $known['name'] ?? ucwords(strtolower($key)),
                 'pattern' => $pattern,
                 'months' => $months->all(), 'count' => $monthly->count(),
@@ -242,13 +266,25 @@ class RecurringExpenses
                 'day' => $days[intdiv($days->count(), 2)],
                 'account' => $known['account'] ?? '6090', 'country' => $known['country'] ?? 'AE',
                 'lines' => $group->pluck('id')->all(),
+                'examples' => $group->take(3)->map(fn ($l) => $l->booked_on->format('d M').' '.$l->amount.' '.mb_substr($l->narrative(), 0, 80))->all(),
                 'rule' => $rules->first(fn ($r) => str_contains(BankMatchRule::normalise($group->first()->narrative()), BankMatchRule::normalise($r->bank_pattern))),
             ];
         }
 
-        usort($out, fn ($a, $b) => [$a['rule'] !== null, $a['day'], $a['name']] <=> [$b['rule'] !== null, $b['day'], $b['name']]);
+        usort($out, fn ($a, $b) => [$a['rule'] !== null, ! $a['known'], $a['day'], $a['name']] <=> [$b['rule'] !== null, ! $b['known'], $b['day'], $b['name']]);
 
         return $out;
+    }
+
+    /** Outgoing bank lines around given days of the month, grouped by narration, to find a payee's bank words. */
+    public function narrations(array $days = [13, 14, 15, 16, 17, 24, 25, 26, 27], ?string $since = null): array
+    {
+        $since ??= Dubai::today()->subMonths(4)->toDateString();
+
+        return BankLine::whereNotNull('bank_account_id')->where('amount', '<', 0)->whereDate('booked_on', '>=', $since)->orderBy('booked_on')->get()
+            ->filter(fn (BankLine $l) => in_array((int) $l->booked_on->format('j'), $days, true))
+            ->map(fn (BankLine $l) => ['date' => $l->booked_on->toDateString(), 'amount' => $l->amount, 'status' => $l->status, 'narration' => mb_substr($l->narrative(), 0, 120)])
+            ->values()->all();
     }
 
     /**
