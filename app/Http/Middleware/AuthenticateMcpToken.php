@@ -13,7 +13,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Bearer-token sign-in for the MCP endpoint: the token must be live, called from an allowed IP, and
- * belong to an active user who still has two-factor set up. Every request is rate limited per token.
+ * belong to an active user who still has two-factor set up (when 2FA is required). Every request is rate limited per token.
  */
 class AuthenticateMcpToken
 {
@@ -40,7 +40,7 @@ class AuthenticateMcpToken
 
         $user = $token->user;
         if (! $user || ! $user->is_active || $user->mustSetUpTwoFactor()) {
-            return $this->refuse(403, 'The token\'s user is disabled or has no two-factor authentication.');
+            return $this->refuse(403, 'The token\'s user is disabled or has not set up the required two-factor authentication.');
         }
 
         $limiter = 'mcp:'.$token->id;

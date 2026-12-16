@@ -45,9 +45,11 @@ class User extends Authenticatable
         return $this->two_factor_secret !== null && $this->two_factor_confirmed_at !== null;
     }
 
-    /** Writers must have confirmed 2FA before they can use the system. */
+    /** When 2FA is required (gala.require_two_factor), writers must confirm it before using the system. */
     public function mustSetUpTwoFactor(): bool
     {
-        return $this->role->canWrite() && ! $this->hasConfirmedTwoFactor();
+        return config('gala.require_two_factor')
+            && $this->role->canWrite()
+            && ! $this->hasConfirmedTwoFactor();
     }
 }

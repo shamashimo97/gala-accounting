@@ -70,7 +70,7 @@ php artisan gala:create-admin
 php artisan serve
 ```
 
-Sign in, then set up two-factor authentication when prompted. Invite everyone else from **Users**.
+Sign in with email and password. Two-factor authentication is optional (Security page); set `GALA_REQUIRE_2FA=true` to force it for every role that can write. Invite everyone else from **Users**.
 Locally, emails (invitations, password resets) are written to `storage/logs/laravel.log`.
 
 ## Tests

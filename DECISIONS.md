@@ -54,7 +54,7 @@ The tax agent may still review any of these; a change after review is a new deci
    are switched off; there is no `/register` route. Accounts are created only by accepting an emailed
    invitation (single-use, 7-day expiry, only a SHA-256 hash of the token is stored) or, for the very
    first super admin, with `php artisan gala:create-admin`.
-4. **2FA enforcement:** every role that can write (`super_admin`, `accountant`, `operations`) is
+4. **2FA enforcement:** *(superseded 2026-12-16, see "2FA made optional" below)* every role that can write (`super_admin`, `accountant`, `operations`) is
    redirected to the security page until 2FA is confirmed. `read_only` may use 2FA but is not forced to.
 5. **Passwords:** minimum 12 characters, mixed case, at least one number.
 6. **Role permissions (Phase 1):** manage users and invitations: `super_admin`. Change settings:
@@ -685,6 +685,18 @@ Built under Mazen's standing approval of 2026-12-15.
    database, hashed.
 4. **Not done from here:** pressing Deploy in Forge, entering credentials in Forge's `.env`, and pointing the
    Forge site at the new branch. This environment has no Forge access.
+
+## 2FA made optional (2026-12-16)
+
+Mazen asked to remove 2FA ("remove the 2FA.", 16 Dec 2026). Login is now email and password only.
+
+1. New switch `gala.require_two_factor`, read from `GALA_REQUIRE_2FA` in `.env`, **default false**. When
+   false, no role is redirected to the Security page and MCP tokens no longer need their user to have 2FA.
+2. 2FA stays available: anyone can still turn it on for their own account under Security, and a user who
+   has it on is still asked for the code at login. Nothing about existing secrets was deleted.
+3. To bring back the old rule (every role that can write must confirm 2FA), set `GALA_REQUIRE_2FA=true`
+   and run `php artisan config:cache`. The middleware, the Security screen and the tests for the forced
+   mode are all kept.
 
 ## Queued specs (received 2026-12-11)
 

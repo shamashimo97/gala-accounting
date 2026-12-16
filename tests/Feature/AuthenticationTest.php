@@ -84,8 +84,26 @@ class AuthenticationTest extends TestCase
         $this->assertAuthenticatedAs($user);
     }
 
-    public function test_writers_without_two_factor_are_forced_to_set_it_up(): void
+    public function test_two_factor_is_optional_by_default(): void
     {
+        $this->assertFalse(config('gala.require_two_factor'));
+
+        foreach ([Role::SuperAdmin, Role::Accountant, Role::Operations] as $role) {
+            $user = $this->userWithRole($role, twoFactor: false);
+
+            $this->post('/login', ['email' => $user->email, 'password' => 'password'])->assertRedirect('/');
+            $this->assertAuthenticatedAs($user);
+            $this->get('/')->assertOk();
+            $this->get('/settings')->assertOk();
+            $this->get('/security')->assertOk()->assertSee('Set up two-factor authentication');
+            auth()->logout();
+        }
+    }
+
+    public function test_writers_without_two_factor_are_forced_to_set_it_up_when_required(): void
+    {
+        config(['gala.require_two_factor' => true]);
+
         foreach ([Role::SuperAdmin, Role::Accountant, Role::Operations] as $role) {
             $user = $this->userWithRole($role, twoFactor: false);
 
@@ -104,6 +122,7 @@ class AuthenticationTest extends TestCase
 
     public function test_two_factor_that_is_enabled_but_not_confirmed_does_not_count(): void
     {
+        config(['gala.require_two_factor' => true]);
         $user = $this->userWithRole(Role::Accountant, twoFactor: false);
         $user->forceFill(['two_factor_secret' => encrypt('JBSWY3DPEHPK3PXP')])->saveQuietly();
 

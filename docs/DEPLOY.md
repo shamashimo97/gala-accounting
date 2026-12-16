@@ -32,7 +32,7 @@ $FORGE_PHP artisan queue:restart
   (`QUEUE_CONNECTION`, `CACHE_STORE`, `SESSION_DRIVER`), mail (`MAIL_*`, used by invitations, reminders and
   the daily digest), Hostaway (`HOSTAWAY_*`), optional `ANTHROPIC_API_KEY`.
 - **First Owner:** `php artisan gala:create-admin --name="…" --email=… --link` prints a one-time link to set
-  the password; set up 2FA on first sign-in.
+  the password; 2FA is optional (turn it on under Security, or set `GALA_REQUIRE_2FA=true` to require it).
 
 ## Going live, in order
 

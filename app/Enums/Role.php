@@ -19,7 +19,7 @@ enum Role: string
         };
     }
 
-    /** Anyone who can write must have 2FA enabled. */
+    /** Roles that can write (and must set up 2FA when gala.require_two_factor is on). */
     public function canWrite(): bool
     {
         return $this !== self::ReadOnly;

@@ -30,7 +30,7 @@
                             <button class="btn btn-danger">Disable</button>
                         </form>
                     </div>
-                    @if ($user->role->canWrite())
+                    @if (config('gala.require_two_factor') && $user->role->canWrite())
                         <p class="help">Your role requires two-factor authentication. If you disable it you will have to set it up again before you can continue.</p>
                     @endif
                 @elseif ($pendingSetup)

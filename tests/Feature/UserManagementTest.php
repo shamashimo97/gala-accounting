@@ -62,7 +62,7 @@ class UserManagementTest extends TestCase
         $user = User::sole();
         $this->assertSame('admin@example.com', $user->email);
         $this->assertSame(Role::SuperAdmin, $user->role);
-        $this->assertTrue($user->mustSetUpTwoFactor());
+        $this->assertFalse($user->mustSetUpTwoFactor());
         $this->assertDatabaseHas('audit_logs', ['event' => 'created', 'auditable_type' => User::class, 'source' => 'console']);
     }
 

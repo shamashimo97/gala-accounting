@@ -11,6 +11,14 @@ return [
     'invitation_expiry_days' => 7,
 
     /*
+    | Two-factor authentication. Off by default: everyone signs in with email
+    | and password, and anyone may still turn 2FA on for their own account on
+    | the Security page. Set GALA_REQUIRE_2FA=true to force every role that can
+    | write to set it up again (see DECISIONS.md, "2FA made optional").
+    */
+    'require_two_factor' => (bool) env('GALA_REQUIRE_2FA', false),
+
+    /*
     | Configurable compliance switches (section 11 of the build brief).
     | These are defaults only: the live value is whatever a super admin has
     | saved in the settings table. Confirm each with the tax agent before

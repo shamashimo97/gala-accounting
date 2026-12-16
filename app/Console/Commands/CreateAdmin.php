@@ -53,7 +53,7 @@ class CreateAdmin extends Command
             return self::SUCCESS;
         }
 
-        $this->info("Super admin {$email} created. They must set up two-factor authentication at first login.");
+        $this->info("Super admin {$email} created.".(config('gala.require_two_factor') ? ' They must set up two-factor authentication at first login.' : ''));
 
         return self::SUCCESS;
     }

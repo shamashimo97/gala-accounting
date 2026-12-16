@@ -6,7 +6,7 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-/** Anyone who can write must have confirmed 2FA before using the system. */
+/** When gala.require_two_factor is on, anyone who can write must have confirmed 2FA before using the system. */
 class EnsureTwoFactorEnabled
 {
     public function handle(Request $request, Closure $next): Response

@@ -78,8 +78,8 @@ class InvitationTest extends TestCase
         $this->assertAuthenticatedAs($user);
         $this->assertNotNull(Invitation::sole()->accepted_at);
 
-        // A writer lands on 2FA setup before anything else.
-        $this->get('/')->assertRedirect('/security');
+        // 2FA is optional by default, so the new user goes straight in.
+        $this->get('/')->assertOk();
     }
 
     public function test_invitation_cannot_be_used_twice(): void
