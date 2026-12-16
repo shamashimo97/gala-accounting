@@ -764,6 +764,9 @@ The Owner's answers in the project thread on 16 Dec 2026. They replace the draft
 22. **VAT on cleaning:** where the channel charged no VAT on the cleaning fee (Booking.com charges 5% on the
     nightly rate only), cleaning carries no VAT on the guest invoice. Detected when Hostaway's VAT line equals
     the rate on the taxable lines without cleaning (`GuestInvoiceBuilder`).
+23. **Title deeds for the 10 later units** (and Golf Gate 1701) come from the DLD title deeds stored in
+    SwiftStay: the certificate number printed under the QR code, not the "Land Registration No.". Every
+    property now has a deed number.
 
 ## Queued specs (received 2026-12-11)
 
