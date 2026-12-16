@@ -11,6 +11,8 @@ Schedule::command('hostaway:sync --scheduled')->dailyAt('02:00')->timezone(confi
 Schedule::command('ledger:verify')->dailyAt('03:30')->timezone(config('gala.timezone'))->withoutOverlapping()->onOneServer();
 // 06:00 recurring bills that fell due become draft expenses, waiting for their invoice.
 Schedule::command('expenses:recurring --scheduled')->dailyAt('06:00')->timezone(config('gala.timezone'))->withoutOverlapping()->onOneServer();
+// 1st of the month, 06:15: last month's referral commissions and self-billed cleaning invoice become draft expenses.
+Schedule::command('payables:monthly --scheduled')->monthlyOn(1, '06:15')->timezone(config('gala.timezone'))->withoutOverlapping()->onOneServer();
 // 04:00 the eight reconciliation checks, after conversion (03:00) and the ledger check (03:30).
 Schedule::command('bank:remind --scheduled')->dailyAt('08:00')->timezone(config('gala.timezone'))->withoutOverlapping()->onOneServer();
 Schedule::command('reconcile:run --scheduled')->dailyAt('04:00')->timezone(config('gala.timezone'))->withoutOverlapping()->onOneServer();

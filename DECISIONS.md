@@ -698,6 +698,48 @@ Mazen asked to remove 2FA ("remove the 2FA.", 16 Dec 2026). Login is now email a
    and run `php artisan config:cache`. The middleware, the Security screen and the tests for the forced
    mode are all kept.
 
+## Go-live terms from the Owner (2026-12-16)
+
+The Owner's answers in the project thread on 16 Dec 2026. They replace the drafts made on import.
+
+1. **Fee rates:** 20% for everyone, except Haya P M G (45 units) at 18% and one individual owner (Vera 502) at
+   15%. Haya's 18% runs from 2026-01-01; since the books start on 2026-10-01, every Haya agreement is 18% from
+   2026-10-01 and nothing earlier is rebuilt.
+2. **Fee base:** revenue after OTA commission, cleaning and government fees (`net_of_ota_and_pass_through`,
+   the default).
+3. **VAT on the fee:** Haya P M G is VAT-registered (TRN on file in ShimyOps) and reclaims it, so its fee is
+   billed **plus 5% VAT** (`vat_mode = exclusive`). Everyone else is charged a fee **inclusive of VAT**
+   (`vat_mode = inclusive`): the 20% already contains Gala's 5% output VAT. All 58 agreements were confirmed
+   by the Owner's account on 2026-12-16.
+4. **Cleaning:** Gala keeps the cleaning fee guests pay (setting `gala_recovers`) and pays Golden Pearl.
+5. **Test listing:** "Lovely 2BR Holiday Home" (listing 122458) is internal-only and never invoiced.
+6. **Still open:** Golf Gate 1701 (listing 438401) has no owner on file (owners named by the Owner; the deed
+   is not in ShimyOps); OTA commission VAT per channel; the company TRN and bank accounts.
+
+## Referral commissions (2026-12-16)
+
+13. Agents who brought a property earn **5% of the fee base** on it, out of Gala's 20% (Gala keeps 15%).
+    Agent A: Vera Residences 1609 and Reva Residences 2504. Agent B: Lakeside Tower D 2105 (names are in
+    the app's referral_agents table). Neither is VAT-registered, so no VAT is charged or reclaimed (`out_of_scope`).
+    - New tables `referral_agents` and `referral_agreements` (percent, valid from/to, per property) and a Gala
+      expense account **6100 Referral Commissions**.
+    - `payables:monthly` runs on the **1st at 06:15** for the month before. Commission is counted on the
+      management fee tax invoices **issued** in that month, less fee credit notes, so it always follows what was
+      actually invoiced.
+    - Each agent gets one **draft** company expense, invoice number `COMM-YYYY-MM`, dated the last day of the
+      month, with the commission statement PDF attached and "Pay by 15 <next month>" in its notes. Drafts are
+      reviewed and posted by a person, like any expense. Running a month twice books nothing twice.
+    - A VAT-registered agent is skipped with a note: they must send their own tax invoice.
+
+## Golden Pearl self-billing (2026-12-16)
+
+14. Golden Pearl (cleaning) does not issue invoices; Gala issues a **self-billed invoice** on its behalf each
+    month. Suppliers flagged `self_billed_cleaning` get one from the same monthly job: number
+    `SBI-CLEAN-YYYY-MM`, dated the month's last day, booked to **6050 Cleaning**, out of scope for VAT, PDF
+    attached. **Assumed amount:** the cleaning fees guests paid on the confirmed stays that checked out in the
+    month, on mapped, invoiced listings. To be confirmed by the Owner; if Golden Pearl is paid a fixed rate per
+    clean instead, only `MonthlyPayables::cleaning()` changes.
+
 ## Queued specs (received 2026-12-11)
 
 | Spec | File | Applies to |

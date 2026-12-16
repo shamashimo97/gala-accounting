@@ -97,6 +97,7 @@ class DailyDigestTest extends TestCase
             'documents:verify' => '45 3 * * *',
             'reconcile:run --scheduled' => '0 4 * * *',
             'expenses:recurring --scheduled' => '0 6 * * *',
+            'payables:monthly --scheduled' => '15 6 1 * *',
             'digest:send --scheduled' => '0 7 * * *',
             'bank:remind --scheduled' => '0 8 * * *',
         ], $jobs->sortBy(fn ($cron) => sprintf('%02d%02d', (int) explode(' ', $cron)[1], (int) explode(' ', $cron)[0]))->all());
