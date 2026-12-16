@@ -64,6 +64,20 @@ class DailyDigestTest extends TestCase
         $this->assertStringContainsString('Good morning', $html);
     }
 
+    public function test_the_subject_says_whether_and_why_to_open_it(): void
+    {
+        $clear = ['date' => '2026-12-16', 'attention' => 0, 'sections' => [['title' => 'Overnight', 'items' => [], 'url' => null]]];
+        $this->assertSame('✅ Gala Accounting: all clear · Wed 16 Dec', DailyDigestMail::subjectFor($clear));
+
+        $busy = ['date' => '2026-12-16', 'attention' => 2, 'sections' => [
+            ['title' => 'Overnight', 'items' => [], 'url' => null],
+            ['title' => 'Blocked', 'items' => [], 'url' => null],
+            ['title' => 'Bank', 'items' => [], 'url' => null],
+            ['title' => 'AI assistant (MCP)', 'items' => [], 'url' => null],
+        ]];
+        $this->assertSame('⚠️ Gala Accounting: 2 things need you today (Blocked, Bank) · Wed 16 Dec', DailyDigestMail::subjectFor($busy));
+    }
+
     public function test_the_digest_is_readable_through_the_mcp(): void
     {
         $this->mcpTokenFor($this->accountant, ['read']);
