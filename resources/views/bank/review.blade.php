@@ -201,6 +201,16 @@
 
                                 <div class="sm:col-span-6" data-for="other"><select class="input" name="explain[gl_account]" aria-label="Ledger account"><option value="">Ledger account</option>@foreach ($glAccounts as $code => $name)<option value="{{ $code }}" @selected(($e['gl_account'] ?? '') === (string) $code)>{{ $name }}</option>@endforeach</select></div>
                                 <div class="sm:col-span-6" data-for="owner_contribution"><select class="input" name="explain[landlord_id]" aria-label="Landlord"><option value="">Landlord</option>@foreach ($landlords as $id => $name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></div>
+                                <div class="sm:col-span-12" data-for="owner_payment">
+                                    <p class="text-xs text-slate-500">One row per unit, with its amount from the building's invoice (attach the invoice below). Leave an amount empty and the rest of the line is shared between those units by size (sq ft). Each unit's part comes off its owner's balance.</p>
+                                    @for ($i = 0; $i < 8; $i++)
+                                        <div class="mt-2 grid gap-2 sm:grid-cols-12">
+                                            <select class="input sm:col-span-6" name="explain[split][{{ $i }}][property_id]" aria-label="Unit {{ $i + 1 }}"><option value="">Unit</option>@foreach ($properties as $id => $name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select>
+                                            <input class="input sm:col-span-2 text-right tabular-nums" name="explain[split][{{ $i }}][amount]" placeholder="Amount" inputmode="decimal" data-split-amount aria-label="Amount for unit {{ $i + 1 }}">
+                                            <input class="input sm:col-span-4" name="explain[split][{{ $i }}][note]" placeholder="Note (optional)" aria-label="Note for unit {{ $i + 1 }}">
+                                        </div>
+                                    @endfor
+                                </div>
                                 <div class="sm:col-span-6" data-for="refund"><select class="input" name="explain[channel_id]" aria-label="Channel"><option value="">Channel</option>@foreach ($channels as $id => $name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></div>
                                 <div class="sm:col-span-6" data-for="transfer">
                                     @if ($counterparts->isNotEmpty())
@@ -212,7 +222,7 @@
                                 </div>
                                 <div class="sm:col-span-6" data-for="transfer"><select class="input" name="transfer_account_id" aria-label="Other bank account"><option value="">Other account (when its statement is not uploaded yet)</option>@foreach ($otherAccounts as $a)<option value="{{ $a->id }}">{{ $a->name }}</option>@endforeach</select></div>
                                 <div class="sm:col-span-6" data-for="bank_charges other refund suspense"><input class="input" name="explain[save_rule]" placeholder="Remember: narrative text to recognise next time (optional)" aria-label="Save as a rule"></div>
-                                <div class="sm:col-span-6" data-for="bank_charges other refund owner_contribution suspense"><input class="input" type="file" name="explain[attachment]" aria-label="Attachment"></div>
+                                <div class="sm:col-span-6" data-for="bank_charges other refund owner_contribution owner_payment suspense"><input class="input" type="file" name="explain[attachment]" aria-label="Attachment"></div>
                             </div>
                             <p class="mt-2 text-xs text-slate-500">Suspense is for a line you cannot explain yet. It has to be cleared before the cycle can be locked.</p>
                         </details>
@@ -268,7 +278,8 @@
                 form.querySelectorAll('.pick:checked').forEach(function (box) { sum += sign * Math.abs(fils(form.querySelector('[name="amount[' + box.value + ']"]').value)); });
                 form.querySelectorAll('.variance').forEach(function (input) { sum += fils(input.value); });
                 var category = document.getElementById('explain-category').value, explained = document.getElementById('explain-amount').value;
-                if (category === 'transfer') { sum = total; } else if (category && explained === '') { sum = total; } else if (category) { sum += fils(explained); }
+                if (category === 'owner_payment') { var open = false; form.querySelectorAll('[data-split-amount]').forEach(function (input) { if (input.value === '' && form.querySelector('[name="' + input.name.replace('[amount]', '[property_id]') + '"]').value) { open = true; } sum += sign * Math.abs(fils(input.value)); }); if (open) { sum = total; } }
+                else if (category === 'transfer') { sum = total; } else if (category && explained === '') { sum = total; } else if (category) { sum += fils(explained); }
                 var left = total - sum;
                 document.getElementById('allocated').textContent = money(sum);
                 document.getElementById('left').textContent = money(left);

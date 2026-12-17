@@ -7,7 +7,10 @@ use App\Models\BankCycle;
 use App\Models\BankLine;
 use App\Models\JournalEntry;
 use App\Models\Reservation;
+use App\Services\Bank\BankMatching;
+use App\Services\Ledger\LedgerReports;
 use App\Services\PeriodLocks;
+use App\Support\Money;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
@@ -147,5 +150,51 @@ class BankCycleTest extends TestCase
 
         $this->matching()->unmatch($line->fresh(), 'Open again', $this->accountant);
         $this->assertSame('unmatched', $line->fresh()->status);
+    }
+
+    public function test_a_bulk_payment_for_several_units_is_split_per_unit_by_invoice_amounts_or_by_size(): void
+    {
+        $vera = $this->unit();
+        $reva = $this->unit();
+        $vera->update(['size_sqft' => 1000]);
+        $reva->update(['size_sqft' => 600]);
+        $this->at('2026-10-30 09:00');
+        $this->upload($this->client, '0.00', [['2026-10-28', 'SKY VIEW TOWER GENERAL FUND', 'GF-1', '-1600.00'], ['2026-10-29', 'SKY VIEW TOWER GENERAL FUND', 'GF-2', '-1000.00']]);
+        $reports = app(LedgerReports::class);
+
+        // Shared by size: 1,000 and 600 sq ft of 1,600.00.
+        $first = $this->line($this->client, '-1600.00');
+        $parts = BankMatching::splitBySize(160000, [$vera->id, $reva->id]);
+        $this->assertSame([$vera->id => 100000, $reva->id => 60000], $parts);
+        $this->matching()->confirm($first, ['explanations' => [
+            ['category' => 'owner_payment', 'property_id' => $vera->id, 'amount' => -$parts[$vera->id], 'note' => 'General fund Q4'],
+            ['category' => 'owner_payment', 'property_id' => $reva->id, 'amount' => -$parts[$reva->id], 'note' => 'General fund Q4'],
+        ]], $this->accountant);
+        $this->assertSame([-100000, -60000], [$reports->dueFromGala($vera->landlord, '2026-10-31'), $reports->dueFromGala($reva->landlord, '2026-10-31')]);
+        $this->assertSame('1000.00', $this->gl('2000', ['landlord_id' => $vera->landlord_id]));
+
+        // The invoice's own amounts win; the line must add up.
+        $second = $this->line($this->client, '-1000.00');
+        $this->refuses(fn () => $this->matching()->confirm($second, ['explanations' => [['category' => 'owner_payment', 'property_id' => $vera->id, 'amount' => -90000]]], $this->accountant), 'does not add up');
+        $this->matching()->confirm($second->fresh(), ['explanations' => [
+            ['category' => 'owner_payment', 'property_id' => $vera->id, 'amount' => -70000], ['category' => 'owner_payment', 'property_id' => $reva->id, 'amount' => -30000],
+        ]], $this->accountant);
+        $this->assertSame([-170000, -90000], [$reports->dueFromGala($vera->landlord, '2026-10-31'), $reports->dueFromGala($reva->landlord, '2026-10-31')]);
+        $this->assertSame(4, JournalEntry::where('book', 'landlord')->where('stage', 'BNK')->count());
+
+        // On the screen: the invoice gives Vera 200.00; the rest goes to the units left empty, shared by size.
+        $this->upload($this->client, '-2600.00', [['2026-10-30', 'SKY VIEW TOWER GENERAL FUND', 'GF-3', '-1000.00']], 'c3b.csv');
+        $vera->update(['size_sqft' => 500]);
+        $reva->update(['size_sqft' => 300]);
+        $third = $this->line($this->client, '-1000.00', '2026-10-30');
+        $this->get(route('bank.review', ['line' => $third->id]))->assertOk()->assertSee('split per unit')->assertSee('Leave an amount empty');
+        $this->post(route('bank.lines.confirm', $third), ['explain' => ['category' => 'owner_payment', 'note' => 'General fund Nov', 'split' => [
+            ['property_id' => $vera->id, 'amount' => '200.00'], ['property_id' => $reva->id, 'amount' => ''],
+        ]]])->assertSessionHasNoErrors();
+        $this->assertSame(['matched', -190000, -170000], [$third->fresh()->status, $reports->dueFromGala($vera->landlord, '2026-10-31'), $reports->dueFromGala($reva->landlord, '2026-10-31')]);
+
+        // Never with a unit missing its size.
+        $reva->update(['size_sqft' => null]);
+        $this->refuses(fn () => BankMatching::splitBySize(1000, [$vera->id, $reva->id]), 'needs its size');
     }
 }

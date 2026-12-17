@@ -2,17 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\DocumentType;
 use App\Models\Account;
 use App\Models\AuditLog;
+use App\Models\Document;
 use App\Models\Landlord;
 use App\Models\VatAdjustment;
 use App\Models\VatReturn;
-use App\Enums\DocumentType;
-use App\Models\Document;
 use App\Services\Vat\FafGenerator;
-use App\Services\Vat\VatAccountantReview;
 use App\Services\Vat\FafValidator;
 use App\Services\Vat\LandlordVatPack;
+use App\Services\Vat\VatAccountantReview;
 use App\Services\Vat\VatFilingService;
 use App\Services\Vat\VatMonitor;
 use App\Services\Vat\VatReturnBuilder;
@@ -20,6 +20,7 @@ use App\Support\Dubai;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -270,7 +271,7 @@ class VatController extends Controller
     /** The accountant's questionnaire on open tax treatments, where the app has one. */
     private function accountantQuestionsUrl(): ?string
     {
-        return \Illuminate\Support\Facades\Route::has('accountant-questions.index') ? route('accountant-questions.index') : null;
+        return Route::has('accountant-questions.index') ? route('accountant-questions.index') : null;
     }
 
     private function boxPage(array $return, string $box, ?Landlord $landlord): View

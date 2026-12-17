@@ -9,9 +9,9 @@ use App\Models\VatReturn;
 use App\Models\VatReturnNote;
 use App\Support\Money;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
-use Illuminate\Support\Facades\Validator;
 
 /**
  * The accountant's box-by-box confirmation of a VAT return, and the notes kept with it.

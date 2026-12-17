@@ -15,6 +15,7 @@ use App\Models\ExpectedMovement;
 use App\Models\JournalEntry;
 use App\Models\Landlord;
 use App\Models\Payout;
+use App\Models\Property;
 use App\Models\Reservation;
 use App\Models\User;
 use App\Models\VatReturn;
@@ -513,7 +514,7 @@ class BankMatching
         if (! isset(BankLineMatch::EXPLANATIONS[$category]) || $category === 'transfer') {
             throw ValidationException::withMessages(['line' => 'Choose what this line is.']);
         }
-        if (blank($e['note'] ?? null) && $category !== 'bank_charges') {
+        if (blank($e['note'] ?? null) && ! in_array($category, ['bank_charges', 'owner_payment'], true)) {
             throw ValidationException::withMessages(['line' => 'Add a note saying what this line is.']);
         }
 
@@ -521,7 +522,7 @@ class BankMatching
         $match = BankLineMatch::create([
             'bank_line_id' => $line->id, 'kind' => BankLineMatch::EXPLAINED, 'category' => $category, 'amount' => Money::decimal($e['amount']),
             'journal_entry_id' => $entry->id, 'posted' => true, 'note' => mb_substr((string) ($e['note'] ?? ''), 0, 255) ?: null,
-            'details' => array_filter(['gl_account' => $e['gl_account'] ?? null, 'landlord_id' => $e['landlord_id'] ?? null, 'channel_id' => $e['channel_id'] ?? null]) ?: null,
+            'details' => array_filter(['gl_account' => $e['gl_account'] ?? null, 'landlord_id' => $e['landlord_id'] ?? null, 'property_id' => $e['property_id'] ?? null, 'channel_id' => $e['channel_id'] ?? null]) ?: null,
             'created_by' => $by->id,
         ]);
         if (($e['attachment'] ?? null) instanceof UploadedFile) {
@@ -553,6 +554,10 @@ class BankMatching
             ], [J::dr(Account::DUE_FROM_GALA, $amount), J::cr('3500', $amount)], $context)['gala'];
         }
 
+        if ($category === 'owner_payment') {
+            return $this->ownerPayment($line, $e, $amount, $note, $context);
+        }
+
         $code = match ($category) {
             'bank_charges' => '6080',
             'suspense' => '1900',
@@ -575,6 +580,53 @@ class BankMatching
         return $this->journals->postGala($date, $category === 'suspense' ? 'SUSP' : 'BNK', mb_substr(BankLineMatch::EXPLANATIONS[$category].": {$note}", 0, 255), [
             J::dr($gl, $amount), J::dr($code, -$amount, $target->dimension === 'channel' ? ['channel_id' => $e['channel_id']] : []),
         ], $context);
+    }
+
+    /**
+     * [RULE] A cost paid out of client money for an owner (one unit's share of a bulk payment): the owner's
+     * client money goes down on Gala's book, and the owner's book shows it as a property cost against what
+     * Gala owes them. One part per unit, so a bulk payment for several units lands on each owner by unit.
+     */
+    private function ownerPayment(BankLine $line, array $e, int $amount, string $note, array $context): JournalEntry
+    {
+        $account = $line->account;
+        $property = Property::find($e['property_id'] ?? null);
+        $landlord = $property?->landlord ?? Landlord::find($e['landlord_id'] ?? null);
+        if (! $account->holdsClientMoney() || $amount >= 0) {
+            throw ValidationException::withMessages(['line' => 'A payment for an owner is money out of a client money account.']);
+        }
+        if (! $landlord) {
+            throw ValidationException::withMessages(['line' => 'Choose the unit (or owner) each part of this payment was for.']);
+        }
+        $value = -$amount;
+        $label = $property ? $property->official_name : $landlord->code;
+        $context['details']['property_id'] = $property?->id;
+
+        return $this->journals->postPair($landlord, $line->bankDate(), 'BNK', mb_substr("Paid for {$landlord->code}, {$label}: {$note}", 0, 255), [
+            J::dr(Account::CLIENT_MONEY, $value, ['landlord_id' => $landlord->id]), J::cr($account->glCode(), $value),
+        ], [J::dr('5800', $value), J::cr(Account::DUE_FROM_GALA, $value)], $context)['gala'];
+    }
+
+    /**
+     * A bulk amount shared between units by their size (square feet), the way a building splits its general fund.
+     * Rounding goes to the largest unit so the parts add up to the fils. The invoice's own figures win when given.
+     *
+     * @param  list<int>  $propertyIds
+     * @return array<int, int> property id → fils
+     */
+    public static function splitBySize(int $total, array $propertyIds): array
+    {
+        $sizes = Property::whereIn('id', $propertyIds)->pluck('size_sqft', 'id')->map(fn ($s) => (int) round((float) $s * 100));
+        $missing = collect($propertyIds)->reject(fn ($id) => ($sizes[$id] ?? 0) > 0);
+        if ($propertyIds === [] || $missing->isNotEmpty()) {
+            throw ValidationException::withMessages(['line' => 'To split by size every unit needs its size (sq ft) on the property. Missing: '.Property::whereIn('id', $missing)->pluck('official_name')->implode(', ').'. Or type each unit\'s amount from the invoice.']);
+        }
+        $sum = $sizes->only($propertyIds)->sum();
+        $parts = collect($propertyIds)->mapWithKeys(fn ($id) => [$id => intdiv($total * $sizes[$id], $sum)])->all();
+        $largest = collect($propertyIds)->sortByDesc(fn ($id) => $sizes[$id])->first();
+        $parts[$largest] += $total - array_sum($parts);
+
+        return $parts;
     }
 
     /** A transfer between two of our accounts: one journal, linked to the line on each statement. */
@@ -737,7 +789,7 @@ class BankMatching
         if (strlen(BankMatchRule::normalise($pattern)) < 3) {
             throw ValidationException::withMessages(['pattern' => 'A rule needs at least three letters or digits of the narrative to look for.']);
         }
-        if (! isset(BankLineMatch::EXPLANATIONS[$input['category'] ?? '']) || in_array($input['category'], ['transfer', 'owner_contribution'], true)) {
+        if (! isset(BankLineMatch::EXPLANATIONS[$input['category'] ?? '']) || in_array($input['category'], ['transfer', 'owner_contribution', 'owner_payment'], true)) {
             throw ValidationException::withMessages(['category' => 'A rule can explain bank charges, a ledger account of your choice, a refund or suspense.']);
         }
 

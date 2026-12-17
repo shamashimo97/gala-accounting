@@ -12,6 +12,7 @@ use App\Models\BankParserProfile;
 use App\Models\Channel;
 use App\Models\ExpectedMovement;
 use App\Models\Landlord;
+use App\Models\Property;
 use App\Models\StatementImport;
 use App\Services\Bank\BankAccounts;
 use App\Services\Bank\BankAi;
@@ -267,8 +268,9 @@ class BankController extends Controller
             'glAccounts' => Account::where('book', Account::GALA)->whereNull('dimension')->whereNotIn('id', BankAccount::pluck('account_id'))
                 ->orderBy('code')->get()->mapWithKeys(fn (Account $a) => [$a->code => $a->code.' '.$a->name]),
             'landlords' => Landlord::orderBy('code')->get()->mapWithKeys(fn (Landlord $l) => [$l->id => $l->code.' '.$l->legal_name]),
+            'properties' => Property::with('landlord')->orderBy('official_name')->get()->mapWithKeys(fn (Property $p) => [$p->id => $p->official_name.' · '.$p->landlord?->code.($p->size_sqft ? ' · '.number_format((float) $p->size_sqft).' sq ft' : '')]),
             'channels' => Channel::orderBy('sort')->pluck('name', 'id'),
-            'explanations' => collect(BankLineMatch::EXPLANATIONS)->when(! $line->account->holdsClientMoney(), fn ($c) => $c->except('owner_contribution'))
+            'explanations' => collect(BankLineMatch::EXPLANATIONS)->when(! $line->account->holdsClientMoney(), fn ($c) => $c->except(['owner_contribution', 'owner_payment']))
                 ->when($line->account->holdsClientMoney() && ! $line->account->isMixed(), fn ($c) => $c->except('other'))->all(),
         ];
     }
@@ -291,6 +293,8 @@ class BankController extends Controller
             'explain.landlord_id' => ['nullable', 'integer'], 'explain.channel_id' => ['nullable', 'integer'],
             'explain.note' => ['nullable', 'string', 'max:255'], 'explain.save_rule' => ['nullable', 'string', 'max:100'],
             'explain.attachment' => ['nullable', 'file', 'max:10240', 'extensions:pdf,jpg,jpeg,png,webp,csv,xlsx,txt'],
+            'explain.split' => ['nullable', 'array', 'max:40'], 'explain.split.*.property_id' => ['nullable', 'integer'],
+            'explain.split.*.amount' => ['nullable', 'regex:/^-?[\d,]{1,14}(\.\d{1,2})?$/'], 'explain.split.*.note' => ['nullable', 'string', 'max:255'],
             'transfer_line_id' => ['nullable', 'integer'], 'transfer_account_id' => ['nullable', 'integer'],
         ]);
 
@@ -313,6 +317,18 @@ class BankController extends Controller
         if (($explain['category'] ?? null) === 'transfer') {
             $plan['transfer_line_id'] = $data['transfer_line_id'] ?? null;
             $plan['transfer_account_id'] = $data['transfer_account_id'] ?? null;
+        } elseif (($explain['category'] ?? null) === 'owner_payment') {
+            // A bulk payment for several units: one part per unit, each landing on that unit's owner.
+            // Amounts come from the building's invoice; left empty, the rest is shared by unit size (sq ft).
+            $rows = array_values(array_filter($explain['split'] ?? [], fn ($row) => filled($row['property_id'] ?? null) || filled($row['amount'] ?? null)));
+            $rest = abs($total) - array_sum(array_map(fn ($row) => abs($number($row['amount'] ?? 0)), $rows));
+            $blank = array_values(array_filter(array_map(fn ($row) => blank($row['amount'] ?? null) ? (int) ($row['property_id'] ?? 0) : null, $rows)));
+            $bySize = $blank && $rest > 0 ? BankMatching::splitBySize($rest, $blank) : [];
+            foreach ($rows as $row) {
+                $value = filled($row['amount'] ?? null) ? abs($number($row['amount'])) : ($bySize[(int) ($row['property_id'] ?? 0)] ?? 0);
+                $plan['explanations'][] = ['category' => 'owner_payment', 'property_id' => $row['property_id'] ?? null, 'amount' => $sign * $value,
+                    'note' => ($row['note'] ?? null) ?: ($explain['note'] ?? ''), 'attachment' => $request->file('explain.attachment')];
+            }
         } elseif (filled($explain['category'] ?? null)) {
             $rest = $total - array_sum(array_column($plan['parts'], 'amount')) - array_sum(array_column($plan['variances'], 'amount'));
             $plan['explanations'][] = ['amount' => filled($explain['amount'] ?? null) ? $number($explain['amount']) : $rest, 'attachment' => $request->file('explain.attachment')] + $explain;

@@ -24,7 +24,7 @@ class BankLineMatch extends Model
 
     /** What a bank line nobody expected can be. */
     public const EXPLANATIONS = [
-        'bank_charges' => 'Bank charges', 'owner_contribution' => 'Money paid in by a landlord', 'transfer' => 'Transfer between our accounts', 'refund' => 'Refund to a guest or channel',
+        'bank_charges' => 'Bank charges', 'owner_contribution' => 'Money paid in by a landlord', 'owner_payment' => 'Paid for an owner (service charge, general fund, DEWA, repairs), split per unit', 'transfer' => 'Transfer between our accounts', 'refund' => 'Refund to a guest or channel',
         'suspense' => 'Uncategorised for now (suspense, categorise before the cycle locks)', 'other' => 'Other (choose the ledger account)',
     ];
 

@@ -266,7 +266,7 @@ class FinancialStatements
 
         return [
             'sections' => $sections, 'opening' => $opening, 'closing' => $closing, 'net' => $net,
-            'ties' => $opening[0] + $net[0] === $closing[0] && ($cmp === null || $opening[1] + $net[1] === $closing[1]),
+            'ties' => $closing[0] === $opening[0] + $net[0] && ($cmp === null || $closing[1] === $opening[1] + $net[1]),
             'client_money' => [
                 'bank' => collect($nets)->only($clientBanks)->sum(),
                 'liability' => -($nets[Account::of(Account::GALA, Account::CLIENT_MONEY)->id] ?? 0),

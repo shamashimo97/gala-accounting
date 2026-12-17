@@ -237,6 +237,7 @@ final class BankTools
                         'note!' => S::string('', 255), 'expected_id' => S::int(), 'channel_id' => S::int(), 'upload_id' => S::string('Supporting document')]), 'At most 6'),
                     'explanation' => S::object(['category!' => S::enum(array_keys(BankLineMatch::EXPLANATIONS)), 'amount' => S::money('Default: what is left of the line'),
                         'gl_account' => S::string('For "other"', 10), 'landlord_id' => S::int('For owner contributions'), 'channel_id' => S::int(), 'note' => S::string('', 255),
+                        'split' => S::list(S::object(['property_id!' => S::int(), 'amount' => S::money('From the invoice. Leave out to share the rest by unit size (sq ft)'), 'note' => S::string('', 255)]), 'For owner_payment: one row per unit, adding up to the line'),
                         'save_rule' => S::string('Remember this narrative pattern for next time', 100), 'upload_id' => S::string()]),
                     'transfer_line_id' => S::int('The other statement\'s line, for a transfer'), 'transfer_account_id' => S::int('The other account, if its statement is not uploaded yet'),
                 ])
@@ -428,6 +429,16 @@ final class BankTools
         if (($explain['category'] ?? null) === 'transfer' || isset($a['transfer_line_id']) || isset($a['transfer_account_id'])) {
             $plan['transfer_line_id'] = $a['transfer_line_id'] ?? null;
             $plan['transfer_account_id'] = $a['transfer_account_id'] ?? null;
+        } elseif (($explain['category'] ?? null) === 'owner_payment') {
+            $rows = $explain['split'] ?? [];
+            $rest = abs($total) - array_sum(array_map(fn ($row) => isset($row['amount']) ? abs(Money::fils($row['amount'])) : 0, $rows));
+            $blank = array_values(array_map(fn ($row) => (int) $row['property_id'], array_filter($rows, fn ($row) => ! isset($row['amount']))));
+            $bySize = $blank && $rest > 0 ? BankMatching::splitBySize($rest, $blank) : [];
+            foreach ($rows as $row) {
+                $value = isset($row['amount']) ? abs(Money::fils($row['amount'])) : ($bySize[(int) $row['property_id']] ?? 0);
+                $plan['explanations'][] = ['category' => 'owner_payment', 'property_id' => $row['property_id'], 'amount' => $sign * $value,
+                    'note' => ($row['note'] ?? null) ?: ($explain['note'] ?? ''), 'attachment' => $file($explain['upload_id'] ?? null)];
+            }
         } elseif ($explain !== null) {
             $rest = $total - array_sum(array_column($plan['parts'], 'amount')) - array_sum(array_column($plan['variances'], 'amount'));
             $plan['explanations'][] = ['amount' => isset($explain['amount']) ? Money::fils($explain['amount']) : $rest, 'attachment' => $file($explain['upload_id'] ?? null)]

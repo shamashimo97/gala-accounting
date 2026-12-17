@@ -28,6 +28,7 @@ use App\Services\Settings;
 use App\Services\Vat\FafGenerator;
 use App\Services\Vat\FafValidator;
 use App\Services\Vat\LandlordVatPack;
+use App\Services\Vat\VatAccountantReview;
 use App\Services\Vat\VatFilingService;
 use App\Services\Vat\VatMonitor;
 use App\Services\Vat\VatReturnBuilder;
@@ -89,7 +90,7 @@ class VatFilingTest extends TestCase
     private function signOff(VatReturn $return): VatReturn
     {
         $filing = app(VatFilingService::class);
-        $review = app(\App\Services\Vat\VatAccountantReview::class);
+        $review = app(VatAccountantReview::class);
         $figures = $filing->figures($return);
         $open = $review->outstanding($return, $figures);
         if ($open !== []) {
@@ -652,7 +653,7 @@ class VatFilingTest extends TestCase
     {
         $this->fixtureQuarter();
         $filing = app(VatFilingService::class);
-        $review = app(\App\Services\Vat\VatAccountantReview::class);
+        $review = app(VatAccountantReview::class);
         $this->at('2027-01-15 10:00');
         $return = $this->gala();
 

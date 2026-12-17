@@ -1109,3 +1109,12 @@ All confirmed by Mazen on 2026-12-15; see "Approval of 2026-12-15" at the top. K
   count towards a landlord's registration threshold, and the FAF tax codes and customer country.
 - Phase 8 item 12 (⚠): reading supplier documents with the Anthropic API when `document_ai_enabled` is on
   (off by default).
+
+## Payments made for owners, split per unit (2026-12-17)
+
+Mazen: "sometimes you do a bulk payment, so it needs to be split per unit accordingly"; "they're split as per the square footage of the apartment ... the actual invoice clarifies how much payment was done for each unit".
+1. New bank explanation **Paid for an owner** (`owner_payment`), client money accounts only, money out. Each part names a unit; the unit's owner is charged.
+   Gala book: Dr 2000 Client Money (that landlord) / Cr bank. Landlord book: Dr **5800 Property Costs Paid for the Owner** (new) / Cr 1500 Due from Gala. No VAT: a disbursement of the owner's own money, not a Gala supply.
+2. One bank line can carry many parts (a building general fund for several units). Amounts come from the building's invoice (attach it). Any unit left without an amount shares the rest of the line by `size_sqft`; rounding goes to the largest unit. A unit without a size refuses the split.
+3. It shows on the owner's monthly statement as an adjustment and counts in the owner payout cycle (owed goes down). Not a rule pattern: bank rules can't name a unit.
+4. Do not also enter the same cost as a Hostaway owner expense, or it is counted twice in the payout cycle.
