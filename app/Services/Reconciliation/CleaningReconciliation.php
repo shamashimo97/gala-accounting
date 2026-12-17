@@ -3,11 +3,15 @@
 namespace App\Services\Reconciliation;
 
 use App\Enums\ReservationStatus;
+use App\Models\BankLine;
+use App\Models\BankMatchRule;
 use App\Models\CleaningCharge;
 use App\Models\CompanyExpense;
 use App\Models\Property;
 use App\Models\Reservation;
+use App\Models\ReservationLine;
 use App\Models\Supplier;
+use App\Support\Dubai;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
@@ -89,7 +93,50 @@ class CleaningReconciliation
                 'no_charge' => count(array_filter($rows, fn ($r) => $r['status'] === 'no_charge')),
             ],
             'self_billed' => $sbi,
+            'bank' => $this->bank($start, $end),
         ];
+    }
+
+    /**
+     * What actually went to the cleaning company from the bank (lines carrying its bank words), against the
+     * cleaning fees collected, month by month and in total: position > 0 still owed to the cleaners, < 0 overpaid.
+     */
+    public function bank(CarbonImmutable $start, CarbonImmutable $end): array
+    {
+        $supplier = Supplier::where('self_billed_cleaning', true)->whereNotNull('bank_pattern')->orderBy('id')->first();
+        if ($supplier === null) {
+            return ['supplier' => null, 'pattern' => null, 'lines' => collect(), 'paid_in_month' => 0, 'paid_to_date' => 0, 'collected_to_date' => 0, 'position' => 0];
+        }
+
+        $pattern = BankMatchRule::normalise($supplier->bank_pattern);
+        $lines = BankLine::whereNotNull('bank_account_id')->where('amount', '<', 0)->whereDate('booked_on', '<=', Dubai::today()->toDateString())
+            ->orderBy('booked_on')->get()->filter(fn (BankLine $l) => str_contains(BankMatchRule::normalise($l->narrative()), $pattern))->values();
+
+        $collected = (int) ReservationLine::where('code', 'cleaning_fee')
+            ->whereHas('reservation', fn ($q) => $q->invoiceable()->where('status', ReservationStatus::Confirmed)->whereDate('check_out', '<=', $end->toDateString())
+                ->whereHas('listing', fn ($l) => $l->whereNotNull('property_id')))
+            ->get()->sum(fn ($l) => Money::fils($l->amount));
+        $paid = (int) $lines->sum(fn ($l) => abs(Money::fils($l->amount)));
+
+        return [
+            'supplier' => $supplier, 'pattern' => $supplier->bank_pattern,
+            'lines' => $lines->filter(fn ($l) => $l->booked_on->between($start, $end->endOfDay()))->values(),
+            'paid_in_month' => (int) $lines->filter(fn ($l) => $l->booked_on->between($start, $end->endOfDay()))->sum(fn ($l) => abs(Money::fils($l->amount))),
+            'paid_to_date' => $paid, 'collected_to_date' => $collected, 'position' => $collected - $paid,
+        ];
+    }
+
+    public function setBankWords(string $words): Supplier
+    {
+        $words = mb_strtoupper(trim($words));
+        if (mb_strlen($words) < 5) {
+            throw ValidationException::withMessages(['bank_pattern' => 'Use at least five letters, so the bank words are specific to the cleaning company.']);
+        }
+        $supplier = Supplier::where('self_billed_cleaning', true)->orderBy('id')->first()
+            ?? throw ValidationException::withMessages(['bank_pattern' => 'No supplier is marked as the self-billed cleaning company.']);
+        $supplier->update(['bank_pattern' => $words]);
+
+        return $supplier;
     }
 
     /** The month's self-billed cleaning invoices and whether they were paid. */

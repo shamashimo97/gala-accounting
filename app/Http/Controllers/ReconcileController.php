@@ -106,6 +106,13 @@ class ReconcileController extends Controller
         return back()->with('status', 'Charge matched to the reservation.');
     }
 
+    public function cleaningBankWords(Request $request, CleaningReconciliation $cleaning): RedirectResponse
+    {
+        $supplier = $cleaning->setBankWords((string) $request->input('bank_pattern'));
+
+        return back()->with('status', "Payments to {$supplier->name} are now found on the bank by \"{$supplier->bank_pattern}\".");
+    }
+
     public function voidCleaningCharge(CleaningCharge $charge, CleaningReconciliation $cleaning): RedirectResponse
     {
         $cleaning->void($charge);

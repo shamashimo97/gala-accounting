@@ -13,6 +13,7 @@ use App\Models\Supplier;
 use App\Services\Bank\BankAccounts;
 use App\Services\Expenses\ExpenseService;
 use App\Services\Expenses\RecurringExpenses;
+use App\Services\Expenses\SupplierService;
 use App\Services\Ledger\MoneyMovements;
 use App\Services\Reconciliation\CleaningReconciliation;
 use App\Services\Reconciliation\OwnerPayoutReconciliation;
@@ -155,7 +156,18 @@ class ReconcileTest extends TestCase
         $cleaning->add($c, ['amount' => '280.00', 'reference' => 'J4'], null);
         $this->assertSame('underpaid', collect($cleaning->report('2026-10')['rows'])->firstWhere('reservation.id', $c->id)['status']);
 
-        $this->get(route('reconcile.cleaning', ['month' => '2026-10']))->assertOk()->assertSee('Paid more than collected');
+        // What went to the cleaning company from the bank, found by its bank words.
+        $single = app(BankAccounts::class)->create(['name' => 'Gala 8981', 'currency' => 'AED', 'type' => BankAccount::COMBINED, 'opening_balance' => '5000.00', 'opening_date' => '2026-10-01'], $this->accountant);
+        $this->upload($single, '5000.00', [['2026-10-28', 'IPP KALYANI KARUPPAIH ADMIN AND GENERAL', 'K1', '-700.00']]);
+        $golden = app(SupplierService::class)->save(['name' => 'Golden Pearl', 'country' => 'AE', 'emirate' => 'Dubai']);
+        $golden->update(['self_billed_cleaning' => true]);
+        $cleaning->setBankWords('kalyani');
+        $bank = $cleaning->report('2026-10')['bank'];
+        $this->assertSame(70000, $bank['paid_in_month']);
+        $this->assertSame(90000, $bank['collected_to_date']);
+        $this->assertSame(20000, $bank['position'], 'still owed to the cleaners');
+
+        $this->get(route('reconcile.cleaning', ['month' => '2026-10']))->assertOk()->assertSee('Paid more than collected')->assertSee('KALYANI');
     }
 
     public function test_recurring_bills_are_found_on_the_bank_marked_paid_and_booked_from_the_bank(): void

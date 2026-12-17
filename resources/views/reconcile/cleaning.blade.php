@@ -33,6 +33,32 @@
         </div>
     </div>
 
+    @php $bank = $report['bank']; @endphp
+    <div class="card overflow-x-auto">
+        <div class="card-header"><h2 class="card-title">Paid to the cleaning company from the bank{{ $bank['supplier'] ? ' ('.$bank['supplier']->name.', bank words "'.$bank['pattern'].'")' : '' }}</h2></div>
+        @if ($bank['supplier'])
+            <div class="grid gap-4 p-4 sm:grid-cols-4">
+                <div><div class="text-xs text-slate-500">Paid in {{ $report['label'] }}</div><div class="font-semibold tabular-nums">{{ $f($bank['paid_in_month']) }}</div></div>
+                <div><div class="text-xs text-slate-500">Cleaning collected, all stays to month end</div><div class="font-semibold tabular-nums">{{ $f($bank['collected_to_date']) }}</div></div>
+                <div><div class="text-xs text-slate-500">Paid to the cleaners, to date</div><div class="font-semibold tabular-nums">{{ $f($bank['paid_to_date']) }}</div></div>
+                <div><div class="text-xs text-slate-500">Position</div><div @class(['font-semibold tabular-nums', 'text-amber-700' => $bank['position'] > 0, 'text-red-700' => $bank['position'] < 0, 'text-emerald-700' => $bank['position'] === 0])>{{ $f($bank['position']) }}</div>
+                    <div class="text-xs text-slate-500">{{ $bank['position'] > 0 ? 'still owed to the cleaners' : ($bank['position'] < 0 ? 'paid more than collected' : 'even') }}</div></div>
+            </div>
+            @if ($bank['lines']->isNotEmpty())
+                <table class="table"><tbody>
+                @foreach ($bank['lines'] as $l)<tr><td class="whitespace-nowrap">{{ $l->booked_on->format('d M Y') }}</td><td class="text-right tabular-nums">{{ Money::format($l->amount) }}</td><td class="text-xs">{{ \Illuminate\Support\Str::limit($l->narrative(), 80) }}</td><td>{{ $l->status }}</td></tr>@endforeach
+                </tbody></table>
+            @endif
+        @else
+            <p class="p-4 text-sm text-slate-500">Set the words that identify payments to the cleaning company on the bank statement.</p>
+        @endif
+        @can('record-payouts')
+            <form method="POST" action="{{ route('reconcile.cleaning.bank-words') }}" class="flex gap-2 border-t border-slate-100 p-4">@csrf
+                <input class="input w-48" name="bank_pattern" value="{{ $bank['pattern'] }}" placeholder="e.g. KALYANI" aria-label="Bank words"><button class="btn btn-secondary">Save bank words</button>
+            </form>
+        @endcan
+    </div>
+
     <div class="card overflow-x-auto">
         <table class="table">
             <thead><tr><th>Check-out</th><th>Reservation</th><th>Property</th><th class="text-right">Collected</th><th class="text-right">Charged</th><th class="text-right">Difference</th><th>Status</th>@can('record-payouts')<th>Add a charge</th>@endcan</tr></thead>

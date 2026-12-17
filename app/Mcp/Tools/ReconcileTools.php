@@ -121,6 +121,8 @@ final class ReconcileTools
                             'difference' => $d($x['difference']), 'status' => $x['status']], $r['rows']),
                         'unmatched' => $r['unmatched']->map(fn (CleaningCharge $c) => ['id' => $c->id, 'date' => $c->service_date->toDateString(), 'amount' => $c->amount, 'reference' => $c->reference, 'note' => $c->notes])->all(),
                         'totals' => ['collected' => $d($r['totals']['collected']), 'charged' => $d($r['totals']['charged']), 'unmatched' => $d($r['totals']['unmatched']), 'difference' => $d($r['totals']['difference']), 'flagged' => $r['totals']['flagged']],
+                        'paid_from_bank' => ['bank_words' => $r['bank']['pattern'], 'paid_in_month' => $d($r['bank']['paid_in_month']), 'paid_to_date' => $d($r['bank']['paid_to_date']),
+                            'collected_to_date' => $d($r['bank']['collected_to_date']), 'position' => $d($r['bank']['position'])],
                         'self_billed' => $r['self_billed']->map(fn ($e) => ['ref' => $e->ref, 'gross' => $e->gross, 'status' => $e->status, 'paid_on' => $e->paid_on?->toDateString()])->all(),
                     ], "{$r['label']}: collected ".$d($r['totals']['collected']).', charged '.$d($r['totals']['charged']).", {$r['totals']['flagged']} stay(s) flagged.");
                 }),
@@ -147,6 +149,11 @@ final class ReconcileTools
                 ->scope('write:finance')->can('record-payouts')->covers('ReconcileController@assignCleaningCharge')
                 ->args(['charge_id!' => S::int(), 'reservation!' => S::string('', 60)])
                 ->handle(fn (array $a) => Result::ok(app(CleaningReconciliation::class)->assign(CleaningCharge::findOrFail($a['charge_id']), $a['reservation']), 'Charge matched.')),
+
+            Tool::make('set_cleaning_company_bank_words', 'Set the words that identify payments to the cleaning company on the bank statement (e.g. KALYANI).')
+                ->scope('write:finance')->can('record-payouts')->covers('ReconcileController@cleaningBankWords')
+                ->args(['bank_pattern!' => S::string('5+ letters', 100)])
+                ->handle(fn (array $a) => Result::ok(app(CleaningReconciliation::class)->setBankWords($a['bank_pattern']), 'Bank words saved.')),
 
             Tool::make('remove_cleaning_charge', 'Take a cleaning charge out of the reconciliation (entered in error). It is kept, marked void.')
                 ->scope('write:finance')->can('record-payouts')->covers('ReconcileController@voidCleaningCharge')

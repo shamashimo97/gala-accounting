@@ -1043,6 +1043,16 @@ treatment, numbering or the management fee calculation.
    treatment per rule. ⚠ Whether UAE reverse charge applies to foreign software is on the Accountant questions page
    ("foreign_saas_reverse_charge") for the accountant to confirm; if so, those bills are rebooked.
 
+### Payees named by Mazen (2026-12-17)
+
+- Brendon Rex Crawford = owner payout (Carson B 2913); Sundeep Mudgal = owner payout (Vera 1609 owner). Not bills.
+- Kalyani Karuppaih = the cleaning company. Suppliers now carry bank words (`suppliers.bank_pattern`); the self-billed
+  cleaning supplier starts with KALYANI. The cleaning check shows what went to the cleaners from the bank against the
+  cleaning fees collected (position to date: owed or overpaid), and the self-billed invoice is found on the bank by
+  those words. Payments to a supplier with bank words are never offered as recurring bills.
+- SwiftStay is paid to Digital Blue Project Management; months not paid are unpaid (shown overdue), not paid elsewhere.
+- Hostaway and PriceLabs are paid by card, so they never appear on 8981: use "Mark paid" (from the card) each month.
+
 ## Queued specs (received 2026-12-11)
 
 | Spec | File | Applies to |

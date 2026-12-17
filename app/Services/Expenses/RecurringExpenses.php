@@ -216,9 +216,15 @@ class RecurringExpenses
             ->reject(fn (BankLine $l) => $payouts->contains(fn ($p) => $p->amount === number_format(abs((float) $l->amount), 2, '.', '')
                 && abs($p->paid_on->diffInDays($l->booked_on, false)) <= 3));
 
+        // Suppliers already found by their bank words (the cleaning company) are not recurring bills.
+        $supplierWords = Supplier::whereNotNull('bank_pattern')->pluck('bank_pattern')->map(fn ($p) => BankMatchRule::normalise($p))->filter();
+
         $groups = [];
         foreach ($lines as $line) {
             $squashed = BankMatchRule::normalise($line->narrative());
+            if ($supplierWords->contains(fn ($w) => str_contains($squashed, $w))) {
+                continue;
+            }
             $known = collect(array_keys(self::KNOWN))->first(fn ($k) => str_contains($squashed, $k));
             if ($known) {
                 $groups[$known][] = $line;
