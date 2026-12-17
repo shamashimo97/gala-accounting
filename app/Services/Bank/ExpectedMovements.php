@@ -68,9 +68,15 @@ class ExpectedMovements
             $current ? $current->update($row) : ExpectedMovement::create($row + ['status' => ExpectedMovement::EXPECTED, 'matched_amount' => '0.00', 'currency' => 'AED']);
         }
 
-        // What is no longer expected (a cancelled booking, a reversed bill) leaves the register if nothing was matched to it.
+        // What is no longer expected (a cancelled booking, a reversed bill) leaves the register if nothing was ever matched to it.
+        // One with only undone matches keeps that history, so it is written off instead of deleted.
         $existing->reject(fn ($m, $key) => $rows->has($key))->filter(fn (ExpectedMovement $m) => $m->isOpen() && $m->status !== ExpectedMovement::PARTIAL)
-            ->each(fn (ExpectedMovement $m) => $m->matches()->exists() ? null : $m->delete());
+            ->each(function (ExpectedMovement $m) {
+                if ($m->matches()->exists()) {
+                    return;
+                }
+                BankLineMatch::where('expected_movement_id', $m->id)->exists() ? $m->update(['status' => ExpectedMovement::WRITTEN_OFF]) : $m->delete();
+            });
 
         foreach (ExpectedMovement::whereIn('status', [ExpectedMovement::EXPECTED, ExpectedMovement::DUE, ExpectedMovement::OVERDUE])->get() as $m) {
             $status = match (true) {

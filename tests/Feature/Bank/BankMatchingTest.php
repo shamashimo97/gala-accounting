@@ -321,6 +321,11 @@ class BankMatchingTest extends TestCase
         // Undoing that match reverses the payment and the bill is unpaid again.
         $this->matching()->unmatch($this->line($this->operating, '-1050.00'), 'Paid a different invoice', $this->accountant);
         $this->assertSame([null, '10000.00', '-1050.00'], [$expense->fresh()->paid_on, $this->gl('1010'), $this->gl('2400')]);
+
+        // Reversing the bill afterwards: the movement keeps its match history, so it is written off, not deleted.
+        $expenses->reverse($expense->fresh(), 'Booked in error');
+        app(ExpectedMovements::class)->sync();
+        $this->assertSame(ExpectedMovement::WRITTEN_OFF, ExpectedMovement::where('key', "exp:{$expense->id}")->value('status'));
     }
 
     public function test_money_that_does_not_arrive_ages_into_missing_money_and_can_be_written_off(): void
