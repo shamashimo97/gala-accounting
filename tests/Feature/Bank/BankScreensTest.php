@@ -112,7 +112,7 @@ class BankScreensTest extends TestCase
         $this->actingAs($this->userWithRole(Role::ReadOnly));
 
         $this->get(route('bank.index'))->assertOk();
-        $this->get(route('bank.review', ['line' => $line->id]))->assertOk()->assertDontSee('Confirm and post');
+        $this->get(route('bank.review', ['line' => $line->id]))->assertOk()->assertDontSee('>Confirm and post</button>', false);
         $this->get(route('bank.accounts'))->assertOk()->assertDontSee('AE07 0331')->assertDontSee('Add a bank account');
         $this->get(route('bank.upload'))->assertOk();
 

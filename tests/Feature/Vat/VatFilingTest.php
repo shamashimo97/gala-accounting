@@ -425,7 +425,7 @@ class VatFilingTest extends TestCase
         foreach ([Role::ReadOnly, Role::Operations] as $role) {
             $this->actingAs($this->userWithRole($role));
             $this->get(route('vat.index'))->assertOk()->assertDontSee('Generate audit file');
-            $this->get(route('vat.gala', '2026-Q4'))->assertOk()->assertDontSee('Back to draft')->assertDontSee('Add an adjustment');
+            $this->get(route('vat.gala', '2026-Q4'))->assertOk()->assertDontSee('Back to draft')->assertDontSee('>Add an adjustment</summary>', false);
             $this->get(route('vat.landlord', [$this->registered, '2026-Q4']))->assertOk()->assertDontSee('Email VAT pack');
             $this->post(route('vat.returns.advance', [$current, 'reopen']))->assertForbidden();
             $this->post(route('vat.returns.advance', [$current, 'filed']))->assertForbidden();

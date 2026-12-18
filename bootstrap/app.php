@@ -1,6 +1,7 @@
 <?php
 
 use App\Exceptions\PeriodLockedException;
+use App\Http\Middleware\ApplyViewAs;
 use App\Http\Middleware\EnsureTwoFactorEnabled;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\RefuseBearerTokens;
@@ -10,6 +11,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -25,6 +27,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'active' => EnsureUserIsActive::class,
             '2fa.enforced' => EnsureTwoFactorEnabled::class,
+            'view-as' => ApplyViewAs::class,
         ]);
         $middleware->redirectUsersTo('/');
     })
@@ -33,6 +36,11 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->render(fn (PeriodLockedException $e, Request $request) => $request->expectsJson()
             ? response()->json(['message' => $e->getMessage()], 422)
             : back()->withInput()->withErrors(['period' => $e->getMessage()]));
+
+        // Forgot password while mail is down: say so on the form instead of a server error page.
+        $exceptions->render(fn (TransportExceptionInterface $e, Request $request) => $request->routeIs('password.email') && ! $request->expectsJson()
+            ? back()->withInput()->withErrors(['email' => 'The reset email could not be sent right now. Ask the owner for a reset link from the Users page.'])
+            : null);
 
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),

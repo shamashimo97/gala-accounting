@@ -19,6 +19,8 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Support\Facades\Mail;
+use App\Mail\Transport\ResendApiTransport;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -31,6 +33,8 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Mail::extend('resend-api', fn () => new ResendApiTransport(config('services.resend.key')));
+
         Password::defaults(fn () => Password::min(12)->mixedCase()->numbers());
 
         Gate::define('write', fn (User $user) => $user->role->canWrite());

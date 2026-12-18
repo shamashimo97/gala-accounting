@@ -17,6 +17,11 @@
 <x-layouts.app title="Dashboard" :heading="$greeting.', '.$firstName">
     <x-slot:subtitle>{{ $properties }} {{ Str::plural('property', $properties) }} across {{ $landlords }} {{ Str::plural('landlord', $landlords) }} · {{ $blockedProperties }} blocked from invoicing</x-slot:subtitle>
 
+    <a href="{{ route('today') }}" class="kpi tone-navy flex items-center justify-between gap-4">
+        <div><div class="kpi-label">Start here</div><div class="kpi-value kpi-value-sm">What to do now</div><div class="kpi-hint">Every step waiting for you, in order, with a count and one link each. New to a page? Press "How this page works" on it, or open the Guide.</div></div>
+        <span class="btn btn-primary">Open</span>
+    </a>
+
     @if ($vatReminders || $vatThresholdAlerts)
         <div class="card divide-y divide-slate-100">
             <div class="card-header"><h2 class="card-title">VAT today</h2><a class="text-sm text-brand-600 hover:underline" href="{{ route('vat.index') }}">VAT overview</a></div>

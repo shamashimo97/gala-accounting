@@ -11,6 +11,8 @@ use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\CompletenessController;
 use App\Http\Controllers\ConversionController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\GuideController;
+use App\Http\Controllers\TodayController;
 use App\Http\Controllers\DiscrepancyController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\EInvoicingController;
@@ -59,6 +61,8 @@ Route::middleware(['auth', 'active'])->group(function () {
     // Everything below requires confirmed 2FA for any role that can write.
     Route::middleware('2fa.enforced')->group(function () {
         Route::get('/', DashboardController::class)->name('dashboard');
+        Route::get('/today', TodayController::class)->name('today');
+        Route::get('/guide', GuideController::class)->name('guide');
 
         Route::middleware('can:manage-users')->group(function () {
             Route::get('/users', [UserController::class, 'index'])->name('users.index');

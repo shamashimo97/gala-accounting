@@ -277,7 +277,7 @@ class ExpenseTest extends TestCase
         $this->get(route('expenses.show', $expense))->assertOk()->assertSee('BSO-2291.pdf')->assertSee('Post expense')->assertSee('1,050.00');
         $this->post(route('expenses.post', $expense))->assertSessionHas('status');
         $this->post(route('expenses.pay', $expense), ['date' => '2026-12-03', 'reference' => 'TRF-9'])->assertSessionHas('status');
-        $this->get(route('expenses.show', $expense))->assertOk()->assertSee('Posted · paid')->assertSee('TRF-9')->assertDontSee('Post expense');
+        $this->get(route('expenses.show', $expense))->assertOk()->assertSee('Posted · paid')->assertSee('TRF-9')->assertDontSee('>Post expense</button>', false);
         $this->get(route('expenses.index', ['status' => 'posted']))->assertOk()->assertSee('EXP-000001');
         $this->get(route('expenses.edit', $expense))->assertNotFound();
         $this->get(route('suppliers.index'))->assertOk()->assertSee('Cloudware Inc');
@@ -286,7 +286,7 @@ class ExpenseTest extends TestCase
         // Read-only and operations users can look but not book.
         foreach ([Role::ReadOnly, Role::Operations] as $role) {
             $this->actingAs($this->userWithRole($role));
-            $this->get(route('expenses.index'))->assertOk()->assertDontSee('Book expense');
+            $this->get(route('expenses.index'))->assertOk()->assertDontSee('>Book expense</a>', false);
             $this->get(route('expenses.create'))->assertForbidden();
             $this->post(route('expenses.reverse', $expense), ['reason' => 'x'])->assertForbidden();
             $this->post(route('suppliers.store'), ['name' => 'x', 'country' => 'AE'])->assertForbidden();

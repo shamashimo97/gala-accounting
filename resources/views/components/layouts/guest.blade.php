@@ -27,7 +27,7 @@
                 @endif
                 {{ $slot }}
             </div>
-            <p class="mt-6 text-center text-xs text-white/45">Internal system. Access by invitation only.</p>
+            <p class="mt-6 text-center text-xs text-white/45">Internal system. Access by invitation or the owner's approval.</p>
         </div>
     </main>
 </body>

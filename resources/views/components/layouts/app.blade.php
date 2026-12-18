@@ -3,6 +3,8 @@
     // [label, route, ability, pattern that marks it active]; null label = group heading
     $nav = [
         ['Dashboard', 'dashboard', null, 'dashboard'],
+        ['What to do now', 'today', null, 'today'],
+        ['Guide', 'guide', null, 'guide'],
         ['Company insights', 'insights.index', 'view-insights', 'insights.*'],
         [null, 'Master data', null, null],
         ['Landlords', 'landlords.index', null, 'landlords.*'],
@@ -65,6 +67,8 @@
     $icons = [
         'Dashboard' => '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>',
         'Company insights' => '<path d="M3 17l5-5 4 4 8-8"/><path d="M14 8h6v6"/>',
+        'What to do now' => '<path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 1 1 2-2M3.5 12l1 1 2-2M3.5 18l1 1 2-2"/>',
+        'Guide' => '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14"/><path d="M12 17h.01"/>',
         'Master data' => '<path d="M4 21V8l8-5 8 5v13"/><path d="M9 21v-6h6v6"/><path d="M9 11h.01M15 11h.01"/>',
         'Bookings' => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
         'Invoicing' => '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
@@ -94,6 +98,7 @@
     $sections = array_values(array_filter($sections, fn ($s) => isset($s['link']) || count($s['items']) > 0));
     $initials = collect(preg_split('/\s+/', trim($user->name)))->filter()->take(2)->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->implode('');
     $now = \App\Support\Dubai::now();
+    $help = \App\Support\Guide::forRoute(request()->route()?->getName());
 @endphp
 <!DOCTYPE html>
 <html lang="en" class="h-full">
@@ -177,9 +182,12 @@
                     @isset($subtitle)<p class="mt-1 max-w-4xl text-sm text-slate-500">{{ $subtitle }}</p>@endisset
                     <p class="mt-1.5 text-xs text-slate-400">{{ $now->format('l d.m') }} · {{ $now->format('g:i A') }} Dubai time</p>
                 </div>
-                @isset($actions)
-                    <div class="flex flex-wrap items-center gap-2">{{ $actions }}</div>
-                @endisset
+                @if (isset($actions) || $help)
+                    <div class="flex flex-wrap items-center gap-2">
+                        @if ($help)<button type="button" class="btn btn-secondary" data-help-open aria-haspopup="dialog"><span aria-hidden="true" class="mr-1 inline-flex h-5 w-5 items-center justify-center rounded-full bg-brand-600 text-xs font-bold text-white">?</span>How this page works</button>@endif
+                        {{ $actions ?? '' }}
+                    </div>
+                @endif
             </div>
         </header>
 
@@ -199,8 +207,31 @@
             @endif
             {{ $slot }}
         </main>
+        @if ($help)
+            <dialog id="help-panel" class="m-0 ml-auto h-full max-h-none w-full max-w-xl overflow-y-auto bg-white p-0 shadow-2xl backdrop:bg-navy/40" aria-labelledby="help-title">
+                <div class="sticky top-0 flex items-center justify-between gap-4 border-b border-slate-200 bg-white px-6 py-4">
+                    <div><div class="text-xs font-semibold tracking-wide text-brand-600 uppercase">How this page works</div><h2 id="help-title" class="text-xl font-bold text-slate-900">{{ $help['title'] }}</h2></div>
+                    <button type="button" class="btn btn-secondary" data-help-close>Close</button>
+                </div>
+                @include('guide._topic', ['topic' => $help])
+                <div class="border-t border-slate-200 px-6 py-4 text-sm"><a class="font-semibold text-brand-600 hover:underline" href="{{ route('guide') }}#{{ $help['key'] }}">Open the full guide</a> · <a class="font-semibold text-brand-600 hover:underline" href="{{ route('today') }}">What to do now</a></div>
+            </dialog>
+        @endif
     </div>
 </div>
+<script>
+    // "How this page works": open the help panel from the header button, or with "?" on the keyboard.
+    (function () {
+        var panel = document.getElementById('help-panel');
+        if (! panel) return;
+        document.querySelectorAll('[data-help-open]').forEach(function (b) { b.addEventListener('click', function () { panel.showModal(); }); });
+        panel.querySelectorAll('[data-help-close]').forEach(function (b) { b.addEventListener('click', function () { panel.close(); }); });
+        panel.addEventListener('click', function (e) { if (e.target === panel) panel.close(); });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === '?' && ! /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) && ! panel.open) { e.preventDefault(); panel.showModal(); }
+        });
+    })();
+</script>
 <script>
     // Remember which sidebar groups are open, like SwiftStay's rail. The group holding the current page always opens.
     (function () {

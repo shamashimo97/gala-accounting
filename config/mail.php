@@ -65,6 +65,11 @@ return [
             'transport' => 'resend',
         ],
 
+        // Resend over HTTPS without the resend/resend-php package (see App\Mail\Transport\ResendApiTransport).
+        'resend-api' => [
+            'transport' => 'resend-api',
+        ],
+
         'sendmail' => [
             'transport' => 'sendmail',
             'path' => env('MAIL_SENDMAIL_PATH', '/usr/sbin/sendmail -bs -i'),

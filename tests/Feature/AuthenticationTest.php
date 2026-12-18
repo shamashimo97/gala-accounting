@@ -20,13 +20,10 @@ class AuthenticationTest extends TestCase
         }
     }
 
-    public function test_there_is_no_public_sign_up(): void
+    public function test_fortify_registration_stays_off(): void
     {
         $this->assertFalse(Route::has('register'));
         $this->get('/register')->assertNotFound();
-        $this->post('/register', ['name' => 'X', 'email' => 'x@example.com', 'password' => 'Password12345', 'password_confirmation' => 'Password12345'])
-            ->assertNotFound();
-        $this->assertSame(0, User::count());
     }
 
     public function test_login_page_renders(): void

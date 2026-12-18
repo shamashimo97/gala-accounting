@@ -58,6 +58,13 @@ class AuditLog extends Model
             $meta = ['mcp_token' => $context->token()] + $meta;
         }
 
+        // While a super admin views as someone, anything logged is theirs, noting whose view it was.
+        $viewer = \App\Support\ViewAs::realUser();
+        if ($viewer !== null && $userId === null) {
+            $meta = $meta + ['viewing_as' => auth()->id()];
+            $userId = $viewer->id;
+        }
+
         return static::create([
             'user_id' => $userId ?? auth()->id(),
             'source' => $context->source(),

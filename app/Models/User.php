@@ -12,7 +12,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 
-#[Fillable(['name', 'email', 'password', 'role', 'is_active', 'invited_by'])]
+#[Fillable(['name', 'email', 'password', 'role', 'is_active', 'invited_by', 'signup_status', 'requested_role', 'signup_note', 'approved_by', 'approved_at'])]
 #[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'])]
 class User extends Authenticatable
 {
@@ -32,7 +32,28 @@ class User extends Authenticatable
             'password' => 'hashed',
             'role' => Role::class,
             'is_active' => 'boolean',
+            'approved_at' => 'datetime',
         ];
+    }
+
+    public const SIGNUP_PENDING = 'pending';
+
+    public const SIGNUP_REJECTED = 'rejected';
+
+    public function isPendingApproval(): bool
+    {
+        return $this->signup_status === self::SIGNUP_PENDING;
+    }
+
+    public function isRejected(): bool
+    {
+        return $this->signup_status === self::SIGNUP_REJECTED;
+    }
+
+    /** @param  \Illuminate\Database\Eloquent\Builder<self>  $query */
+    public function scopePendingApproval($query): void
+    {
+        $query->where('signup_status', self::SIGNUP_PENDING);
     }
 
     public function hasRole(Role ...$roles): bool

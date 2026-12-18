@@ -34,6 +34,10 @@ final class Registry
         'VatController@confirmBoxes' => 'The accountant confirms each VAT201 box in the app, as a person.',
         'VatController@storeNote' => 'Notes on a VAT return are the accountant\'s, written in the app.',
         'UserController@update' => 'People and their access are managed in the app only.',
+        'UserController@approve' => 'People and their access are managed in the app only.',
+        'UserController@reject' => 'People and their access are managed in the app only.',
+        'UserController@resetLink' => 'People and their access are managed in the app only.',
+        'ViewAsController@start' => 'Viewing the app as another person is the Owner\'s, in the app only.',
         'InvitationController@store' => 'People and their access are managed in the app only.',
         'InvitationController@destroy' => 'People and their access are managed in the app only.',
         'ApiTokenController@index' => 'MCP tokens are managed by the Owner in the app only: an AI must not see or widen its own access.',
@@ -48,6 +52,7 @@ final class Registry
         'LedgerController@create', 'ImportController@show', 'ReconciliationController@auditPackForm', 'BankController@upload',
         'StyleguideController@invoices', 'StyleguideController@sample', 'SecurityController', 'UserController@index',
         'InvitationController@show', 'InvitationController@accept', 'HostawayWebhookController',
+        'SignUpController', 'ViewAsController@exit', // the public sign-up form and leaving View as
         'ExpenseSheetController', // file upload + review screen; MCP clients use match_property + add_owner_expense
     ];
 

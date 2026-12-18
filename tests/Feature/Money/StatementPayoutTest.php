@@ -381,7 +381,7 @@ class StatementPayoutTest extends TestCase
         foreach ([Role::ReadOnly, Role::Operations] as $role) {
             $this->actingAs($this->userWithRole($role));
             $this->get(route('statements.index', ['period' => '2026-10']))->assertOk();
-            $this->get(route('payouts.index'))->assertOk()->assertDontSee('Record payout');
+            $this->get(route('payouts.index'))->assertOk()->assertDontSee('>Record payout</a>', false);
             $this->get(route('payouts.create', $landlord))->assertForbidden();
             $this->post(route('payouts.store', $landlord), ['amount' => '1.00'])->assertForbidden();
             $this->post(route('statements.reopen', $statement), ['reason' => 'x'])->assertForbidden();
