@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\DiscrepancyStatus;
 use App\Models\Discrepancy;
+use App\Models\HostawayListing;
 use App\Models\Reservation;
 use App\Models\User;
 use Illuminate\Support\Facades\Validator;
@@ -13,8 +14,12 @@ use Illuminate\Validation\Rule;
 class DiscrepancyService
 {
     /** Raise a discrepancy, or refresh the one already open for the same reservation and type. */
-    public function raise(string $type, string $severity, ?Reservation $reservation, string $summary, array $details = []): Discrepancy
+    public function raise(string $type, string $severity, ?Reservation $reservation, string $summary, array $details = []): ?Discrepancy
     {
+        if ($this->disregarded($reservation)) {
+            return null;
+        }
+
         $existing = Discrepancy::active()->where('type', $type)->where('reservation_id', $reservation?->id)->first();
 
         if ($existing) {
@@ -49,6 +54,9 @@ class DiscrepancyService
     public function flag(string $check, string $type, string $severity, string $summary, array $options = []): ?Discrepancy
     {
         $reservation = $options['reservation'] ?? null;
+        if ($this->disregarded($reservation)) {
+            return null;
+        }
         $subject = $options['subject'] ?? null;
         $same = fn () => Discrepancy::where('type', $type)->where('reservation_id', $reservation?->id)->where('subject', $subject);
 
@@ -77,6 +85,12 @@ class DiscrepancyService
             'type' => $type, 'reservation_id' => $reservation?->id, 'subject' => $subject,
             'status' => DiscrepancyStatus::Open, 'detected_at' => now(),
         ]);
+    }
+
+    /** A booking on a listing flagged internal-only (a test or log listing) is outside the books: nothing is raised for it. */
+    private function disregarded(?Reservation $reservation): bool
+    {
+        return $reservation !== null && HostawayListing::where('hostaway_listing_id', $reservation->hostaway_listing_id)->where('internal_only', true)->exists();
     }
 
     /** The check now passes: close what was open for it, saying why. */

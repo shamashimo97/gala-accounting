@@ -15,6 +15,7 @@ use App\Models\Property;
 use App\Models\Reservation;
 use App\Models\ReservationSnapshot;
 use App\Models\SyncRun;
+use App\Services\DiscrepancyService;
 use App\Services\Hostaway\HostawayClient;
 use App\Services\Hostaway\HostawaySync;
 use App\Services\Hostaway\ReservationImporter;
@@ -353,6 +354,26 @@ class HostawaySyncTest extends TestCase
         $property = Property::factory()->create();
         $mapping->map($reservation->listing, $property);
         $this->assertSame($property->id, $reservation->fresh()->property()->id);
+    }
+
+    public function test_flagging_a_listing_internal_only_later_closes_its_discrepancies_and_raises_no_more(): void
+    {
+        $this->remote[1] = $this->hostawayReservation(1, ['listingMapId' => 122458, 'totalPrice' => 1, 'airbnbExpectedPayoutAmount' => null, 'financeField' => []]);
+        $this->sync();
+        $reservation = Reservation::sole();
+        $this->assertSame(1, Discrepancy::active()->where('reservation_id', $reservation->id)->count());
+
+        $mapping = app(ListingMappingService::class);
+        $mapping->setInternalOnly($reservation->listing, true, 'Test listing: disregard');
+
+        $closed = Discrepancy::where('reservation_id', $reservation->id)->sole();
+        $this->assertSame(0, Discrepancy::active()->where('reservation_id', $reservation->id)->count());
+        $this->assertStringContainsString('Test listing: disregard', $closed->resolution_note);
+
+        // Nothing is raised for it again, by any check.
+        $this->assertNull(app(DiscrepancyService::class)->raise('no_finance_breakdown', Discrepancy::HIGH, $reservation, 'again'));
+        $this->assertNull(app(DiscrepancyService::class)->flag('payouts', 'payout_missing', Discrepancy::HIGH, 'again', ['reservation' => $reservation]));
+        $this->assertSame(0, Discrepancy::active()->count());
     }
 
     public function test_statuses_are_normalised_and_only_bookings_are_checked(): void

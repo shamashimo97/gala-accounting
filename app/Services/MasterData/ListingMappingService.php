@@ -2,8 +2,11 @@
 
 namespace App\Services\MasterData;
 
+use App\Enums\DiscrepancyStatus;
+use App\Models\Discrepancy;
 use App\Models\HostawayListing;
 use App\Models\Property;
+use App\Models\Reservation;
 use Illuminate\Validation\ValidationException;
 
 /** Manual mapping of Hostaway listings to properties. Unmapped listings block invoicing. */
@@ -48,6 +51,18 @@ class ListingMappingService
         }
 
         $listing->update(['internal_only' => $internalOnly, 'internal_only_reason' => $internalOnly ? $reason : null]);
+
+        // Its bookings leave the books, so what was open about them is closed, saying why.
+        if ($internalOnly) {
+            Discrepancy::active()
+                ->whereIn('reservation_id', Reservation::where('hostaway_listing_id', $listing->hostaway_listing_id)->select('id'))
+                ->get()
+                ->each(fn (Discrepancy $d) => $d->update([
+                    'status' => DiscrepancyStatus::Resolved,
+                    'resolution_note' => "Listing {$listing->hostaway_listing_id} flagged internal-only: {$reason}",
+                    'resolved_at' => now(),
+                ]));
+        }
 
         return $listing;
     }

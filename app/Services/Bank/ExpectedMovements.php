@@ -178,7 +178,7 @@ class ExpectedMovements
         $expediaDays = (int) $this->settings->get('missing_money_days_expedia');
         $otherDays = (int) $this->settings->get('missing_money_days');
 
-        return Reservation::with('channel')->whereNull('cancelled_on')
+        return Reservation::with('channel')->invoiceable()->whereNull('cancelled_on')
             ->where(fn ($q) => $q->whereIn('id', $supplies->keys())->orWhere('expected_payout', '>', 0))->get()->toBase()
             ->map(function (Reservation $r) use ($supplies, $receipts, $reported, $receivable, $expediaDays, $otherDays) {
                 $supply = $supplies->get($r->id);
