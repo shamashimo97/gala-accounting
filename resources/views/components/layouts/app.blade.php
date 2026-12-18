@@ -1,4 +1,4 @@
-@props(['title'])
+@props(['title', 'heading' => null])
 @php
     // [label, route, ability, pattern that marks it active]; null label = group heading
     $nav = [
@@ -60,6 +60,40 @@
         ['Users', 'users.index', 'manage-users', 'users.*'],
     ];
     $user = auth()->user();
+
+    // Line icons (24x24, stroke) for the top items and each group, in the SwiftStay rail style.
+    $icons = [
+        'Dashboard' => '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>',
+        'Company insights' => '<path d="M3 17l5-5 4 4 8-8"/><path d="M14 8h6v6"/>',
+        'Master data' => '<path d="M4 21V8l8-5 8 5v13"/><path d="M9 21v-6h6v6"/><path d="M9 11h.01M15 11h.01"/>',
+        'Bookings' => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
+        'Invoicing' => '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
+        'Money' => '<rect x="2.5" y="6" width="19" height="13" rx="2"/><path d="M2.5 10h19"/><path d="M16 15h2"/>',
+        'Bank' => '<path d="M3 10h18L12 4z"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18"/>',
+        'Control' => '<path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/><path d="m9 12 2 2 4-4"/>',
+        'Ledgers' => '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M8 7h7M8 11h7"/>',
+        'System' => '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3.6 15 1.7 1.7 0 0 0 2 14H2a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 3.6 9a1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 4.6 1.7 1.7 0 0 0 10 3V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+    ];
+
+    // Turn the flat list into top-level links and collapsible groups (only items this user may see).
+    $sections = [];
+    $group = null;
+    foreach ($nav as [$label, $route, $ability, $pattern]) {
+        if ($label === null) {
+            $sections[] = ['group' => $route, 'items' => []];
+            $group = array_key_last($sections);
+        } elseif (! $ability || $user->can($ability)) {
+            $item = ['label' => $label, 'route' => $route, 'active' => request()->routeIs($pattern)];
+            if ($group === null) {
+                $sections[] = ['link' => $item];
+            } else {
+                $sections[$group]['items'][] = $item;
+            }
+        }
+    }
+    $sections = array_values(array_filter($sections, fn ($s) => isset($s['link']) || count($s['items']) > 0));
+    $initials = collect(preg_split('/\s+/', trim($user->name)))->filter()->take(2)->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->implode('');
+    $now = \App\Support\Dubai::now();
 @endphp
 <!DOCTYPE html>
 <html lang="en" class="h-full">
@@ -67,67 +101,97 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
+    <meta name="theme-color" content="#052338">
     <title>{{ $title }} · Gala Guests Accounting</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="h-full bg-ground font-sans text-slate-900 antialiased">
+<body class="h-full bg-ground font-sans text-slate-700 antialiased">
 <div class="flex min-h-full">
-    <aside class="sticky top-0 hidden h-screen w-60 shrink-0 flex-col bg-brand-950 md:flex">
-        <div class="px-5 py-6">
-            <div class="text-[11px] font-semibold tracking-[0.25em] text-brand-100/60 uppercase">Gala Guests</div>
-            <div class="text-base font-semibold text-white">Accounting</div>
-        </div>
-        <nav class="flex-1 space-y-0.5 overflow-y-auto px-3">
-            @foreach ($nav as [$label, $route, $ability, $pattern])
-                @if ($label === null)
-                    <div class="px-3 pt-4 pb-1 text-[10px] font-semibold tracking-[0.18em] text-brand-100/40 uppercase">{{ $route }}</div>
-                @elseif (! $ability || $user->can($ability))
-                    <a href="{{ route($route) }}" @class([
-                        'block rounded-lg px-3 py-1.5 text-sm font-medium transition',
-                        'bg-white/10 text-white' => request()->routeIs($pattern),
-                        'text-brand-100/70 hover:bg-white/5 hover:text-white' => ! request()->routeIs($pattern),
-                    ])>{{ $label }}</a>
-                @endif
+    <aside class="sticky top-0 hidden h-screen w-[248px] shrink-0 flex-col bg-navy md:flex">
+        <a href="{{ route('dashboard') }}" class="flex items-center gap-2.5 px-4 pt-4 pb-3">
+            <span class="flex h-9 w-9 items-center justify-center rounded-[10px] bg-accent text-[17px] font-extrabold text-white">G</span>
+            <span class="leading-tight">
+                <span class="block text-[15px] font-bold text-white">Gala Guests</span>
+                <span class="block text-xs font-medium text-white/55">Accounting</span>
+            </span>
+        </a>
+
+        <nav class="flex-1 space-y-0.5 overflow-y-auto px-3 pt-2 pb-4" data-nav>
+            @foreach ($sections as $section)
+                @isset($section['link'])
+                    @php($item = $section['link'])
+                    <a href="{{ route($item['route']) }}" @class(['nav-link', 'is-active' => $item['active']])>
+                        <svg class="h-[18px] w-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{!! $icons[$item['label']] ?? $icons['Dashboard'] !!}</svg>
+                        <span class="truncate">{{ $item['label'] }}</span>
+                    </a>
+                @else
+                    @php($hasActive = collect($section['items'])->contains('active', true))
+                    <details @class(['nav-group', 'has-active' => $hasActive]) data-group="{{ $section['group'] }}" @if ($hasActive) open @endif>
+                        <summary>
+                            <svg class="h-[18px] w-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{!! $icons[$section['group']] ?? $icons['System'] !!}</svg>
+                            <span class="truncate">{{ $section['group'] }}</span>
+                            <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                        </summary>
+                        <div class="mt-0.5 mb-1 space-y-0.5">
+                            @foreach ($section['items'] as $item)
+                                <a href="{{ route($item['route']) }}" @class(['nav-sub', 'is-active' => $item['active']])><span class="truncate">{{ $item['label'] }}</span></a>
+                            @endforeach
+                        </div>
+                    </details>
+                @endisset
             @endforeach
         </nav>
-        <div class="border-t border-white/10 px-5 py-4">
-            <div class="truncate text-sm font-medium text-white">{{ $user->name }}</div>
-            <div class="text-xs text-brand-100/60">{{ $user->role->label() }}</div>
-            <div class="mt-3 flex items-center gap-3 text-xs">
-                <a href="{{ route('security') }}" class="text-brand-100/80 hover:text-white">Security</a>
+
+        <div class="border-t border-white/10 px-3 py-3">
+            <div class="flex items-center gap-2.5 rounded-[10px] px-1.5 py-1">
+                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/15 text-xs font-bold text-white">{{ $initials }}</span>
+                <div class="min-w-0 leading-tight">
+                    <div class="truncate text-[13px] font-semibold text-white">{{ $user->name }}</div>
+                    <div class="truncate text-[11px] text-white/55">{{ $user->role->label() }}</div>
+                </div>
+            </div>
+            <div class="mt-2 flex items-center gap-1 text-xs">
+                <a href="{{ route('security') }}" class="rounded-lg px-2 py-1 font-medium text-white/70 hover:bg-white/[0.07] hover:text-white">Security</a>
                 <form method="POST" action="{{ route('logout') }}">@csrf
-                    <button class="cursor-pointer text-brand-100/80 hover:text-white">Sign out</button>
+                    <button class="cursor-pointer rounded-lg px-2 py-1 font-medium text-white/70 hover:bg-white/[0.07] hover:text-white">Sign out</button>
                 </form>
             </div>
         </div>
     </aside>
 
     <div class="flex min-w-0 flex-1 flex-col">
-        <header class="flex items-center justify-between border-b border-slate-200 bg-white px-6 py-4">
-            <div>
-                <h1 class="text-lg font-semibold text-slate-900">{{ $title }}</h1>
-                @isset($subtitle)<p class="mt-0.5 text-sm text-slate-500">{{ $subtitle }}</p>@endisset
-            </div>
-            <div class="flex items-center gap-3">
-                {{ $actions ?? '' }}
-                <span class="hidden text-xs text-slate-400 sm:inline">{{ \App\Support\Dubai::now()->format('D d M Y, H:i') }} Dubai</span>
-                <nav class="flex gap-3 text-sm md:hidden">
-                    @foreach ($nav as [$label, $route, $ability])
-                        @if ($label !== null && (! $ability || $user->can($ability)))<a class="text-brand-600" href="{{ route($route) }}">{{ $label }}</a>@endif
-                    @endforeach
-                </nav>
+        {{-- Mobile bar: the rail is hidden below md --}}
+        <div class="flex items-center gap-3 overflow-x-auto bg-navy px-4 py-3 md:hidden">
+            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent text-sm font-extrabold text-white">G</span>
+            <nav class="flex gap-3 text-sm whitespace-nowrap">
+                @foreach ($nav as [$label, $route, $ability])
+                    @if ($label !== null && (! $ability || $user->can($ability)))<a class="text-white/80 hover:text-white" href="{{ route($route) }}">{{ $label }}</a>@endif
+                @endforeach
+            </nav>
+        </div>
+
+        <header class="bg-linear-to-b from-navy-tint/80 to-transparent px-5 pt-6 pb-2 md:px-7">
+            <div class="flex flex-wrap items-start justify-between gap-4">
+                <div class="min-w-0">
+                    <h1 class="text-[28px] leading-tight font-bold tracking-[-0.03em] text-slate-900 md:text-[32px]">{{ $heading ?? $title }}</h1>
+                    @isset($subtitle)<p class="mt-1 max-w-4xl text-sm text-slate-500">{{ $subtitle }}</p>@endisset
+                    <p class="mt-1.5 text-xs text-slate-400">{{ $now->format('l d.m') }} · {{ $now->format('g:i A') }} Dubai time</p>
+                </div>
+                @isset($actions)
+                    <div class="flex flex-wrap items-center gap-2">{{ $actions }}</div>
+                @endisset
             </div>
         </header>
 
-        <main class="flex-1 space-y-6 p-6">
+        <main class="flex-1 space-y-6 px-5 pt-4 pb-10 md:px-7">
             @if (session('status') && ! request()->routeIs('security'))
-                <div class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{{ session('status') }}</div>
+                <div class="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">{{ session('status') }}</div>
             @endif
             @if (session('warning'))
-                <div class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{{ session('warning') }}</div>
+                <div class="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">{{ session('warning') }}</div>
             @endif
             @if ($errors->any())
-                <div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+                <div class="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
                     <ul class="list-inside list-disc space-y-0.5">
                         @foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach
                     </ul>
@@ -137,5 +201,22 @@
         </main>
     </div>
 </div>
+<script>
+    // Remember which sidebar groups are open, like SwiftStay's rail. The group holding the current page always opens.
+    (function () {
+        var key = 'gg.nav.open';
+        var saved = [];
+        try { saved = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) {}
+        document.querySelectorAll('[data-nav] details[data-group]').forEach(function (d) {
+            if (saved.indexOf(d.dataset.group) !== -1) d.open = true;
+            d.addEventListener('toggle', function () {
+                var open = Array.prototype.map.call(document.querySelectorAll('[data-nav] details[data-group][open]'), function (x) { return x.dataset.group; });
+                try { localStorage.setItem(key, JSON.stringify(open)); } catch (e) {}
+            });
+        });
+        var active = document.querySelector('[data-nav] .is-active');
+        if (active) active.scrollIntoView({ block: 'nearest' });
+    })();
+</script>
 </body>
 </html>

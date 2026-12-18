@@ -3,36 +3,106 @@
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 
+/*
+ * Gala Guests theme: SwiftStay's layout, cards, tables and controls (galaguests.swiftstay.io),
+ * re-skinned with the Gala Guests brand (navy #052338, orange #FF4B14, Plus Jakarta Sans).
+ * The slate scale is remapped to navy-tinted neutrals, so every existing slate-* utility in the
+ * views picks up the brand without touching the views.
+ */
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
-    --color-brand-50: #f3f6f8;
+    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif,
+        'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+
+    --color-brand-50: #f4f6f9;
     --color-brand-100: #e8eef2;
     --color-brand-500: #ff4b14;
     --color-brand-600: #c2360b;
     --color-brand-700: #052338;
+    --color-brand-800: #0b3350;
     --color-brand-900: #0b3350;
     --color-brand-950: #052338;
     --color-accent: #ff4b14;
     --color-accent-hover: #e63f0c;
-    --color-ground: #f6f5f3;
+    --color-accent-press: #c2360b;
+    --color-accent-tint: #ffe6dc;
+    --color-navy: #052338;
+    --color-navy-hover: #0b3350;
+    --color-navy-press: #021827;
+    --color-navy-tint: #e8eef2;
+    --color-ground: #f4f6f9;
+
+    --color-slate-50: #f4f6f9;
+    --color-slate-100: #e9eef2;
+    --color-slate-200: #dbe2e7;
+    --color-slate-300: #c1cad1;
+    --color-slate-400: #87949d;
+    --color-slate-500: #5f6e7a;
+    --color-slate-600: #465868;
+    --color-slate-700: #2e4457;
+    --color-slate-800: #18324a;
+    --color-slate-900: #052338;
+    --color-slate-950: #021827;
+
+    --radius-card: 20px;
+    --shadow-card: 0 1px 2px 0 rgb(5 35 56 / 0.04), 0 6px 20px 0 rgb(5 35 56 / 0.06);
+    --shadow-card-hover: 0 1px 2px 0 rgb(5 35 56 / 0.05), 0 10px 28px 0 rgb(5 35 56 / 0.1);
+}
+
+@layer base {
+    body { font-size: 14px; color: var(--color-slate-700); }
+    h1, h2, h3 { letter-spacing: -0.01em; }
+    ::selection { background: var(--color-accent-tint); color: var(--color-navy); }
 }
 
 @layer components {
-    .card { @apply rounded-xl border border-slate-200 bg-white shadow-xs; }
-    .card-header { @apply flex items-center justify-between border-b border-slate-200 px-5 py-4; }
-    .card-title { @apply text-sm font-semibold text-slate-900; }
-    .label { @apply mb-1.5 block text-sm font-medium text-slate-700; }
-    .input { @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-xs placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 focus:outline-none disabled:bg-slate-50 disabled:text-slate-500; }
-    .btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition focus:ring-2 focus:ring-brand-500/30 focus:outline-none disabled:opacity-50; }
-    .btn-primary { @apply rounded-full bg-accent font-semibold text-white hover:bg-accent-hover; }
-    .btn-secondary { @apply border border-slate-300 bg-white text-slate-700 hover:bg-slate-50; }
-    .btn-danger { @apply border border-red-200 bg-white text-red-700 hover:bg-red-50; }
-    .badge { @apply inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium; }
-    .table { @apply min-w-full divide-y divide-slate-200 text-sm; }
-    .table th { @apply bg-slate-50 px-5 py-2.5 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase; }
-    .table td { @apply px-5 py-3 align-top text-slate-700; }
-    .table tbody { @apply divide-y divide-slate-100; }
+    .card { @apply rounded-[20px] border border-slate-900/[0.06] bg-white; box-shadow: var(--shadow-card); }
+    a.card { @apply transition; }
+    a.card:hover { box-shadow: var(--shadow-card-hover); }
+    .card-header { @apply flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4; }
+    .card-title { @apply text-base font-bold tracking-[-0.01em] text-slate-900; }
+    .label { @apply mb-1.5 block text-[13px] font-semibold text-slate-700; }
+    .input { @apply block w-full rounded-[10px] border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15 focus:outline-none disabled:bg-slate-50 disabled:text-slate-500; }
+    .btn { @apply inline-flex min-h-[34px] cursor-pointer items-center justify-center gap-2 rounded-[10px] border px-3.5 py-1.5 text-[13px] font-semibold whitespace-nowrap transition focus:ring-4 focus:ring-brand-500/20 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50; }
+    .btn-primary { @apply border-accent bg-accent text-white hover:border-accent-hover hover:bg-accent-hover active:bg-accent-press; }
+    .btn-secondary { @apply border-slate-300 bg-white text-slate-900 hover:border-slate-400 hover:bg-slate-50; }
+    .btn-danger { @apply border-red-200 bg-white text-red-700 hover:bg-red-50; }
+    .badge { @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap; }
+    .table { @apply min-w-full text-sm; font-variant-numeric: tabular-nums; }
+    .table th { @apply h-10 border-b border-slate-200 bg-navy-tint px-4 text-left text-[10.5px] font-semibold tracking-[0.04em] whitespace-nowrap text-slate-500 uppercase; }
+    .table td { @apply border-b border-slate-100 px-4 py-3 align-top text-slate-700; }
+    .table tbody tr:last-child td { @apply border-b-0; }
+    .table tbody tr { @apply transition-colors; }
+    .table tbody tr:hover td { @apply bg-slate-50/70; }
+    .table tfoot td { @apply border-t border-slate-200 bg-slate-50 font-semibold text-slate-900; }
     .help { @apply mt-1 text-xs text-slate-500; }
-    .error { @apply mt-1 text-xs text-red-600; }
+    .error { @apply mt-1 text-xs font-medium text-red-600; }
+
+    /* Sidebar (SwiftStay rail) */
+    .nav-link { @apply flex h-9 items-center gap-2.5 rounded-[10px] px-2.5 text-sm font-medium text-white/70 transition hover:bg-white/[0.07] hover:text-white; }
+    .nav-link.is-active { @apply bg-accent font-semibold text-white hover:bg-accent; }
+    .nav-group > summary { @apply flex h-9 cursor-pointer list-none items-center gap-2.5 rounded-[10px] px-2.5 text-sm font-medium text-white/70 transition select-none hover:bg-white/[0.07] hover:text-white; }
+    .nav-group > summary::-webkit-details-marker { display: none; }
+    .nav-group.has-active > summary { @apply text-white; }
+    .nav-group > summary .chev { @apply ml-auto h-3.5 w-3.5 opacity-60 transition-transform; }
+    .nav-group[open] > summary .chev { @apply rotate-180; }
+    .nav-sub { @apply flex h-8 items-center rounded-lg pr-2.5 pl-[38px] text-[13px] font-medium text-white/60 transition hover:bg-white/[0.07] hover:text-white; }
+    .nav-sub.is-active { @apply bg-white/[0.12] font-semibold text-white; box-shadow: inset 3px 0 0 var(--color-accent); }
+
+    /* KPI tiles (SwiftStay "Today" tiles) */
+    .kpi { @apply relative block rounded-[20px] border-l-[3px] bg-white py-4 pr-4 pl-4 transition; box-shadow: var(--shadow-card); }
+    a.kpi:hover { box-shadow: var(--shadow-card-hover); transform: translateY(-1px); }
+    .kpi-icon { @apply absolute top-4 right-4 flex h-10 w-10 items-center justify-center rounded-xl; }
+    .kpi-label { @apply pr-12 text-sm font-semibold text-slate-900; }
+    .kpi-value { @apply mt-3 text-[30px] leading-none font-bold tracking-[-0.02em] text-slate-900; font-variant-numeric: tabular-nums; }
+    .kpi-hint { @apply mt-2.5 text-xs text-slate-500; }
+    .tone-blue { border-left-color: #2f7ff0; } .tone-blue .kpi-icon { background: #e2edff; color: #0f4aa8; }
+    .tone-amber { border-left-color: #d99a00; } .tone-amber .kpi-icon { background: #fff0c7; color: #775000; }
+    .tone-red { border-left-color: #d92d20; } .tone-red .kpi-icon { background: #fee4e2; color: #a3160d; }
+    .tone-green { border-left-color: #249b55; } .tone-green .kpi-icon { background: #dcf3e4; color: #12663a; }
+    .tone-navy { border-left-color: #052338; } .tone-navy .kpi-icon { background: #e8eef2; color: #052338; }
+    .tone-orange { border-left-color: #ff4b14; } .tone-orange .kpi-icon { background: #ffe6dc; color: #c2360b; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; }
 }

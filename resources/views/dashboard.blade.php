@@ -1,4 +1,20 @@
-<x-layouts.app title="Dashboard">
+@php
+    $hour = (int) \App\Support\Dubai::now()->format('G');
+    $greeting = $hour < 12 ? 'Good morning' : ($hour < 18 ? 'Good afternoon' : 'Good evening');
+    $firstName = Str::before(trim(auth()->user()->name), ' ');
+    $tileIcons = [
+        'bank' => '<path d="M3 10h18L12 4z"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18"/>',
+        'link' => '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+        'block' => '<circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/>',
+        'alert' => '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
+        'calendar' => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
+        'convert' => '<path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>',
+        'invoice' => '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
+        'handshake' => '<path d="M20 6 9 17l-5-5"/>',
+        'lock' => '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+    ];
+@endphp
+<x-layouts.app title="Dashboard" :heading="$greeting.', '.$firstName">
     <x-slot:subtitle>{{ $properties }} {{ Str::plural('property', $properties) }} across {{ $landlords }} {{ Str::plural('landlord', $landlords) }} · {{ $blockedProperties }} blocked from invoicing</x-slot:subtitle>
 
     @if ($vatReminders || $vatThresholdAlerts)
@@ -19,22 +35,23 @@
         </div>
     @endif
 
-    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         @foreach ([
-            ['Bank cycles due', $bankDue->count(), $bankDue->where('overdue', true)->count() ? $bankDue->where('overdue', true)->count().' overdue: upload the bank statement' : ($bankDue->count() ? 'Bank statements to upload' : 'Every bank statement is in'), 'bank.index'],
-            ['Unmapped listings', $unmappedListings, 'Block invoicing until mapped', 'listings.index'],
-            ['Properties blocked', $blockedProperties, 'Missing data needed for invoices', 'completeness.index'],
-            ['Open discrepancies', $openDiscrepancies, 'Block conversion until resolved', 'discrepancies.index'],
-            ['Reservations', $reservations, $lastSync ? 'Last full sync '.\App\Support\Dubai::format($lastSync->finished_at) : 'No full sync yet', 'reservations.index'],
-            ['Pro formas due to convert', $dueProFormas, 'Converted by the 03:00 job unless blocked', 'conversions.index'],
-            ['Tax invoices and credit notes', $taxInvoices, 'Issued, gapless and hash-chained', 'documents.index'],
-            ['Fee agreements to confirm', $unconfirmedAgreements, 'Imported terms awaiting review', 'completeness.index'],
-            ['Locked periods', $activeLocks, $latestLock ? 'Gala ledger locked to '.$latestLock : 'No period locked yet', 'period-locks.index'],
-        ] as [$label, $value, $hint, $route])
-            <a href="{{ route($route) }}" class="card block p-5 transition hover:border-slate-300">
-                <div class="text-xs font-medium tracking-wide text-slate-500 uppercase">{{ $label }}</div>
-                <div class="mt-2 text-2xl font-semibold text-slate-900">{{ $value }}</div>
-                <div class="mt-1 text-xs text-slate-500">{{ $hint }}</div>
+            ['Bank cycles due', $bankDue->count(), $bankDue->where('overdue', true)->count() ? $bankDue->where('overdue', true)->count().' overdue: upload the bank statement' : ($bankDue->count() ? 'Bank statements to upload' : 'Every bank statement is in'), 'bank.index', 'bank', 'amber', 'green'],
+            ['Unmapped listings', $unmappedListings, 'Block invoicing until mapped', 'listings.index', 'link', 'red', 'green'],
+            ['Properties blocked', $blockedProperties, 'Missing data needed for invoices', 'completeness.index', 'block', 'red', 'green'],
+            ['Open discrepancies', $openDiscrepancies, 'Block conversion until resolved', 'discrepancies.index', 'alert', 'red', 'green'],
+            ['Reservations', $reservations, $lastSync ? 'Last full sync '.\App\Support\Dubai::format($lastSync->finished_at) : 'No full sync yet', 'reservations.index', 'calendar', 'blue', 'blue'],
+            ['Pro formas due to convert', $dueProFormas, 'Converted by the 03:00 job unless blocked', 'conversions.index', 'convert', 'amber', 'green'],
+            ['Tax invoices and credit notes', $taxInvoices, 'Issued, gapless and hash-chained', 'documents.index', 'invoice', 'navy', 'navy'],
+            ['Fee agreements to confirm', $unconfirmedAgreements, 'Imported terms awaiting review', 'completeness.index', 'handshake', 'amber', 'green'],
+            ['Locked periods', $activeLocks, $latestLock ? 'Gala ledger locked to '.$latestLock : 'No period locked yet', 'period-locks.index', 'lock', 'navy', 'navy'],
+        ] as [$label, $value, $hint, $route, $icon, $tone, $zeroTone])
+            <a href="{{ route($route) }}" class="kpi tone-{{ (int) $value === 0 ? $zeroTone : $tone }}">
+                <span class="kpi-icon"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{!! $tileIcons[$icon] !!}</svg></span>
+                <div class="kpi-label">{{ $label }}</div>
+                <div class="kpi-value">{{ $value }}</div>
+                <div class="kpi-hint">{{ $hint }}</div>
             </a>
         @endforeach
     </div>
@@ -63,9 +80,9 @@
         </div>
     @endcan
 
-    <a href="{{ route('accountant-questions.index') }}" class="card mt-6 flex items-center justify-between gap-4 p-5 transition hover:border-slate-300">
+    <a href="{{ route('accountant-questions.index') }}" class="kpi tone-orange flex items-center justify-between gap-4">
         <div>
-            <div class="text-xs font-medium tracking-wide text-slate-500 uppercase">Questions for the accountant</div>
+            <div class="text-sm font-semibold text-slate-900">Questions for the accountant</div>
             <div class="mt-1 text-sm text-slate-700">
                 {{ $accountantQuestionsOpen > 0 ? $accountantQuestionsOpen.' open tax question(s). Bookings that depend on them stay on pro forma until they are answered.' : 'All answered.' }}
             </div>
