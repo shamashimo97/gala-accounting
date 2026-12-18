@@ -51,11 +51,11 @@ class ExpectedMovements
             ->merge($this->vatPayments())
             ->keyBy('key');
 
-        // Money due before the first bank statement is in the opening balance, not on any statement we hold:
-        // expecting it would only ever show it as missing. Kept when it could still land inside the matching window.
+        // The books start on the first bank statement (1 Oct 2026): money due before it is outside their scope
+        // and in the opening balance, so expecting it would only ever show it as missing.
         $coverageStart = BankAccount::where('active', true)->whereNotNull('opening_date')->min('opening_date');
         if ($coverageStart) {
-            $cutoff = CarbonImmutable::parse($coverageStart)->subDays((int) $this->settings->get('bank_match_days'))->toDateString();
+            $cutoff = CarbonImmutable::parse($coverageStart)->toDateString();
             $rows = $rows->reject(fn (array $row) => isset($row['expected_date'])
                 && CarbonImmutable::parse($row['expected_date'])->toDateString() < $cutoff);
         }
