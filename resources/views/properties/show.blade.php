@@ -1,5 +1,5 @@
 <x-layouts.app :title="$property->official_name">
-    <x-slot:subtitle>{{ $property->landlord->code }} · {{ $property->landlord->legal_name }} · {{ $property->status->label() }}</x-slot:subtitle>
+    <x-slot:subtitle>{{ $property->code }} · {{ $property->landlord->code }} · {{ $property->landlord->legal_name }} · {{ $property->status->label() }}</x-slot:subtitle>
     <x-slot:actions>
         <a class="btn btn-secondary" href="{{ route('landlords.show', $property->landlord) }}">Landlord</a>
         @can('manage-masterdata')<a class="btn btn-primary" href="{{ route('properties.edit', $property) }}">Edit</a>@endcan

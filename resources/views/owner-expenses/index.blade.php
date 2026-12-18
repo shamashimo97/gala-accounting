@@ -10,11 +10,25 @@
         @endcan
     </x-slot:actions>
 
+    @can('manage-statements')
+        <form method="POST" action="{{ route('expense-sheets.upload') }}" enctype="multipart/form-data" class="card flex flex-wrap items-end gap-3 p-4">
+            @csrf
+            <div><label class="label" for="sheet-file">Upload expense sheet or SOA (CSV / Excel)</label><input class="input" type="file" id="sheet-file" name="file" accept=".csv,.xlsx,.txt" required></div>
+            <div class="w-72"><label class="label" for="sheet-property">Whole sheet is for (optional)</label>
+                <select class="input" id="sheet-property" name="property_id"><option value="">Detect per line</option>
+                    @foreach ($properties as $p)<option value="{{ $p->id }}">{{ $p->code }} · {{ $p->official_name }}</option>@endforeach
+                </select></div>
+            <button class="btn btn-primary">Read sheet</button>
+            <p class="w-full text-xs text-slate-500">Each line is matched by property ID, building + unit, or full name. A unit number alone (e.g. 504 in two buildings) is never applied: you confirm it on the next screen.</p>
+            @error('file')<p class="w-full text-sm text-red-700">{{ $message }}</p>@enderror
+        </form>
+    @endcan
+
     <form method="GET" class="flex flex-wrap items-end gap-3">
         <div class="w-44"><label class="label" for="month">Month</label><input class="input" type="month" id="month" name="month" value="{{ $month }}"></div>
         <div class="w-72"><label class="label" for="property_id">Property</label>
             <select class="input" id="property_id" name="property_id"><option value="">All properties</option>
-                @foreach ($properties as $p)<option value="{{ $p->id }}" @selected($property?->id === $p->id)>{{ $p->official_name }}</option>@endforeach
+                @foreach ($properties as $p)<option value="{{ $p->id }}" @selected($property?->id === $p->id)>{{ $p->code }} · {{ $p->official_name }}</option>@endforeach
             </select></div>
         <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="show" value="unassigned" @checked(request('show') === 'unassigned')> No property yet</label>
         <button class="btn btn-secondary">Show</button>

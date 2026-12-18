@@ -15,6 +15,7 @@ use App\Http\Controllers\DiscrepancyController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\EInvoicingController;
 use App\Http\Controllers\ExpenseController;
+use App\Http\Controllers\ExpenseSheetController;
 use App\Http\Controllers\FeeAgreementController;
 use App\Http\Controllers\FinancialStatementController;
 use App\Http\Controllers\HostawayWebhookController;
@@ -69,6 +70,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         // Master data: everyone can read; writers per gate.
         Route::get('/landlords', [LandlordController::class, 'index'])->name('landlords.index');
         Route::get('/properties', [PropertyController::class, 'index'])->name('properties.index');
+        Route::get('/properties/ids.csv', [PropertyController::class, 'exportIds'])->name('properties.export-ids');
         Route::get('/listings', [ListingController::class, 'index'])->name('listings.index');
         Route::get('/channels', [ChannelController::class, 'index'])->name('channels.index');
         Route::get('/completeness', [CompletenessController::class, 'index'])->name('completeness.index');
@@ -287,6 +289,9 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::post('/owner-expenses', [OwnerExpenseController::class, 'store'])->name('owner-expenses.store');
             Route::post('/owner-expenses/{expense}/exclude', [OwnerExpenseController::class, 'exclude'])->name('owner-expenses.exclude');
             Route::post('/owner-expenses/{expense}/assign', [OwnerExpenseController::class, 'assign'])->name('owner-expenses.assign');
+            Route::post('/expense-sheets', [ExpenseSheetController::class, 'upload'])->name('expense-sheets.upload');
+            Route::get('/expense-sheets/{token}', [ExpenseSheetController::class, 'review'])->name('expense-sheets.review');
+            Route::post('/expense-sheets/{token}', [ExpenseSheetController::class, 'apply'])->name('expense-sheets.apply');
         });
 
         // Owner statements per property (calendar month, pro rata, reconciled against Hostaway)

@@ -26,11 +26,26 @@ class PropertyController extends Controller
         $rows = $completeness->report()
             ->when($status, fn ($rows) => $rows->filter(fn ($row) => $row['property']->status->value === $status))
             ->when($search !== '', fn ($rows) => $rows->filter(fn ($row) => str_contains(
-                mb_strtolower($row['property']->official_name.' '.$row['property']->landlord->legal_name.' '.$row['property']->landlord->code),
+                mb_strtolower($row['property']->code.' '.$row['property']->official_name.' '.$row['property']->landlord->legal_name.' '.$row['property']->landlord->code),
                 mb_strtolower($search),
             )));
 
         return view('properties.index', ['rows' => $rows, 'status' => $status, 'search' => $search, 'statuses' => PropertyStatus::cases()]);
+    }
+
+    /** Property ID list as CSV, to paste into expense sheets (one row per property). */
+    public function exportIds()
+    {
+        $properties = Property::with(['landlord', 'listings'])->orderBy('code')->get();
+
+        return response()->streamDownload(function () use ($properties) {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, ['Property ID', 'Official name', 'Building', 'Unit', 'Community', 'Hostaway listing(s)', 'Landlord code', 'Landlord', 'Status']);
+            foreach ($properties as $p) {
+                fputcsv($out, [$p->code, $p->official_name, $p->building, $p->unit_no, $p->community, $p->listings->pluck('name')->implode(' | '), $p->landlord->code, $p->landlord->legal_name, $p->status->label()]);
+            }
+            fclose($out);
+        }, 'property-ids.csv', ['Content-Type' => 'text/csv']);
     }
 
     public function create(Request $request): View

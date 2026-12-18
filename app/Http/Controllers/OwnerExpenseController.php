@@ -33,7 +33,7 @@ class OwnerExpenseController extends Controller
 
         return view('owner-expenses.index', [
             'rows' => $rows, 'month' => $month, 'property' => $property,
-            'properties' => Property::orderBy('official_name')->get(['id', 'official_name']),
+            'properties' => Property::orderBy('official_name')->get(['id', 'code', 'official_name']),
             'configured' => app(HostawayClient::class)->isConfigured(),
         ]);
     }

@@ -29,6 +29,7 @@ use App\Services\MasterData\LandlordService;
 use App\Services\MasterData\ListingMappingService;
 use App\Services\MasterData\MasterDataCompleteness;
 use App\Services\MasterData\MasterDataImporter;
+use App\Services\MasterData\PropertyMatcher;
 use App\Services\MasterData\PropertyService;
 use App\Support\Dubai;
 use Illuminate\Support\Facades\Storage;
@@ -111,12 +112,28 @@ final class MasterDataTools
                     $rows = app(MasterDataCompleteness::class)->report()
                         ->when($a['status'] ?? null, fn ($rows, $s) => $rows->filter(fn ($r) => $r['property']->status->value === $s))
                         ->when($a['landlord_id'] ?? null, fn ($rows, $id) => $rows->filter(fn ($r) => $r['property']->landlord_id === (int) $id))
-                        ->when($q !== '', fn ($rows) => $rows->filter(fn ($r) => str_contains(mb_strtolower($r['property']->official_name.' '.$r['property']->landlord->legal_name.' '.$r['property']->landlord->code), $q)))
+                        ->when($q !== '', fn ($rows) => $rows->filter(fn ($r) => str_contains(mb_strtolower($r['property']->code.' '.$r['property']->official_name.' '.$r['property']->landlord->legal_name.' '.$r['property']->landlord->code), $q)))
                         ->map(fn ($r) => ['property' => $r['property']->only(['id', 'landlord_id', 'official_name', 'building', 'unit_no', 'status'])
                             + ['landlord_code' => $r['property']->landlord->code], 'blocking' => $r['blocking'], 'issues' => $r['issues']])
                         ->values();
 
                     return Result::ok($rows, $rows->count().' propert'.($rows->count() === 1 ? 'y' : 'ies').'.');
+                }),
+
+            Tool::make('match_property', 'Find the property a text is about (property ID PR0001, building + unit, or full name). status exact = sure; confirm = ask a person to pick from candidates (e.g. a unit number alone, which repeats across buildings); none = not found. With no text, lists every property ID.')
+                ->covers('PropertyController@exportIds')
+                ->args(['text' => S::string('', 500)])
+                ->handle(function (array $a) {
+                    if (blank($a['text'] ?? null)) {
+                        $ids = Property::orderBy('code')->get(['id', 'code', 'official_name', 'building', 'unit_no'])->map->only(['id', 'code', 'official_name', 'building', 'unit_no']);
+
+                        return Result::ok(['properties' => $ids], $ids->count().' property IDs.');
+                    }
+                    $m = app(PropertyMatcher::class)->match($a['text']);
+                    $brief = fn ($p) => $p->only(['id', 'code', 'official_name', 'building', 'unit_no']);
+
+                    return Result::ok(['status' => $m['status'], 'reason' => $m['reason'], 'property' => $m['property'] ? $brief($m['property']) : null,
+                        'candidates' => array_map($brief, $m['candidates'])], $m['reason'].'.');
                 }),
 
             Tool::make('get_property', 'One property: landlord, fee agreements, listings, status history, documents, and what is missing.')

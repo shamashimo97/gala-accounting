@@ -28,14 +28,39 @@ class Property extends Model
 
     protected static function booted(): void
     {
+        // Every property carries a permanent short ID (PR0001...), used to tag its expenses.
+        static::creating(function (Property $property) {
+            if (blank($property->code)) {
+                $property->code = static::nextCode();
+            }
+        });
+
         // Invoice series are per landlord, so a property cannot move between landlords.
         static::updating(function (Property $property) {
+            if ($property->isDirty('code') && filled($property->getOriginal('code'))) {
+                throw new LogicException('A property ID is permanent.');
+            }
+
             if ($property->isDirty('landlord_id')) {
                 throw new LogicException('A property cannot be moved to another landlord. Offboard it and create a new property instead.');
             }
         });
 
         static::deleting(fn () => throw new LogicException('Properties are never deleted; set the status to offboarded.'));
+    }
+
+    /** Next free property ID in creation order: PR0001, PR0002, ... */
+    public static function nextCode(): string
+    {
+        $last = static::query()->lockForUpdate()->max('code');
+
+        return sprintf('PR%04d', $last ? ((int) substr($last, 2)) + 1 : 1);
+    }
+
+    /** "PR0014 · Vera 1609": the ID with the official name, for lists and sheets. */
+    public function label(): string
+    {
+        return trim(($this->code ? $this->code.' · ' : '').$this->official_name);
     }
 
     /**

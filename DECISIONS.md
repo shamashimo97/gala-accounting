@@ -1118,3 +1118,11 @@ Mazen: "sometimes you do a bulk payment, so it needs to be split per unit accord
 2. One bank line can carry many parts (a building general fund for several units). Amounts come from the building's invoice (attach it). Any unit left without an amount shares the rest of the line by `size_sqft`; rounding goes to the largest unit. A unit without a size refuses the split.
 3. It shows on the owner's monthly statement as an adjustment and counts in the owner payout cycle (owed goes down). Not a rule pattern: bank rules can't name a unit.
 4. Do not also enter the same cost as a Hostaway owner expense, or it is counted twice in the payout cycle.
+
+## Property IDs and expense-sheet allocation (18 Dec 2026)
+
+Asked by Mazen 18 Dec 2026: give each property an ID and allocate expenses from uploaded sheets / SOAs per property, matching by building name and unit number, with a confirmation instead of auto-applying when not sure (unit numbers repeat across buildings, e.g. Marina View 504 vs Bay Central 504).
+- Every property has a permanent ID `PR0001`, `PR0002`… (same style as landlord `LL0001`), numbered in creation order, assigned on create, never changes. Shown on the property list/page, searchable; **Download property IDs** gives a CSV to use as a lookup in sheets.
+- Matcher (`PropertyMatcher`): applied without asking only when sure: the property ID, building **and** unit together pointing at one property, or the full official / Hostaway listing name. A unit number alone, a building alone, or a close spelling is **confirm**: candidates are offered and a person picks. A unit number alone is never applied, even when only one property has it.
+- Owner expenses → **Upload expense sheet or SOA** (CSV/XLSX): finds the header row (Date + Amount or Debit/Credit), matches each line by its property column, else its description, else the unit named above the table (SOA), or a property chosen on upload. Review screen: sure lines ticked (green), the rest wait for a pick (amber). Credits/payments are shown but not imported. Lines are saved as owner expenses (`source = sheet`, statement only, same as Hostaway expenses); re-uploading the same sheet adds nothing (same property, date, amount, description).
+- MCP: `match_property` (no text = list of IDs).

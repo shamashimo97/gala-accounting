@@ -48,6 +48,7 @@ final class Registry
         'LedgerController@create', 'ImportController@show', 'ReconciliationController@auditPackForm', 'BankController@upload',
         'StyleguideController@invoices', 'StyleguideController@sample', 'SecurityController', 'UserController@index',
         'InvitationController@show', 'InvitationController@accept', 'HostawayWebhookController',
+        'ExpenseSheetController', // file upload + review screen; MCP clients use match_property + add_owner_expense
     ];
 
     /** @var array<string, Tool>|null */
