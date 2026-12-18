@@ -3,6 +3,7 @@
 namespace App\Services\MasterData;
 
 use App\Enums\AttachmentType;
+use App\Enums\LandlordType;
 use App\Models\Company;
 use App\Models\Property;
 use App\Support\Dubai;
@@ -35,13 +36,16 @@ class MasterDataCompleteness
         $add($landlord->vat_registered === null, 'landlord_vat_status', 'Landlord VAT status not confirmed');
         $add($landlord->vat_registered === true && blank($landlord->trn), 'landlord_trn', 'Landlord TRN missing');
         $add(blank($landlord->email) && blank($landlord->phone), 'landlord_contact', 'Landlord contact (email or phone) missing', false);
-        $add(blank($landlord->id_document_ref), 'landlord_id_document', 'Landlord ID / trade licence reference missing', false);
+        // A person proves who they are with an Emirates ID or passport; only a company has a trade licence.
+        $add(blank($landlord->id_document_ref), 'landlord_id_document', $landlord->type === LandlordType::Company
+            ? 'Landlord trade licence number missing' : 'Landlord Emirates ID or passport number missing', false);
         $add(! $landlord->hasBankDetails(), 'landlord_bank', 'Landlord payout bank details missing', false);
 
         // Property
         $add($property->invoiceAddress() === null, 'invoice_address', 'Invoice address missing (building and unit, or an override)');
-        $add(blank($property->title_deed_no), 'title_deed_no', 'Title deed number missing');
-        $add(blank($property->dtcm_permit_no), 'dtcm_permit_no', 'DTCM permit number missing');
+        // Neither appears on a tax invoice: they are needed for the audit pack and DTCM, so they never stop invoicing.
+        $add(blank($property->title_deed_no), 'title_deed_no', 'Title deed number missing', false);
+        $add(blank($property->dtcm_permit_no), 'dtcm_permit_no', 'DTCM permit number missing', false);
         $add($property->listings->isEmpty(), 'listing', 'No Hostaway listing mapped');
 
         // Fee agreement in force today

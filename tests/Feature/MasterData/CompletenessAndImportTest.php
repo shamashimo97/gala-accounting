@@ -43,11 +43,11 @@ class CompletenessAndImportTest extends TestCase
         $property = Property::factory()->create(['landlord_id' => $landlord->id, 'building' => null, 'unit_no' => null]);
 
         $this->assertSame(
-            ['dtcm_permit_no', 'fee_agreement', 'invoice_address', 'landlord_vat_status', 'listing', 'title_deed_no'],
+            ['fee_agreement', 'invoice_address', 'landlord_vat_status', 'listing'],
             $this->keys($property, blocking: true),
         );
         $this->assertSame(
-            ['doc_dtcm_permit', 'doc_management_agreement', 'doc_title_deed', 'landlord_bank', 'landlord_contact', 'landlord_id_document'],
+            ['doc_dtcm_permit', 'doc_management_agreement', 'doc_title_deed', 'dtcm_permit_no', 'landlord_bank', 'landlord_contact', 'landlord_id_document', 'title_deed_no'],
             $this->keys($property, blocking: false),
         );
 
