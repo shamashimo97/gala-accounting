@@ -152,6 +152,27 @@ class BankCycleTest extends TestCase
         $this->assertSame('unmatched', $line->fresh()->status);
     }
 
+    public function test_a_payout_read_off_the_statement_is_recorded_as_a_payout_and_not_expected_again(): void
+    {
+        $unit = $this->unit();
+        $landlord = $unit->landlord;
+        $landlord->update(['bank_iban' => null]);
+        $this->at('2026-10-30 09:00');
+        $this->upload($this->client, '0.00', [['2026-10-15', 'FUND TRANSFER - OWNER RENT PAYMENTS', 'PO-1', '-2500.00']]);
+        $line = $this->line($this->client, '-2500.00');
+
+        $this->matching()->confirm($line, ['explanations' => [['category' => 'owner_payout', 'landlord_id' => $landlord->id, 'amount' => -250000]]], $this->accountant);
+
+        $payout = \App\Models\Payout::sole();
+        $this->assertSame([$landlord->id, '2500.00', '2026-10-15'], [$payout->landlord_id, $payout->amount, $payout->paid_on->toDateString()]);
+        $this->assertStringContainsString('Already paid', (string) $payout->override_reason);
+        $this->assertSame('matched', $line->fresh()->status);
+        $this->assertFalse(\App\Models\ExpectedMovement::where('source', 'owner_payout')->get()->contains(fn ($m) => $m->isOpen()));
+
+        $this->matching()->unmatch($line->fresh(), 'Wrong landlord', $this->accountant);
+        $this->assertSame(\App\Models\Payout::REVERSED, $payout->fresh()->status);
+    }
+
     public function test_a_bulk_payment_for_several_units_is_split_per_unit_by_invoice_amounts_or_by_size(): void
     {
         $vera = $this->unit();

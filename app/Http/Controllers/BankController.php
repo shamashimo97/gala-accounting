@@ -270,7 +270,7 @@ class BankController extends Controller
             'landlords' => Landlord::orderBy('code')->get()->mapWithKeys(fn (Landlord $l) => [$l->id => $l->code.' '.$l->legal_name]),
             'properties' => Property::with('landlord')->orderBy('official_name')->get()->mapWithKeys(fn (Property $p) => [$p->id => $p->official_name.' · '.$p->landlord?->code.($p->size_sqft ? ' · '.number_format((float) $p->size_sqft).' sq ft' : '')]),
             'channels' => Channel::orderBy('sort')->pluck('name', 'id'),
-            'explanations' => collect(BankLineMatch::EXPLANATIONS)->when(! $line->account->holdsClientMoney(), fn ($c) => $c->except(['owner_contribution', 'owner_payment']))
+            'explanations' => collect(BankLineMatch::EXPLANATIONS)->when(! $line->account->holdsClientMoney(), fn ($c) => $c->except(['owner_contribution', 'owner_payment', 'owner_payout']))
                 ->when($line->account->holdsClientMoney() && ! $line->account->isMixed(), fn ($c) => $c->except('other'))->all(),
         ];
     }
@@ -472,7 +472,7 @@ class BankController extends Controller
     {
         return view('bank.rules', [
             'rules' => BankMatchRule::with('createdBy')->orderByDesc('active')->orderByDesc('hits')->orderBy('pattern')->get(),
-            'categories' => collect(BankLineMatch::EXPLANATIONS)->except(['transfer', 'owner_contribution'])->all(),
+            'categories' => collect(BankLineMatch::EXPLANATIONS)->except(['transfer', 'owner_contribution', 'owner_payout'])->all(),
             'glAccounts' => Account::where('book', Account::GALA)->whereNull('dimension')->whereNotIn('id', BankAccount::pluck('account_id'))
                 ->orderBy('code')->get()->mapWithKeys(fn (Account $a) => [$a->code => $a->code.' '.$a->name]),
         ]);

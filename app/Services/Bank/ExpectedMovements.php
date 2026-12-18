@@ -243,7 +243,9 @@ class ExpectedMovements
     /** Payouts already recorded (with their proof), and what a finalised statement says is still owed. */
     private function ownerPayouts(): Collection
     {
-        $recorded = Payout::where('status', Payout::RECORDED)->with('landlord')->get()->toBase()->map(fn (Payout $p) => [
+        // A payout read off the statement is already on the bank: nothing more to expect.
+        $fromBank = BankLineMatch::whereNull('reversed_at')->where('category', 'owner_payout')->get()->pluck('details.payout_id')->filter()->all();
+        $recorded = Payout::where('status', Payout::RECORDED)->whereNotIn('id', $fromBank)->with('landlord')->get()->toBase()->map(fn (Payout $p) => [
             'key' => "payout:{$p->id}", 'source' => 'owner_payout', 'direction' => 'out', 'account_type' => BankAccount::CLIENT_MONEY,
             'landlord_id' => $p->landlord_id, 'reference' => $p->bank_reference, 'description' => "Payout {$p->ref} to {$p->landlord->code}",
             'gross' => $p->amount, 'deductions' => '0.00', 'expected_net' => $p->amount, 'expected_date' => $p->paid_on->toDateString(),

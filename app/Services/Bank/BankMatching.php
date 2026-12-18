@@ -473,6 +473,27 @@ class BankMatching
         return JournalEntry::where('pair_id', $payout->pair_id)->where('book', Account::GALA)->firstOrFail();
     }
 
+    /**
+     * A payout to a landlord that nobody recorded before it left the bank: recorded now as a payout, with the
+     * statement as the proof, so it shows on the owner statement and the payout cycle like any other payout.
+     */
+    private function payoutFromLine(BankLine $line, array $e, int $amount, ?int &$payoutId): JournalEntry
+    {
+        $landlord = Landlord::find($e['landlord_id'] ?? null);
+        if (! $line->account->holdsClientMoney() || $amount >= 0 || ! $landlord) {
+            throw ValidationException::withMessages(['line' => 'A payout to a landlord is money out of a client money account, for a named landlord.']);
+        }
+        $import = $line->import;
+        $proof = new UploadedFile(Storage::disk('local')->path($import->path), $import->original_name, null, null, true);
+        $payout = $this->payouts->record($landlord, [
+            'amount' => Money::decimal(-$amount), 'paid_on' => $line->bankDate(), 'bank' => $line->account->glCode(), 'bank_line_id' => $line->id,
+            'bank_reference' => mb_substr($line->reference ?: ($line->description ?: "BANK-{$line->id}"), 0, 100),
+        ], $proof);
+        $payoutId = $payout->id;
+
+        return JournalEntry::where('pair_id', $payout->pair_id)->where('book', Account::GALA)->firstOrFail();
+    }
+
     /** A difference between what was expected and what the bank shows: its own category, note and journal. */
     private function variance(BankLine $line, array $v, ?ExpectedMovement $m, User $by): void
     {
@@ -514,15 +535,16 @@ class BankMatching
         if (! isset(BankLineMatch::EXPLANATIONS[$category]) || $category === 'transfer') {
             throw ValidationException::withMessages(['line' => 'Choose what this line is.']);
         }
-        if (blank($e['note'] ?? null) && ! in_array($category, ['bank_charges', 'owner_payment'], true)) {
+        if (blank($e['note'] ?? null) && ! in_array($category, ['bank_charges', 'owner_payment', 'owner_payout'], true)) {
             throw ValidationException::withMessages(['line' => 'Add a note saying what this line is.']);
         }
 
-        $entry = $this->post($line, $e, $e['amount']);
+        $payoutId = null;
+        $entry = $category === 'owner_payout' ? $this->payoutFromLine($line, $e, $e['amount'], $payoutId) : $this->post($line, $e, $e['amount']);
         $match = BankLineMatch::create([
             'bank_line_id' => $line->id, 'kind' => BankLineMatch::EXPLAINED, 'category' => $category, 'amount' => Money::decimal($e['amount']),
             'journal_entry_id' => $entry->id, 'posted' => true, 'note' => mb_substr((string) ($e['note'] ?? ''), 0, 255) ?: null,
-            'details' => array_filter(['gl_account' => $e['gl_account'] ?? null, 'landlord_id' => $e['landlord_id'] ?? null, 'property_id' => $e['property_id'] ?? null, 'channel_id' => $e['channel_id'] ?? null]) ?: null,
+            'details' => array_filter(['gl_account' => $e['gl_account'] ?? null, 'landlord_id' => $e['landlord_id'] ?? null, 'property_id' => $e['property_id'] ?? null, 'channel_id' => $e['channel_id'] ?? null, 'payout_id' => $payoutId]) ?: null,
             'created_by' => $by->id,
         ]);
         if (($e['attachment'] ?? null) instanceof UploadedFile) {
@@ -789,7 +811,7 @@ class BankMatching
         if (strlen(BankMatchRule::normalise($pattern)) < 3) {
             throw ValidationException::withMessages(['pattern' => 'A rule needs at least three letters or digits of the narrative to look for.']);
         }
-        if (! isset(BankLineMatch::EXPLANATIONS[$input['category'] ?? '']) || in_array($input['category'], ['transfer', 'owner_contribution', 'owner_payment'], true)) {
+        if (! isset(BankLineMatch::EXPLANATIONS[$input['category'] ?? '']) || in_array($input['category'], ['transfer', 'owner_contribution', 'owner_payment', 'owner_payout'], true)) {
             throw ValidationException::withMessages(['category' => 'A rule can explain bank charges, a ledger account of your choice, a refund or suspense.']);
         }
 

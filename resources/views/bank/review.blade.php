@@ -200,7 +200,7 @@
                                 <input class="input sm:col-span-5" name="explain[note]" value="{{ $e['note'] ?? '' }}" placeholder="Note" aria-label="Note">
 
                                 <div class="sm:col-span-6" data-for="other"><select class="input" name="explain[gl_account]" aria-label="Ledger account"><option value="">Ledger account</option>@foreach ($glAccounts as $code => $name)<option value="{{ $code }}" @selected(($e['gl_account'] ?? '') === (string) $code)>{{ $name }}</option>@endforeach</select></div>
-                                <div class="sm:col-span-6" data-for="owner_contribution"><select class="input" name="explain[landlord_id]" aria-label="Landlord"><option value="">Landlord</option>@foreach ($landlords as $id => $name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></div>
+                                <div class="sm:col-span-6" data-for="owner_contribution owner_payout"><select class="input" name="explain[landlord_id]" aria-label="Landlord"><option value="">Landlord</option>@foreach ($landlords as $id => $name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></div>
                                 <div class="sm:col-span-12" data-for="owner_payment">
                                     <p class="text-xs text-slate-500">One row per unit, with its amount from the building's invoice (attach the invoice below). Leave an amount empty and the rest of the line is shared between those units by size (sq ft). Each unit's part comes off its owner's balance.</p>
                                     @for ($i = 0; $i < 8; $i++)
@@ -241,7 +241,7 @@
                         <summary class="card-title cursor-pointer">This should have been expected: add it to the register</summary>
                         <form method="POST" action="{{ route('bank.lines.expect', $line) }}" class="mt-3 grid gap-3 sm:grid-cols-12">@csrf
                             <input class="input sm:col-span-6" name="description" value="{{ $line->description }}" placeholder="Description" required aria-label="Description">
-                            <select class="input sm:col-span-3" name="category" aria-label="Kind">@foreach (collect($explanations)->except(['transfer', 'suspense', 'owner_contribution']) as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach</select>
+                            <select class="input sm:col-span-3" name="category" aria-label="Kind">@foreach (collect($explanations)->except(['transfer', 'suspense', 'owner_contribution', 'owner_payout']) as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach</select>
                             <select class="input sm:col-span-3" name="gl_account" aria-label="Ledger account"><option value="">Ledger account</option>@foreach ($glAccounts as $code => $name)<option value="{{ $code }}">{{ $name }}</option>@endforeach</select>
                             <button class="btn btn-secondary sm:col-span-3">Add as expected</button>
                         </form>
