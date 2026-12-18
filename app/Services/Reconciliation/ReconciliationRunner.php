@@ -5,6 +5,7 @@ namespace App\Services\Reconciliation;
 use App\Enums\DiscrepancyStatus;
 use App\Enums\DocumentType;
 use App\Enums\ReservationStatus;
+use App\Models\Channel;
 use App\Models\Account;
 use App\Models\BankAccount;
 use App\Models\BankLine;
@@ -75,6 +76,9 @@ class ReconciliationRunner
 
     private int $raised = 0;
 
+    /** First month of the books (Y-m), from the earliest bank account opening date. */
+    private ?string $booksStart = null;
+
     public function __construct(
         private DiscrepancyService $discrepancies,
         private BreakdownDeriver $deriver,
@@ -92,6 +96,8 @@ class ReconciliationRunner
         $run = ReconciliationRun::create(['started_at' => now(), 'source' => app(AuditContext::class)->source()->value, 'triggered_by' => $by?->id]);
         $this->flagged = array_fill_keys(array_keys(self::CHECKS), []);
         $this->raised = 0;
+        $opening = BankAccount::where('active', true)->whereNotNull('opening_date')->min('opening_date');
+        $this->booksStart = $opening ? substr((string) $opening, 0, 7) : null;
         $results = [];
         $cleared = 0;
 
@@ -222,8 +228,7 @@ class ReconciliationRunner
 
             $own = $lines->get($reservation->id, collect());
             $receipt = $receipts->get($reservation->id);
-            $basis = ($reservation->channel?->payout_basis ?? 'check_out') === 'check_in' ? $reservation->check_in : $reservation->check_out;
-            $due = CarbonImmutable::parse($basis->format('Y-m-d'), 'UTC')->addDays($reservation->channel?->payout_days ?? 35);
+            $due = Channel::payoutDueFor($reservation->channel, $reservation->check_in, $reservation->check_out);
             $context = ['reservation' => $reservation];
 
             if ($own->isEmpty() && $receipt === null) {
@@ -242,12 +247,15 @@ class ReconciliationRunner
             $paidOn = $own->isNotEmpty() ? $own->min('payout_date')->format('Y-m-d') : $receipt->entry_date->format('Y-m-d');
             $details = ['expected' => Money::decimal($expected), 'received' => Money::decimal($received), 'difference' => Money::decimal($received - $expected)];
 
-            $repeats = $own->filter(fn (ChannelPayoutLine $l) => Money::fils($l->amount) > 0)->groupBy('amount')->filter(fn ($g) => $g->count() > 1);
+            // The same amount in the same payout twice is a duplicate; equal monthly instalments of a long stay are not.
+            $repeats = $own->filter(fn (ChannelPayoutLine $l) => Money::fils($l->amount) > 0)
+                ->groupBy(fn (ChannelPayoutLine $l) => $l->amount.'|'.($l->payout_reference ?? $l->payout_date->format('Y-m-d')))->filter(fn ($g) => $g->count() > 1);
             if ($repeats->isNotEmpty()) {
                 $this->flag('channel_payouts', 'payout_duplicate', Discrepancy::MEDIUM,
-                    sprintf('Reservation %s: the same payout of %s appears %d times on channel statements.', $reservation->hostaway_reservation_id, $repeats->keys()->first(), $repeats->first()->count()),
+                    sprintf('Reservation %s: the same payout of %s appears %d times on channel statements.', $reservation->hostaway_reservation_id, $repeats->first()->first()->amount, $repeats->first()->count()),
                     $context + ['details' => $details + ['line_ids' => $repeats->first()->pluck('id')->all()]]);
-            } elseif ($received < $expected - $tolerance) {
+            } elseif ($received < $expected - $tolerance && $reservation->check_out->format('Y-m-d') < $today->toDateString()) {
+                // A long stay still in progress is paid in instalments (Airbnb pays monthly): short only once it has ended.
                 $this->flag('channel_payouts', 'payout_partial', Discrepancy::MEDIUM,
                     sprintf('Reservation %s: %s received of %s expected (%s short).', $reservation->hostaway_reservation_id, Money::decimal($received), Money::decimal($expected), Money::decimal($expected - $received)),
                     $context + ['details' => $details]);
@@ -558,6 +566,13 @@ class ReconciliationRunner
 
     private function flag(string $check, string $type, string $severity, string $summary, array $options = []): void
     {
+        // The books start on the first bank statement (1 Oct 2026): what belongs before it is out of scope,
+        // so it is not raised (and anything raised earlier clears on this run).
+        $period = $options['period'] ?? (($stay = $options['reservation'] ?? null) ? ($stay->check_out ?? $stay->check_in)?->format('Y-m') : null);
+        if ($this->booksStart !== null && $period !== null && $period < $this->booksStart) {
+            return;
+        }
+
         $before = Discrepancy::count();
         $discrepancy = $this->discrepancies->flag($check, $type, $severity, $summary, $options);
 

@@ -45,6 +45,8 @@ class ReconciliationTest extends TestCase
         $this->at('2026-10-01 09:00');
         Storage::fake('local');
         $this->setUpInvoicing();
+        // These scenarios were written for an Airbnb that pays within 5 days of check-in.
+        Channel::where('code', 'airbnb')->update(['payout_days' => 5]);
         $this->accountant = $this->userWithRole(Role::Accountant);
         $this->actingAs($this->accountant);
     }

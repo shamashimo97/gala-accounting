@@ -97,9 +97,8 @@
                 <tr>
                     <td class="font-medium text-slate-900">{{ $channel->name }}</td>
                     @can('manage-fee-agreements')
-                        <td><select class="input w-40" name="payout_basis" form="channel-{{ $channel->id }}" aria-label="{{ $channel->name }} pays after">
-                            <option value="check_in" @selected($channel->payout_basis === 'check_in')>After check-in</option>
-                            <option value="check_out" @selected($channel->payout_basis === 'check_out')>After check-out</option>
+                        <td><select class="input w-56" name="payout_basis" form="channel-{{ $channel->id }}" aria-label="{{ $channel->name }} pays after">
+                            @foreach (\App\Models\Channel::PAYOUT_BASES as $key => $label)<option value="{{ $key }}" @selected($channel->payout_basis === $key)>{{ $label }}</option>@endforeach
                         </select></td>
                         <td><input class="input w-20" type="number" min="0" max="120" name="payout_days" value="{{ $channel->payout_days }}" form="channel-{{ $channel->id }}" aria-label="{{ $channel->name }} payout days"></td>
                         <td><select class="input" name="commission_vat_treatment" form="channel-{{ $channel->id }}" aria-label="{{ $channel->name }} commission VAT">
@@ -112,7 +111,7 @@
                             @endif
                             <button class="btn btn-secondary">Save</button></form></td>
                     @else
-                        <td>{{ $channel->payout_basis === 'check_in' ? 'After check-in' : 'After check-out' }}</td><td>{{ $channel->payout_days }}</td>
+                        <td>{{ \App\Models\Channel::PAYOUT_BASES[$channel->payout_basis] ?? $channel->payout_basis }}</td><td>{{ $channel->payout_days }}</td>
                         <td>{{ \App\Models\Channel::COMMISSION_VAT[$channel->commission_vat_treatment] ?? $channel->commission_vat_treatment }}</td><td></td>
                     @endcan
                 </tr>

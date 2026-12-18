@@ -2,6 +2,7 @@
 
 namespace App\Services\Bank;
 
+use App\Models\Channel;
 use App\Models\Account;
 use App\Models\AuditLog;
 use App\Models\BankAccount;
@@ -190,7 +191,7 @@ class ExpectedMovements
 
                 $lines = $reported->get($r->id, collect());
                 $basis = CarbonImmutable::parse((($r->channel?->payout_basis ?? 'check_out') === 'check_in' ? $r->check_in : $r->check_out)->format('Y-m-d'));
-                $due = $basis->addDays($r->channel?->payout_days ?? 35);
+                $due = CarbonImmutable::parse(Channel::payoutDueFor($r->channel, $r->check_in, $r->check_out)->toDateString());
                 $expedia = str_contains(strtolower((string) $r->channel?->code.$r->channel?->name), 'expedia');
                 $gross = max(Money::fils($r->total_guest_paid), $net);
 

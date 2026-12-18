@@ -56,4 +56,29 @@ class Channel extends Model
     {
         return $this->kind === self::AGENT;
     }
+
+    /** When a channel pays: the date it counts from, then the days after it. */
+    public const PAYOUT_BASES = [
+        'check_in' => 'After check-in',
+        'check_out' => 'After check-out',
+        'check_out_thursday' => 'The Thursday after check-out',
+    ];
+
+    /**
+     * The day this channel's payout for a stay is due. Airbnb pays the day after check-in, Booking.com on the
+     * Thursday after check-out, Expedia about 30 days after check-out (Owner's rules, 18 Dec 2026).
+     */
+    public static function payoutDueFor(?self $channel, \DateTimeInterface $checkIn, \DateTimeInterface $checkOut): \Carbon\CarbonImmutable
+    {
+        $basis = $channel?->payout_basis ?? 'check_out';
+        $days = (int) ($channel?->payout_days ?? 35);
+        $date = \Carbon\CarbonImmutable::parse(($basis === 'check_in' ? $checkIn : $checkOut)->format('Y-m-d'), 'UTC');
+
+        if ($basis === 'check_out_thursday') {
+            // The first Thursday after check-out (a Thursday check-out is paid the following week).
+            $date = $date->next(\Carbon\CarbonInterface::THURSDAY);
+        }
+
+        return $date->addDays($days);
+    }
 }

@@ -26,7 +26,7 @@ class ChannelService
     public function update(Channel $channel, array $input): Channel
     {
         $rules = [
-            'payout_basis' => ['required', Rule::in(['check_in', 'check_out'])],
+            'payout_basis' => ['required', Rule::in(array_keys(Channel::PAYOUT_BASES))],
             'payout_days' => ['required', 'integer', 'min:0', 'max:120'],
             'commission_vat_treatment' => ['required', Rule::in(array_keys(Channel::COMMISSION_VAT))],
         ];

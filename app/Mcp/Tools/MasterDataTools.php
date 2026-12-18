@@ -275,7 +275,7 @@ final class MasterDataTools
 
             Tool::make('update_channel', 'Set when a channel pays (basis and days) and whose VAT return the channel\'s host commission belongs on (the OTA\'s charge to Gala, not Gala\'s management fee). That VAT treatment is a tax decision.')
                 ->scope('write:masterdata')->can('manage-fee-agreements')->confirm()->covers('ChannelController@update')
-                ->args(['channel_id!' => S::int(), 'payout_basis!' => S::enum(['check_in', 'check_out']), 'payout_days!' => S::int(),
+                ->args(['channel_id!' => S::int(), 'payout_basis!' => S::enum(array_keys(Channel::PAYOUT_BASES)), 'payout_days!' => S::int(),
                     'commission_vat_treatment!' => S::enum(array_keys(Channel::COMMISSION_VAT)), 'agent_percent' => S::string('Booking agents only'), 'agent_payee' => S::string('', 255)])
                 ->handle(function (array $a) {
                     $channel = Channel::findOrFail($a['channel_id']);
