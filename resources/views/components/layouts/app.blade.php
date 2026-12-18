@@ -165,6 +165,17 @@
     </aside>
 
     <div class="flex min-w-0 flex-1 flex-col">
+        @if ($viewer = \App\Support\ViewAs::realUser())
+            <div class="sticky top-0 z-40 flex flex-wrap items-center justify-between gap-3 bg-accent px-5 py-2.5 text-sm text-white shadow-md md:px-7" role="status">
+                <span class="flex items-center gap-2">
+                    <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+                    <span><strong>Viewing as {{ $user->name }}</strong> ({{ $user->role->label() }}). This is exactly what they see. Read-only: nothing can be changed.</span>
+                </span>
+                <form method="POST" action="{{ route('view-as.exit') }}">@csrf
+                    <button class="cursor-pointer rounded-lg bg-white px-3 py-1 text-[13px] font-bold text-accent hover:bg-white/90">Exit view as</button>
+                </form>
+            </div>
+        @endif
         {{-- Mobile bar: the rail is hidden below md --}}
         <div class="flex items-center gap-3 overflow-x-auto bg-navy px-4 py-3 md:hidden">
             <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent text-sm font-extrabold text-white">G</span>
@@ -192,6 +203,12 @@
         </header>
 
         <main class="flex-1 space-y-6 px-5 pt-4 pb-10 md:px-7">
+            @if (! \App\Support\ViewAs::active() && $user->can('manage-users') && ! request()->routeIs('users.*') && ($waiting = \App\Models\User::pendingApproval()->count()) > 0)
+                <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">
+                    <span>{{ $waiting }} {{ Str::plural('sign-up', $waiting) }} waiting for your approval.</span>
+                    <a href="{{ route('users.index') }}#approvals" class="btn btn-secondary">Review</a>
+                </div>
+            @endif
             @if (session('status') && ! request()->routeIs('security'))
                 <div class="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">{{ session('status') }}</div>
             @endif

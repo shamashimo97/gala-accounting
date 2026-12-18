@@ -38,24 +38,29 @@ use App\Http\Controllers\ReconciliationController;
 use App\Http\Controllers\ReservationController;
 use App\Http\Controllers\SecurityController;
 use App\Http\Controllers\SettingsController;
+use App\Http\Controllers\SignUpController;
 use App\Http\Controllers\StatementController;
 use App\Http\Controllers\StyleguideController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\SyncController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\VatController;
+use App\Http\Controllers\ViewAsController;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\Route;
 
-// Login, password reset and 2FA routes are registered by Fortify. There is no public sign-up.
+// Login, password reset and 2FA routes are registered by Fortify. Sign-up creates a pending account the owner must approve.
 
 Route::middleware(['guest', 'throttle:20,1'])->group(function () {
     Route::get('/invitations/{token}', [InvitationController::class, 'show'])->name('invitations.accept');
     Route::post('/invitations/{token}', [InvitationController::class, 'accept'])->name('invitations.accept.store');
+    Route::get('/sign-up', [SignUpController::class, 'show'])->name('sign-up');
 });
+Route::post('/sign-up', [SignUpController::class, 'store'])->middleware(['guest', 'throttle:5,1'])->name('sign-up.store');
 
-Route::middleware(['auth', 'active'])->group(function () {
+Route::middleware(['auth', 'active', 'view-as'])->group(function () {
+    Route::post('/view-as/exit', [ViewAsController::class, 'exit'])->name('view-as.exit');
     Route::get('/security', SecurityController::class)->name('security');
 
     // Everything below requires confirmed 2FA for any role that can write.
@@ -67,6 +72,10 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::middleware('can:manage-users')->group(function () {
             Route::get('/users', [UserController::class, 'index'])->name('users.index');
             Route::put('/users/{user}', [UserController::class, 'update'])->name('users.update');
+            Route::post('/users/{user}/approve', [UserController::class, 'approve'])->name('users.approve');
+            Route::post('/users/{user}/reject', [UserController::class, 'reject'])->name('users.reject');
+            Route::post('/users/{user}/reset-link', [UserController::class, 'resetLink'])->name('users.reset-link');
+            Route::post('/users/{user}/view-as', [ViewAsController::class, 'start'])->name('view-as.start');
             Route::post('/invitations', [InvitationController::class, 'store'])->name('invitations.store');
             Route::delete('/invitations/{invitation}', [InvitationController::class, 'destroy'])->name('invitations.destroy');
         });

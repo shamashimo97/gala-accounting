@@ -53,6 +53,7 @@ final class Registry
         'StyleguideController@invoices', 'StyleguideController@sample', 'SecurityController', 'UserController@index',
         'InvitationController@show', 'InvitationController@accept', 'HostawayWebhookController',
         'SignUpController', 'ViewAsController@exit', // the public sign-up form and leaving View as
+        'GuideController', 'TodayController', // help text and a page of counts and links; nothing to do on their own
         'ExpenseSheetController', // file upload + review screen; MCP clients use match_property + add_owner_expense
     ];
 
