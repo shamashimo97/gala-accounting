@@ -249,7 +249,7 @@ class BankCycles
         $ids = DB::table('journal_lines')->whereIn('journal_entry_id', $entries)->whereNotNull('landlord_id')->distinct()->pluck('landlord_id')
             ->merge(JournalEntry::whereIn('id', $entries)->whereNotNull('landlord_id')->pluck('landlord_id'))->unique();
 
-        return Landlord::whereIn('id', $ids)->orderBy('name')->get();
+        return Landlord::whereIn('id', $ids)->orderBy('legal_name')->get();
     }
 
     public function previous(BankCycle $cycle): ?BankCycle
