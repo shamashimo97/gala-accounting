@@ -1126,3 +1126,27 @@ Asked by Mazen 18 Dec 2026: give each property an ID and allocate expenses from 
 - Matcher (`PropertyMatcher`): applied without asking only when sure: the property ID, building **and** unit together pointing at one property, or the full official / Hostaway listing name. A unit number alone, a building alone, or a close spelling is **confirm**: candidates are offered and a person picks. A unit number alone is never applied, even when only one property has it.
 - Owner expenses → **Upload expense sheet or SOA** (CSV/XLSX): finds the header row (Date + Amount or Debit/Credit), matches each line by its property column, else its description, else the unit named above the table (SOA), or a property chosen on upload. Review screen: sure lines ticked (green), the rest wait for a pick (amber). Credits/payments are shown but not imported. Lines are saved as owner expenses (`source = sheet`, statement only, same as Hostaway expenses); re-uploading the same sheet adds nothing (same property, date, amount, description).
 - MCP: `match_property` (no text = list of IDs).
+
+## Accountant's Hostaway payout master (2026-12-18)
+
+Crest Visions shared "Hostaway Payout Master Detailed" (Oct 2026, one real booking per channel), which
+rebuilds Hostaway's Owner Payout formula. Compared booking by booking: Airbnb and Direct already matched.
+The Owner chose on 18 Dec 2026 to follow Hostaway's **sound parts only**:
+
+1. **Expedia commission** = 23.5% of the base rate (setting `expedia_commission_percent`), added as a derived
+   OTA host commission because Hostaway has no field for it. It is Expedia's compensation (16.5%) plus the
+   Accelerator fee (7%) on the real booking (104.60 + 44.37 = 148.97 on 633.93); a listing with a different
+   Accelerator rate will show as a bank variance. Payout = Expedia's remittance (911.60 − 148.97 = 762.63).
+2. **Expedia's 12% on top is tax** (default `expedia_uplift_treatment = vat_and_municipality`), kept out of
+   the fee base. A live value already stored as `hold` must be changed on the Accountant questions page.
+3. **Booking.com's 5% VAT on its commission and payment fee** is a channel charge the owner bears
+   (setting `booking_fee_vat_percent`), taken off before the management fee. Airbnb's host fee already
+   includes its VAT.
+4. **Not copied from Hostaway:** guest VAT stays out of the fee base (decision of 11 Dec); Haya P M G stays at
+   18% + 5% VAT (Hostaway hard-codes 20% with no VAT); Partner-channel bookings are charged on their real
+   revenue (Hostaway leaves Partner out of every payout formula, so a 7,023.60 stay showed an owner payout of −216).
+5. Stored reservations pick the rules up with `php artisan hostaway:rederive --channel=expedia --channel=booking`
+   (no Hostaway call); pro formas follow in the 02:30 job. Issued invoices are not changed by it.
+6. Noted, not built: Booking.com city tax can be paid by the guest at the flat (cash), so the bank receipt is
+   that much lower than Hostaway's payout; Expedia pays some stays by virtual card charged from check-in, not
+   by bank transfer ~30 days after check-out.

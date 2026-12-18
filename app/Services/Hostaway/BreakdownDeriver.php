@@ -60,7 +60,8 @@ class BreakdownDeriver
         $components = $sum(fn (BreakdownCode $c) => $c->isGuestComponent());
         $taxable = $sum(fn (BreakdownCode $c) => ! in_array($c, [BreakdownCode::TourismDirham, BreakdownCode::MunicipalityFee, BreakdownCode::VatCollected], true) && $c->isGuestComponent());
         $uplift = $this->expediaUplift($payload, $components, $taxable, $total, count($lines));
-        $lines = [...$lines, ...$uplift];
+        $lines = [...$lines, ...$uplift, ...$this->expediaCommission($payload, $lines, count($lines) + count($uplift))];
+        $lines = [...$lines, ...$this->bookingFeeVat($payload, $lines, count($lines))];
         $components += array_sum(array_column($uplift, 'amount'));
         $sum = fn (callable $filter) => array_sum(array_map(fn ($l) => $l['amount'], array_filter($lines, fn ($l) => $filter($l['code']))));
         $deductions = $sum(fn (BreakdownCode $c) => $c->isOtaDeduction());
@@ -143,6 +144,68 @@ class BreakdownDeriver
             $line(BreakdownCode::VatCollected, 'Expedia 12%: VAT', $vat),
             $line(BreakdownCode::MunicipalityFee, 'Expedia 12%: municipality fee', $gap - $vat),
         ];
+    }
+
+    /**
+     * Expedia's commission is not in Hostaway's finance fields: Expedia keeps a percentage of the base rate
+     * (setting `expedia_commission_percent`, 23.5% per the accountant's payout master). It is added as the
+     * OTA host commission, unless Hostaway already sent one, so the payout matches Expedia's remittance and
+     * the management fee is charged after it like every other channel.
+     *
+     * @param  list<array<string, mixed>>  $lines
+     * @return list<array<string, mixed>>
+     */
+    private function expediaCommission(array $payload, array $lines, int $sort): array
+    {
+        $percent = (string) app(Settings::class)->get('expedia_commission_percent');
+        $codes = array_column($lines, 'code');
+
+        if (! str_contains(strtolower((string) ($payload['channelName'] ?? '')), 'expedia')
+            || in_array(BreakdownCode::OtaHostCommission, $codes, true) || (float) $percent <= 0) {
+            return [];
+        }
+
+        $rent = array_sum(array_map(fn ($l) => $l['code'] === BreakdownCode::Accommodation ? $l['amount'] : 0, $lines));
+        $commission = Money::ratio($rent, Money::basisPoints($percent), 10000);
+
+        return $commission <= 0 ? [] : [[
+            'code' => BreakdownCode::OtaHostCommission,
+            'channel_label' => 'Expedia commission ('.rtrim(rtrim($percent, '0'), '.').'% of room rate)',
+            'source_name' => 'derived:expedia_commission',
+            'source_type' => 'derived',
+            'amount' => -$commission,
+            'sort' => $sort,
+        ]];
+    }
+
+    /**
+     * Booking.com adds VAT to its commission and payment fee and keeps it from the payout; Hostaway has no
+     * field for it (it is the "0.05 x" in Hostaway's Booking Pay Out formula). The owner bears it, so it is
+     * added as a channel charge (setting `booking_fee_vat_percent`), taken off before the management fee.
+     *
+     * @param  list<array<string, mixed>>  $lines
+     * @return list<array<string, mixed>>
+     */
+    private function bookingFeeVat(array $payload, array $lines, int $sort): array
+    {
+        $percent = (string) app(Settings::class)->get('booking_fee_vat_percent');
+        $channel = strtolower(str_replace([' ', '.'], '', (string) ($payload['channelName'] ?? '')));
+
+        if (! str_contains($channel, 'bookingcom') || (float) $percent <= 0) {
+            return [];
+        }
+
+        $fees = array_sum(array_map(fn ($l) => in_array($l['code'], [BreakdownCode::OtaHostCommission, BreakdownCode::OtaPaymentProcessing], true) ? abs($l['amount']) : 0, $lines));
+        $vat = Money::ratio($fees, Money::basisPoints($percent), 10000);
+
+        return $vat <= 0 ? [] : [[
+            'code' => BreakdownCode::OtaHostCommission,
+            'channel_label' => 'VAT on Booking.com fees ('.rtrim(rtrim($percent, '0'), '.').'%)',
+            'source_name' => 'derived:booking_fee_vat',
+            'source_type' => 'derived',
+            'amount' => -$vat,
+            'sort' => $sort,
+        ]];
     }
 
     /**

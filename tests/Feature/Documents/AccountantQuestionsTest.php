@@ -22,6 +22,8 @@ class AccountantQuestionsTest extends TestCase
 
         $this->travelTo(CarbonImmutable::parse('2026-12-11 10:00', 'Asia/Dubai'));
         $this->setUpInvoicing();
+        // The live default is now "VAT plus municipality" (accountant payout master, 18 Dec 2026); these tests cover the question flow from "hold".
+        app(Settings::class)->set('expedia_uplift_treatment', 'hold');
     }
 
     private function expedia(bool $registered, int $id): Reservation

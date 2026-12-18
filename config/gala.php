@@ -95,6 +95,18 @@ return [
             'options' => ['gala_recovers' => 'Gala Guests recovers the cleaning fee', 'landlord_keeps' => 'The landlord keeps the cleaning fee'],
             'default' => 'gala_recovers',
         ],
+        'booking_fee_vat_percent' => [
+            'label' => 'VAT Booking.com adds to its fees (%)',
+            'help' => 'Booking.com charges VAT on its commission and payment fee and keeps it from the payout; Hostaway has no field for it. It is added as a channel charge the owner bears, before the management fee (accountant payout master, Oct 2026). Set 0 to stop.',
+            'type' => 'percent',
+            'default' => '5.00',
+        ],
+        'expedia_commission_percent' => [
+            'label' => 'Expedia commission (% of the room rate)',
+            'help' => 'Hostaway gives no commission field for Expedia. Expedia keeps this percentage of the base rate (not cleaning or taxes); it is added as the channel commission so the payout and the management fee base match the Expedia remittance. Accountant payout master, Oct 2026: 23.5%. Set 0 to stop.',
+            'type' => 'percent',
+            'default' => '23.50',
+        ],
         'expedia_uplift_treatment' => [
             'label' => 'Expedia 12% on top of the booking',
             'help' => 'Expedia charges the guest 12% on top of rent, cleaning and Tourism Dirham, with no breakdown of what it is. Until this is answered those bookings do not tie and stay on pro forma. Question for the accountant.',
@@ -104,7 +116,7 @@ return [
                 'vat_and_municipality' => '5% VAT plus 7% municipality fee',
                 'accommodation' => 'Part of the rent (no tax in it)',
             ],
-            'default' => 'hold',
+            'default' => 'vat_and_municipality',
         ],
         'unregistered_vat_collected' => [
             'label' => 'VAT a channel collected for an owner who is not VAT-registered',
