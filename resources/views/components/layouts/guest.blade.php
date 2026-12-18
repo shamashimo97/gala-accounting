@@ -11,12 +11,9 @@
 <body class="h-full bg-navy bg-[radial-gradient(ellipse_at_top,rgba(255,75,20,0.18),transparent_55%)] font-sans antialiased">
     <main class="flex min-h-full items-center justify-center px-4 py-12">
         <div class="w-full max-w-sm">
-            <div class="mb-8 flex items-center justify-center gap-3">
-                <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-accent text-xl font-extrabold text-white">G</span>
-                <div class="leading-tight">
-                    <div class="text-lg font-bold text-white">Gala Guests</div>
-                    <div class="text-sm font-medium text-white/60">Accounting</div>
-                </div>
+            <div class="mb-8 text-center">
+                <img src="{{ asset('brand/logo-galaguests-white.png') }}" alt="Gala Guests" class="mx-auto h-8 w-auto">
+                <div class="mt-2 text-xs font-semibold tracking-[0.25em] text-white/60 uppercase">Accounting</div>
             </div>
             <div class="rounded-[20px] bg-white p-7 shadow-2xl">
                 @if ($title)

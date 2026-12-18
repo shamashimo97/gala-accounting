@@ -113,12 +113,9 @@
 <body class="h-full bg-ground font-sans text-slate-700 antialiased">
 <div class="flex min-h-full">
     <aside class="sticky top-0 hidden h-screen w-[248px] shrink-0 flex-col bg-navy md:flex">
-        <a href="{{ route('dashboard') }}" class="flex items-center gap-2.5 px-4 pt-4 pb-3">
-            <span class="flex h-9 w-9 items-center justify-center rounded-[10px] bg-accent text-[17px] font-extrabold text-white">G</span>
-            <span class="leading-tight">
-                <span class="block text-[15px] font-bold text-white">Gala Guests</span>
-                <span class="block text-xs font-medium text-white/55">Accounting</span>
-            </span>
+        <a href="{{ route('dashboard') }}" class="block px-5 pt-5 pb-3">
+            <img src="{{ asset('brand/logo-galaguests-white.png') }}" alt="Gala Guests" class="h-[22px] w-auto">
+            <span class="mt-1.5 block pl-[1px] text-[11px] font-semibold tracking-[0.18em] text-white/55 uppercase">Accounting</span>
         </a>
 
         <nav class="flex-1 space-y-0.5 overflow-y-auto px-3 pt-2 pb-4" data-nav>
@@ -178,7 +175,7 @@
         @endif
         {{-- Mobile bar: the rail is hidden below md --}}
         <div class="flex items-center gap-3 overflow-x-auto bg-navy px-4 py-3 md:hidden">
-            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent text-sm font-extrabold text-white">G</span>
+            <img src="{{ asset('brand/logo-galaguests-white.png') }}" alt="Gala Guests" class="h-5 w-auto shrink-0">
             <nav class="flex gap-3 text-sm whitespace-nowrap">
                 @foreach ($nav as [$label, $route, $ability])
                     @if ($label !== null && (! $ability || $user->can($ability)))<a class="text-white/80 hover:text-white" href="{{ route($route) }}">{{ $label }}</a>@endif
