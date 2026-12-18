@@ -185,7 +185,31 @@ class StatementImporter
             ->whereRaw("UPPER(REPLACE(REPLACE(channel_confirmation_code, '-', ''), ' ', '')) = ?", [$key])
             ->orWhere('hostaway_reservation_id', ctype_digit($key) ? (int) $key : -1));
 
-        return $match(Reservation::where('channel_id', $channel->id))->first() ?? $match(Reservation::query())->first();
+        // Hostaway keeps Airbnb codes as "<listing>-guest-<id>-confirmation-HMXXXXXXXX": the code is the tail.
+        $tail = fn ($query) => strlen($key) >= 8 && ! ctype_digit($key)
+            ? $query->whereRaw('UPPER(channel_confirmation_code) LIKE ?', ['%-CONFIRMATION-'.$key])->first()
+            : null;
+
+        return $match(Reservation::where('channel_id', $channel->id))->first() ?? $match(Reservation::query())->first()
+            ?? $tail(Reservation::where('channel_id', $channel->id)) ?? $tail(Reservation::query());
+    }
+
+    /**
+     * Link statement lines that matched no reservation when they were imported (the reservation came in
+     * later from Hostaway, or its code is stored in another form). Returns how many were linked.
+     */
+    public function relinkUnmatched(): int
+    {
+        $linked = 0;
+
+        foreach (ChannelPayoutLine::whereNull('reservation_id')->whereNull('journal_entry_id')->with('channel')->get() as $line) {
+            if ($line->channel && ($reservation = $this->reservationFor($line->channel, $line->reference))) {
+                $line->update(['reservation_id' => $reservation->id]);
+                $linked++;
+            }
+        }
+
+        return $linked;
     }
 
     // ---- Files --------------------------------------------------------------------------------

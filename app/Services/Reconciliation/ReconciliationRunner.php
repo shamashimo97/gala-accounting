@@ -95,6 +95,9 @@ class ReconciliationRunner
         $results = [];
         $cleared = 0;
 
+        // Payout statement lines whose reservation arrived later (or is stored under another form of its code).
+        app(StatementImporter::class)->relinkUnmatched();
+
         foreach (self::CHECKS as $check => $label) {
             try {
                 $outcome = $this->{'check'.str_replace(' ', '', ucwords(str_replace('_', ' ', $check)))}();

@@ -259,6 +259,24 @@ class ReconciliationTest extends TestCase
 
     // ---- Bank statements ----------------------------------------------------------------------
 
+    public function test_airbnb_codes_stored_in_hostaway_form_are_matched_and_unlinked_lines_are_relinked_later(): void
+    {
+        $stay = $this->stay(5001);
+        $stay->update(['channel_confirmation_code' => '288324-guest-369486187-confirmation-HM3XPZB9TX']);
+        $airbnb = Channel::where('code', 'airbnb')->sole();
+        $importer = app(StatementImporter::class);
+
+        $importer->importChannelPayouts($airbnb, $this->file('a.csv', "Payout date,Confirmation code,Payout ID,Amount\n2026-10-08,HM3XPZB9TX,PZ1,1494.28\n2026-10-08,HMNOTYET01,PZ1,100.00\n"));
+        $this->assertSame($stay->id, ChannelPayoutLine::where('reference', 'HM3XPZB9TX')->value('reservation_id'));
+        $this->assertNull(ChannelPayoutLine::where('reference', 'HMNOTYET01')->value('reservation_id'));
+
+        // The second booking comes in from Hostaway afterwards: the next run links its line.
+        $later = $this->stay(5002);
+        $later->update(['channel_confirmation_code' => '1-guest-2-confirmation-HMNOTYET01']);
+        $this->assertSame(1, $importer->relinkUnmatched());
+        $this->assertSame($later->id, ChannelPayoutLine::where('reference', 'HMNOTYET01')->value('reservation_id'));
+    }
+
     public function test_bank_movements_are_matched_and_what_is_missing_on_either_side_is_flagged(): void
     {
         $one = $this->stay(5001);
