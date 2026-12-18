@@ -46,6 +46,12 @@ class PayoutComparison
     /** The channel's VAT on what it keeps (commission, payment fee, resolutions), in fils: 5% of the OTA deductions. */
     public function channelVat(Reservation $reservation): int
     {
+        // Since 18 Dec 2026 Booking.com's fee VAT is a derived line in the breakdown, so the expected payout
+        // already has it taken off: nothing left to explain.
+        if ($reservation->lines->contains(fn (ReservationLine $l) => str_starts_with((string) $l->source_name, 'derived:'))) {
+            return 0;
+        }
+
         $deductions = $reservation->lines->filter(fn (ReservationLine $l) => $l->code->isOtaDeduction())->sum(fn (ReservationLine $l) => Money::fils($l->amount));
 
         return (int) round(abs($deductions) * (float) $this->settings->get('vat_rate') / 100);
