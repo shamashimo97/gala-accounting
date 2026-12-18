@@ -20,6 +20,7 @@ use App\Services\Ledger\LedgerReports;
 use App\Services\Ledger\MoneyMovements;
 use App\Services\PeriodLocks;
 use App\Services\Reconciliation\ReconciliationRunner;
+use App\Services\Reconciliation\PayoutComparison;
 use App\Services\Reconciliation\StatementImporter;
 use App\Services\Statements\PayoutService;
 use Carbon\CarbonImmutable;
@@ -260,6 +261,35 @@ class ReconciliationTest extends TestCase
     }
 
     // ---- Bank statements ----------------------------------------------------------------------
+
+    public function test_the_channels_vat_on_its_fees_and_a_payout_a_few_days_late_are_not_discrepancies(): void
+    {
+        $stays = [];
+        foreach ([5001, 5002, 5003] as $id) {
+            $stays[$id] = $this->stay($id);
+        }
+        $booking = Channel::where('code', 'airbnb')->sole();
+        $this->at('2026-10-26 10:00');
+        $comparison = app(PayoutComparison::class);
+        $vat = $comparison->channelVat($stays[5001]->load('lines'));
+        $this->assertGreaterThan(0, $vat);
+
+        $csv = implode("\r\n", [
+            'Date,Type,Confirmation Code,Amount,Payout ID',
+            '2026-10-08,Reservation,HM5001,'.number_format((200600 - $vat) / 100, 2, '.', '').',P-1', // 5% VAT on the channel's fees taken out
+            '2026-10-13,Reservation,HM5002,2006.00,P-2',   // due by 10 Oct, paid three days later: inside the matching window
+            '2026-10-08,Reservation,HM5003,1940.00,P-1',   // a real shortfall
+        ]);
+        $this->post(route('reconciliation.imports.channel'), ['channel_id' => $booking->id, 'file' => $this->file('payouts.csv', $csv)])->assertSessionHas('status');
+
+        $this->check();
+        $this->assertSame(['payout_partial:5003'], $this->open());
+
+        $rows = $comparison->rows()->keyBy(fn ($r) => $r['reservation']->hostaway_reservation_id);
+        $this->assertSame([PayoutComparison::CHANNEL_VAT, PayoutComparison::TIES, PayoutComparison::SHORT], [$rows['5001']['status'], $rows['5002']['status'], $rows['5003']['status']]);
+        $this->get(route('reconciliation.payouts'))->assertOk()->assertSee('Payouts side by side')->assertSee('HM5003')->assertSee('-66.00');
+        $this->get(route('reconciliation.payouts', ['status' => 'short']))->assertOk()->assertSee('HM5003')->assertDontSee('HM5001');
+    }
 
     public function test_airbnb_codes_stored_in_hostaway_form_are_matched_and_unlinked_lines_are_relinked_later(): void
     {

@@ -213,18 +213,25 @@ class ReconciliationRunner
     {
         $today = Dubai::today();
         $tolerance = Money::fils($this->settings->get('payout_tolerance'));
+        $comparison = app(PayoutComparison::class);
+        // A payout in the bank-matching window after its due date is on time (weekends and bank clearing).
+        $grace = (int) $this->settings->get('bank_match_days');
+        // Where the Bank module expects the payout, money that has not come is reported once there, as missing money.
+        $tracked = ExpectedMovement::where('source', 'channel_payout')->pluck('key')->flip();
         $supply = $this->supplyEntries();
         $bank = Account::of(Account::GALA, '1000')->id;
 
         $lines = ChannelPayoutLine::whereNotNull('reservation_id')->get()->groupBy('reservation_id');
         $receipts = JournalEntry::standing()->posted()->where('book', Account::GALA)->where('stage', 'S4')->whereIn('reservation_id', array_keys($supply))->with('lines')->get()->keyBy('reservation_id');
-        $reservations = Reservation::whereIn('id', array_keys($supply))->where('status', ReservationStatus::Confirmed)->with('channel')->get();
+        $reservations = Reservation::whereIn('id', array_keys($supply))->where('status', ReservationStatus::Confirmed)->with(['channel', 'lines'])->get();
 
         foreach ($reservations as $reservation) {
             $expected = $supply[$reservation->id]['expected'];
             if ($expected <= 0) {
                 continue;
             }
+            // The channel's VAT on its own commission and payment fee is not in Hostaway's breakdown: it is explained, not short.
+            $channelVat = $comparison->channelVat($reservation);
 
             $own = $lines->get($reservation->id, collect());
             $receipt = $receipts->get($reservation->id);
@@ -232,7 +239,7 @@ class ReconciliationRunner
             $context = ['reservation' => $reservation];
 
             if ($own->isEmpty() && $receipt === null) {
-                if ($today->toDateString() > $due->toDateString()) {
+                if ($today->toDateString() > $due->toDateString() && ! $tracked->has("res:{$reservation->id}")) {
                     $this->flag('channel_payouts', 'payout_missing', Discrepancy::MEDIUM,
                         sprintf('Reservation %s: no payout from %s. %s was due by %s.', $reservation->hostaway_reservation_id, $reservation->channel?->name ?? 'the channel', Money::decimal($expected), $due->format('d M Y')),
                         $context + ['details' => ['expected' => Money::decimal($expected), 'due' => $due->toDateString()]]);
@@ -254,7 +261,7 @@ class ReconciliationRunner
                 $this->flag('channel_payouts', 'payout_duplicate', Discrepancy::MEDIUM,
                     sprintf('Reservation %s: the same payout of %s appears %d times on channel statements.', $reservation->hostaway_reservation_id, $repeats->first()->first()->amount, $repeats->first()->count()),
                     $context + ['details' => $details + ['line_ids' => $repeats->first()->pluck('id')->all()]]);
-            } elseif ($received < $expected - $tolerance && $reservation->check_out->format('Y-m-d') < $today->toDateString()) {
+            } elseif ($received < $expected - $tolerance && abs($expected - $channelVat - $received) > $tolerance && $reservation->check_out->format('Y-m-d') < $today->toDateString()) {
                 // A long stay still in progress is paid in instalments (Airbnb pays monthly): short only once it has ended.
                 $this->flag('channel_payouts', 'payout_partial', Discrepancy::MEDIUM,
                     sprintf('Reservation %s: %s received of %s expected (%s short).', $reservation->hostaway_reservation_id, Money::decimal($received), Money::decimal($expected), Money::decimal($expected - $received)),
@@ -265,7 +272,7 @@ class ReconciliationRunner
                     $context + ['details' => $details]);
             }
 
-            if ($paidOn > $due->toDateString()) {
+            if ($paidOn > $due->addDays($grace)->toDateString()) {
                 $this->flag('channel_payouts', 'payout_late', Discrepancy::LOW,
                     sprintf('Reservation %s: paid on %s, due by %s.', $reservation->hostaway_reservation_id, CarbonImmutable::parse($paidOn)->format('d M Y'), $due->format('d M Y')),
                     $context + ['details' => ['paid_on' => $paidOn, 'due' => $due->toDateString()]]);

@@ -1,6 +1,7 @@
 <x-layouts.app title="Reconciliation">
     <x-slot:subtitle>Eight checks run every night at 04:00 and whenever you ask. Anything that does not tie becomes a discrepancy.</x-slot:subtitle>
     <x-slot:actions>
+        <a class="btn btn-secondary" href="{{ route('reconciliation.payouts') }}">Payouts side by side</a>
         <a class="btn btn-secondary" href="{{ route('discrepancies.index') }}">Discrepancies</a>
         @can('export-audit-pack')<a class="btn btn-secondary" href="{{ route('audit-pack.form') }}">Audit pack</a>@endcan
         @can('run-reconciliation')<form method="POST" action="{{ route('reconciliation.run') }}">@csrf<button class="btn btn-primary">Run all checks now</button></form>@endcan

@@ -148,6 +148,7 @@ Route::middleware(['auth', 'active', 'view-as'])->group(function () {
         Route::post('/reservations/{reservation}/credit', [DocumentController::class, 'credit'])->name('reservations.credit')->middleware('can:issue-documents');
         // Reconciliation, statement imports and the audit pack
         Route::get('/reconciliation', [ReconciliationController::class, 'index'])->name('reconciliation.index');
+        Route::get('/reconciliation/payouts', [ReconciliationController::class, 'payouts'])->name('reconciliation.payouts');
         Route::get('/reconciliation/imports/{import}', [ReconciliationController::class, 'showImport'])->name('reconciliation.imports.show');
         Route::post('/reconciliation/run', [ReconciliationController::class, 'run'])->name('reconciliation.run')->middleware('can:run-reconciliation');
         Route::middleware('can:import-statements')->group(function () {

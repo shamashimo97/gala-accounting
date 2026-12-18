@@ -9,6 +9,7 @@ use App\Models\Landlord;
 use App\Models\ReconciliationRun;
 use App\Models\StatementImport;
 use App\Services\Reconciliation\AuditPackBuilder;
+use App\Services\Reconciliation\PayoutComparison;
 use App\Services\Reconciliation\ReconciliationRunner;
 use App\Services\Reconciliation\StatementImporter;
 use App\Support\Dubai;
@@ -29,6 +30,24 @@ class ReconciliationController extends Controller
             'open' => Discrepancy::active()->selectRaw('check_code, COUNT(*) AS n')->groupBy('check_code')->pluck('n', 'check_code'),
             'blocking' => Discrepancy::active()->where('severity', Discrepancy::HIGH)->count(),
             'imports' => StatementImport::with(['channel', 'importedBy'])->withCount(['payoutLines', 'bankLines'])->latest('id')->limit(25)->get(),
+            'channels' => Channel::orderBy('sort')->get(),
+        ]);
+    }
+
+    /** Every reservation's payout side by side: Hostaway's figure, the channel's figure, and the difference explained. */
+    public function payouts(Request $request, PayoutComparison $comparison): View
+    {
+        $filters = $request->validate([
+            'channel_id' => ['nullable', 'integer'],
+            'status' => ['nullable', Rule::in(array_keys(PayoutComparison::LABELS))],
+        ]);
+        $all = $comparison->rows(['channel_id' => $filters['channel_id'] ?? null]);
+
+        return view('reconciliation.payouts', [
+            'rows' => isset($filters['status']) ? $all->where('status', $filters['status'])->values() : $all,
+            'counts' => $all->countBy('status'),
+            'totals' => ['expected' => $all->sum('expected'), 'received' => $all->sum(fn ($r) => $r['received'] ?? 0), 'channel_vat' => $all->where('status', PayoutComparison::CHANNEL_VAT)->sum('channel_vat')],
+            'filters' => $filters,
             'channels' => Channel::orderBy('sort')->get(),
         ]);
     }
