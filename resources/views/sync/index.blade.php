@@ -30,7 +30,7 @@
             @forelse ($runs as $run)
                 <tr>
                     <td class="whitespace-nowrap">@dubai($run->started_at)<div class="text-xs text-slate-500">{{ $run->startedBy?->name }}</div></td>
-                    <td>{{ $run->scope }}<div class="text-xs text-slate-500">{{ collect($run->params)->map(fn ($v, $k) => "$k $v")->implode(' · ') }}</div></td>
+                    <td>{{ $run->scope }}<div class="text-xs text-slate-500">{{ collect($run->params)->map(fn ($v, $k) => is_array($v) ? "$k ".count($v) : "$k $v")->implode(' · ') }}</div></td>
                     <td>{{ $run->source }}</td>
                     <td>
                         <span @class(['badge', 'bg-emerald-100 text-emerald-800' => $run->status === 'completed', 'bg-red-100 text-red-800' => $run->status === 'failed', 'bg-amber-100 text-amber-800' => $run->status === 'running'])>{{ ucfirst($run->status) }}</span>

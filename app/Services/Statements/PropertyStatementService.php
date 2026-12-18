@@ -76,7 +76,7 @@ class PropertyStatementService
                 ->where(fn ($q) => $q->where('check_in', '<', $nextDay)->where('check_out', '>', $from->toDateString()))
                 ->orWhereBetween('cancelled_on', [$from->toDateString(), $to->toDateString()]))
             ->whereIn('status', [ReservationStatus::Confirmed, ReservationStatus::Cancelled, ReservationStatus::OwnerStay])
-            ->with(['lines', 'channel', 'snapshots'])->orderBy('check_in')->orderBy('id')->get();
+            ->with(['lines', 'channel'])->withCount(['snapshots as changed_snapshots_count' => fn ($q) => $q->whereNotNull('changes')])->orderBy('check_in')->orderBy('id')->get();
 
         $later = Reservation::whereIn('hostaway_listing_id', $listingIds ?: [0])
             ->where('check_in', '>=', $nextDay)->where('status', ReservationStatus::Confirmed)
@@ -112,7 +112,7 @@ class PropertyStatementService
                 $nightsSold += $in;
             }
 
-            $changes = $reservation->snapshots->filter(fn ($s) => $s->changes !== null)->count();
+            $changes = (int) $reservation->changed_snapshots_count;
 
             $rows[] = [
                 'reservation_id' => $reservation->id,
@@ -198,6 +198,7 @@ class PropertyStatementService
     /** The statement record for a property-month, created as a draft on first use. */
     public function open(Property $property, string $period): PropertyStatement
     {
+        $this->ownerBuilds = []; // the ledger may change from here: no shared owner build
         $this->window($period);
 
         return PropertyStatement::firstOrCreate(['property_id' => $property->id, 'period' => $period], [
@@ -212,6 +213,7 @@ class PropertyStatementService
      */
     public function reconcile(PropertyStatement $statement, string $source = 'sync', ?int $userId = null, bool $pull = true): PropertyStatement
     {
+        $this->ownerBuilds = []; // the ledger may change from here: no shared owner build
         $property = $statement->property;
         [$from, $to] = $this->window($statement->period);
         $listingIds = $property->listings()->pluck('hostaway_listing_id')->all();
@@ -279,6 +281,7 @@ class PropertyStatementService
      */
     public function generate(Property $property, string $period, string $source = 'scheduler', ?User $by = null, bool $pull = true): PropertyStatement
     {
+        $this->ownerBuilds = []; // the ledger may change from here: no shared owner build
         $statement = $this->open($property, $period);
 
         if ($statement->status === PropertyStatement::FINAL) {
@@ -298,6 +301,7 @@ class PropertyStatementService
     /** Draft → final: figures frozen, hashed, PDF stored. Only once the month has ended (Dubai time). */
     public function finalise(PropertyStatement $statement, ?User $by, string $source = 'user'): PropertyStatement
     {
+        $this->ownerBuilds = []; // the ledger may change from here: no shared owner build
         return DB::transaction(function () use ($statement, $by, $source) {
             $statement = PropertyStatement::whereKey($statement->id)->lockForUpdate()->firstOrFail();
 
@@ -331,6 +335,7 @@ class PropertyStatementService
     /** Final → draft, with a reason (for instance a late Hostaway change). The old PDF is kept. */
     public function reopen(PropertyStatement $statement, ?string $reason): PropertyStatement
     {
+        $this->ownerBuilds = []; // the ledger may change from here: no shared owner build
         if (blank($reason)) {
             throw ValidationException::withMessages(['reason' => 'Say why the statement is being reopened.']);
         }
@@ -456,10 +461,30 @@ class PropertyStatementService
     }
 
     /** What the landlord's ledger shows for this property in the month (date-of-supply basis). */
+    /** @var array<string, array|Throwable> One owner statement build per landlord and month, shared by all their properties. */
+    private array $ownerBuilds = [];
+
+    private function ownerBuild(Property $property, string $period): array
+    {
+        $key = $property->landlord_id.'|'.$period;
+        if (! array_key_exists($key, $this->ownerBuilds)) {
+            try {
+                $this->ownerBuilds[$key] = $this->owners->build($property->landlord, $period);
+            } catch (Throwable $e) {
+                $this->ownerBuilds[$key] = $e;
+            }
+        }
+        if ($this->ownerBuilds[$key] instanceof Throwable) {
+            throw $this->ownerBuilds[$key];
+        }
+
+        return $this->ownerBuilds[$key];
+    }
+
     private function posted(Property $property, string $period): ?array
     {
         try {
-            $owner = $this->owners->build($property->landlord, $period);
+            $owner = $this->ownerBuild($property, $period);
         } catch (Throwable) {
             return null;
         }
@@ -477,7 +502,7 @@ class PropertyStatementService
     private function ownerAccount(Property $property, string $period): ?array
     {
         try {
-            $owner = $this->owners->build($property->landlord, $period);
+            $owner = $this->ownerBuild($property, $period);
         } catch (Throwable $e) {
             return ['error' => 'The owner statement for this month does not tie to the ledger: '.mb_substr($e->getMessage(), 0, 200)];
         }
