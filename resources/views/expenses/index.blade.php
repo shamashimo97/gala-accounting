@@ -7,8 +7,8 @@
     </x-slot:actions>
 
     <div class="grid gap-4 sm:grid-cols-2">
-        <a class="card p-4 hover:bg-slate-50" href="{{ route('expenses.index', ['status' => 'draft']) }}"><div class="text-xs text-slate-500">Drafts waiting to be posted</div><div class="mt-1 text-2xl font-semibold tabular-nums">{{ $drafts }}</div></a>
-        <a class="card p-4 hover:bg-slate-50" href="{{ route('expenses.index', ['paid' => 'no']) }}"><div class="text-xs text-slate-500">Owed to suppliers</div><div class="mt-1 text-2xl font-semibold tabular-nums">{{ Money::format($unpaid) }}</div></a>
+        <a class="kpi tone-amber" href="{{ route('expenses.index', ['status' => 'draft']) }}"><div class="kpi-label">Drafts waiting to be posted</div><div class="kpi-value">{{ $drafts }}</div></a>
+        <a class="kpi tone-red" href="{{ route('expenses.index', ['paid' => 'no']) }}"><div class="kpi-label">Owed to suppliers</div><div class="kpi-value kpi-value-sm">{{ Money::format($unpaid) }}</div></a>
     </div>
 
     <form method="GET" class="flex flex-wrap items-end gap-3">

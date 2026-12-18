@@ -22,10 +22,10 @@
     <x-slot:actions><a class="btn btn-secondary" href="{{ $back }}">Back to the return</a></x-slot:actions>
 
     @if ($record->status !== \App\Models\VatReturn::READY)
-        <div class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="alert">This return is {{ strtolower($record->statusLabel()) }}, not ready to file. Copy these values only once the accountant has signed off and it is marked ready to file.</div>
+        <div class="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="alert">This return is {{ strtolower($record->statusLabel()) }}, not ready to file. Copy these values only once the accountant has signed off and it is marked ready to file.</div>
     @endif
 
-    <div class="rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700">
+    <div class="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700">
         <strong>You submit, and you pay.</strong> On EmaraTax open VAT → VAT Returns → the {{ $r['label'] }} return. Press <em>Copy</em> next to each value and paste it into the same box and column.
         Cells marked — are not inputs on the form. Boxes 8, 11, 12, 13 and 14 are calculated by the portal: check they equal the figures here before you submit.
     </div>

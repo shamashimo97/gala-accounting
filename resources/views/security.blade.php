@@ -15,7 +15,7 @@
                 @if ($user->hasConfirmedTwoFactor())
                     <p>Your account is protected with an authenticator app.</p>
                     @if ($recoveryCodes)
-                        <div class="rounded-lg border border-amber-200 bg-amber-50 p-4">
+                        <div class="rounded-2xl border border-amber-200 bg-amber-50 p-4">
                             <p class="font-medium text-amber-900">Save these recovery codes now. They are shown only once.</p>
                             <div class="mt-3 grid grid-cols-2 gap-1 font-mono text-xs text-slate-800">
                                 @foreach ($recoveryCodes as $code)<div>{{ $code }}</div>@endforeach
@@ -35,7 +35,7 @@
                     @endif
                 @elseif ($pendingSetup)
                     <p>Scan this QR code with your authenticator app, then enter the 6-digit code to confirm.</p>
-                    <div class="inline-block rounded-lg border border-slate-200 bg-white p-3">{!! $user->twoFactorQrCodeSvg() !!}</div>
+                    <div class="inline-block rounded-2xl border border-slate-200 bg-white p-3">{!! $user->twoFactorQrCodeSvg() !!}</div>
                     <p class="help">Or enter this setup key manually: <span class="font-mono text-slate-800">{{ decrypt($user->two_factor_secret) }}</span></p>
                     <form method="POST" action="{{ route('two-factor.confirm') }}" class="flex items-start gap-3">
                         @csrf

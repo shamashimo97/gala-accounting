@@ -24,27 +24,27 @@
     </x-slot:actions>
 
     @if ($errors->any())
-        <div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">
+        <div class="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">
             <ul class="list-disc space-y-1 pl-5">@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
         </div>
     @endif
 
     @if ($landlord && ! $landlord->vat_registered)
-        <div class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="alert">This landlord is not VAT-registered, so there is no return to file. Guest invoices in this landlord's name carry no VAT.</div>
+        <div class="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="alert">This landlord is not VAT-registered, so there is no return to file. Guest invoices in this landlord's name carry no VAT.</div>
     @endif
 
     @if ($changedSinceFiling)
-        <div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">The figures below no longer equal what was filed on {{ $record->filed_on->format('d M Y') }}. Something changed in a filed period. Find out what, and correct it through the next return or a voluntary disclosure.</div>
+        <div class="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">The figures below no longer equal what was filed on {{ $record->filed_on->format('d M Y') }}. Something changed in a filed period. Find out what, and correct it through the next return or a voluntary disclosure.</div>
     @elseif ($changedSinceReady)
-        <div class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="alert">The figures changed after this return was marked ready to file. Send it back to draft and review it again before filing.</div>
+        <div class="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="alert">The figures changed after this return was marked ready to file. Send it back to draft and review it again before filing.</div>
     @elseif ($r['ok'])
-        <div class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Every figure ties to the ledger.@unless ($ended) The period has not ended, so these figures can still change.@endunless</div>
+        <div class="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Every figure ties to the ledger.@unless ($ended) The period has not ended, so these figures can still change.@endunless</div>
     @else
-        <div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">This return does not tie to the ledger. It is not ready to file. See the tie-out below.</div>
+        <div class="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">This return does not tie to the ledger. It is not ready to file. See the tie-out below.</div>
     @endif
 
     @foreach ($r['warnings'] as $warning)
-        <div class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="alert">
+        <div class="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="alert">
             <strong>{{ $warning['channel'] }} host commissions of {{ Money::format($warning['amount']) }}</strong> in this period are on no VAT return. {{ $warning['message'] }}
         </div>
     @endforeach

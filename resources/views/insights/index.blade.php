@@ -38,10 +38,10 @@
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         @foreach ([['Revenue', $k['revenue']], ['Management fees', $k['management_fees']], ['Expenses', $k['expenses']], ['Net profit', $k['net_profit']]] as [$label, $pair])
             @php $d = $delta($pair); @endphp
-            <div class="card p-4">
-                <div class="text-xs font-semibold tracking-wide text-slate-500 uppercase">{{ $label }}</div>
-                <div class="mt-1 text-2xl font-semibold tabular-nums text-brand-950">{{ $f($pair[0]) }}</div>
-                <div class="mt-1 text-xs text-slate-500">
+            <div class="kpi tone-{{ ['Revenue' => 'blue', 'Management fees' => 'orange', 'Expenses' => 'amber', 'Net profit' => 'green'][$label] }}">
+                <div class="kpi-label">{{ $label }}</div>
+                <div class="kpi-value kpi-value-sm">{{ $f($pair[0]) }}</div>
+                <div class="kpi-hint">
                     @if ($d !== null)<span @class(['font-semibold', 'text-emerald-700' => ($label === 'Expenses' ? $d <= 0 : $d >= 0), 'text-red-700' => ($label === 'Expenses' ? $d > 0 : $d < 0)])>{{ $d >= 0 ? '+' : '' }}{{ $d }}%</span> vs {{ $f($pair[1]) }}@else No comparative @endif
                 </div>
             </div>

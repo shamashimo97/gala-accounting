@@ -14,7 +14,7 @@
     </div>
 
     @unless ($matches)
-        <div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">The ledger for this month has changed since the statement was finalised. Reopen it and finalise it again; it cannot be locked as it is.</div>
+        <div class="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">The ledger for this month has changed since the statement was finalised. Reopen it and finalise it again; it cannot be locked as it is.</div>
     @endunless
 
     <div class="card overflow-x-auto">@include('statements._body', ['s' => $s, 'links' => true])</div>

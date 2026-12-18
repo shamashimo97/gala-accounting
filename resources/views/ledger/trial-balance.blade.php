@@ -21,9 +21,9 @@
     </form>
 
     @if ($tb['balanced'])
-        <div class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Balanced: debits and credits are both {{ Money::format($tb['debit']) }}.</div>
+        <div class="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Balanced: debits and credits are both {{ Money::format($tb['debit']) }}.</div>
     @else
-        <div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">Not balanced: debits {{ Money::format($tb['debit']) }}, credits {{ Money::format($tb['credit']) }}.</div>
+        <div class="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">Not balanced: debits {{ Money::format($tb['debit']) }}, credits {{ Money::format($tb['credit']) }}.</div>
     @endif
 
     <div class="card overflow-x-auto">

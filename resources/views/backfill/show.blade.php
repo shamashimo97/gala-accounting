@@ -5,16 +5,16 @@
     <p><a class="text-sm text-brand-600 hover:underline" href="{{ route('backfill.index') }}">← Backfill</a></p>
 
     @if ($run->error)
-        <div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $run->error }}</div>
+        <div class="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $run->error }}</div>
     @endif
     @foreach ($r['readiness']['blockers'] ?? [] as $blocker)
-        <div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $blocker }}</div>
+        <div class="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $blocker }}</div>
     @endforeach
 
     <div class="grid gap-4 md:grid-cols-3">
-        <div class="card p-5"><div class="text-sm text-slate-500">Days replayed</div><div class="text-2xl font-semibold text-slate-900">{{ $r['days'] ?? 0 }}</div></div>
-        <div class="card p-5"><div class="text-sm text-slate-500">Still blocked</div><div class="text-2xl font-semibold text-slate-900">{{ count($r['still_blocked'] ?? []) }}</div></div>
-        <div class="card p-5"><div class="text-sm text-slate-500">Mirror check</div><div class="text-2xl font-semibold {{ ($r['mirror_failures'] ?? []) === [] ? 'text-emerald-700' : 'text-red-700' }}">{{ ($r['mirror_failures'] ?? []) === [] ? 'Passed every day' : count($r['mirror_failures']).' day(s) failed' }}</div></div>
+        <div class="kpi tone-navy"><div class="kpi-label">Days replayed</div><div class="kpi-value">{{ $r['days'] ?? 0 }}</div></div>
+        <div class="kpi tone-amber"><div class="kpi-label">Still blocked</div><div class="kpi-value">{{ count($r['still_blocked'] ?? []) }}</div></div>
+        <div class="kpi {{ ($r['mirror_failures'] ?? []) === [] ? 'tone-green' : 'tone-red' }}"><div class="kpi-label">Mirror check</div><div class="kpi-value kpi-value-sm {{ ($r['mirror_failures'] ?? []) === [] ? 'text-emerald-700' : 'text-red-700' }}">{{ ($r['mirror_failures'] ?? []) === [] ? 'Passed every day' : count($r['mirror_failures']).' day(s) failed' }}</div></div>
     </div>
 
     <div class="grid gap-4 md:grid-cols-3">

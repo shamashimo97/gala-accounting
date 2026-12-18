@@ -10,10 +10,10 @@
         ['Variances this month', Money::format($kpis['variances_month']), $kpis['variances_count'].' recorded', 'bank.variances', false],
         ['In suspense', Money::format($kpis['suspense']), 'Has to be zero before a cycle locks', 'bank.review', Money::fils($kpis['suspense']) !== 0],
     ] as [$label, $value, $hint, $route, $alert])
-        <a href="{{ route($route) }}" @class(['card block p-5 transition hover:border-slate-300', 'border-red-200' => $alert])>
-            <div class="text-xs font-medium tracking-wide text-slate-500 uppercase">{{ $label }}</div>
-            <div @class(['mt-2 text-2xl font-semibold tabular-nums', 'text-red-700' => $alert, 'text-slate-900' => ! $alert])>{{ $value }}</div>
-            <div class="mt-1 text-xs text-slate-500">{{ $hint }}</div>
+        <a href="{{ route($route) }}" @class(['kpi', 'tone-red' => $alert, 'tone-navy' => ! $alert])>
+            <div class="kpi-label">{{ $label }}</div>
+            <div @class(['kpi-value kpi-value-sm', 'text-red-700' => $alert])>{{ $value }}</div>
+            <div class="kpi-hint">{{ $hint }}</div>
         </a>
     @endforeach
 </div>

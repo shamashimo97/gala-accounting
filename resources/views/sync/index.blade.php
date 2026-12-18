@@ -2,7 +2,7 @@
     <x-slot:subtitle>Runs every day at 02:00 Dubai for check-ins from 120 days back to 365 days ahead. Read-only: nothing is ever written to Hostaway.</x-slot:subtitle>
 
     @unless ($configured)
-        <div class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <div class="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
             Hostaway is not connected yet. Add <span class="font-mono">HOSTAWAY_ACCOUNT_ID</span> and <span class="font-mono">HOSTAWAY_CLIENT_SECRET</span> to the server's <span class="font-mono">.env</span> file, then use "Test connection".
         </div>
     @endunless

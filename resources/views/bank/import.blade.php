@@ -11,13 +11,13 @@
     @elseif ($preview)
         @php $o = $preview['options'] ?? []; $ccy = $import->bankAccount->currency; @endphp
         @if ($preview['error'] ?? null)
-            <div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">{{ $preview['error'] }}</div>
+            <div class="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">{{ $preview['error'] }}</div>
         @endif
 
         <div class="grid gap-4 lg:grid-cols-4">
             @foreach ([['Opening balance', isset($preview['opening']) ? Money::format(Money::decimal($preview['opening'])) : 'Not in the file'], ['Closing balance', isset($preview['closing']) ? Money::format(Money::decimal($preview['closing'])) : 'Not in the file'],
                 ['New lines', $preview['new'] ?? 0], ['Already held (skipped)', $preview['duplicates'] ?? 0]] as [$label, $value])
-                <div class="card p-5"><div class="text-xs font-medium tracking-wide text-slate-500 uppercase">{{ $label }}</div><div class="mt-2 text-2xl font-semibold tabular-nums text-slate-900">{{ $value }}</div></div>
+                <div class="kpi tone-navy"><div class="kpi-label">{{ $label }}</div><div class="kpi-value kpi-value-sm">{{ $value }}</div></div>
             @endforeach
         </div>
 

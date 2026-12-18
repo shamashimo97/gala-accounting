@@ -18,7 +18,7 @@
     </form>
 
     @unless ($ended)
-        <div class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">This month has not ended yet, so its statements are live drafts.</div>
+        <div class="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">This month has not ended yet, so its statements are live drafts.</div>
     @endunless
 
     <div class="card overflow-x-auto">

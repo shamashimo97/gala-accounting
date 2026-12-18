@@ -37,7 +37,7 @@
     </div>
 
     @if ($bankChange)
-        <div class="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="alert">
+        <div class="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="alert">
             <p class="font-semibold">New payout bank details are waiting for approval. Payouts to this landlord are on hold until then.</p>
             <p class="mt-1">Requested by {{ $bankChange->requestedBy?->name ?? $bankChange->requested_source }} on {{ \App\Support\Dubai::format($bankChange->created_at, 'd M Y H:i') }}:
                 {{ $bankChange->bank_account_name ?? '—' }} · {{ $bankChange->bank_name ?? '—' }} · <span class="font-mono">{{ $bankChange->bank_iban ?? '—' }}</span></p>

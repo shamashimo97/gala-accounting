@@ -11,7 +11,7 @@
     @php $f = $report['figures']; $fmt = fn ($fils) => $fils === null ? '—' : Money::format(Money::decimal($fils)); @endphp
     <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         @foreach ([['Opening balance', $fmt($f['opening'])], ['Money in', $fmt($f['money_in'])], ['Money out', $fmt($f['money_out'])], ['Closing balance', $fmt($f['closing'])], ['Lines matched', $f['matched'].' of '.$f['lines']]] as [$label, $value])
-            <div class="card p-5"><div class="text-xs font-medium tracking-wide text-slate-500 uppercase">{{ $label }}</div><div class="mt-2 text-xl font-semibold tabular-nums text-slate-900">{{ $value }}</div></div>
+            <div class="kpi tone-navy"><div class="kpi-label">{{ $label }}</div><div class="kpi-value kpi-value-sm">{{ $value }}</div></div>
         @endforeach
     </div>
 

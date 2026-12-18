@@ -11,13 +11,13 @@
     </x-slot:actions>
 
     @if ($tax)
-        <div class="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
+        <div class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
             This document is final. It cannot be edited or deleted. To correct it, credit it from the <a class="text-brand-600 hover:underline" href="{{ route('reservations.show', $document->reservation) }}">reservation page</a>.
         </div>
     @endif
 
     @if ($blockers !== [])
-        <div class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <div class="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
             <div class="font-medium">This pro forma cannot convert yet:</div>
             <ul class="mt-1 list-disc pl-5">@foreach ($blockers as $blocker)<li>{{ $blocker['label'] }}</li>@endforeach</ul>
         </div>

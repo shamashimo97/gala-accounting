@@ -7,7 +7,7 @@
     </x-slot:actions>
 
     @if ($blocking)
-        <div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">
+        <div class="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">
             {{ $blocking }} open high-severity {{ $blocking === 1 ? 'discrepancy is' : 'discrepancies are' }} blocking conversion of the reservation concerned and locking of the month concerned.
             <a class="font-semibold underline" href="{{ route('discrepancies.index') }}">Review</a>
         </div>

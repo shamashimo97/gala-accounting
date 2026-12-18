@@ -11,8 +11,8 @@
 
     <div class="grid gap-4 sm:grid-cols-3 xl:grid-cols-6">
         @foreach (\App\Models\BankLineMatch::VARIANCES as $key => $label)
-            <div class="card p-4"><div class="text-xs font-medium tracking-wide text-slate-500 uppercase">{{ $label }}</div>
-                <div class="mt-1 text-lg font-semibold tabular-nums text-slate-900">{{ Money::format($totals[$key]['amount'] ?? '0.00') }}</div><div class="text-xs text-slate-500">{{ $totals[$key]['count'] ?? 0 }} recorded</div></div>
+            <div class="kpi tone-navy"><div class="kpi-label">{{ $label }}</div>
+                <div class="kpi-value kpi-value-sm">{{ Money::format($totals[$key]['amount'] ?? '0.00') }}</div><div class="kpi-hint">{{ $totals[$key]['count'] ?? 0 }} recorded</div></div>
         @endforeach
     </div>
 

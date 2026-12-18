@@ -5,13 +5,13 @@
         <h2 class="card-title">Readiness</h2>
         <p class="mt-1 text-sm text-slate-600">{{ $readiness['counts']['reservations'] }} reservations, {{ $readiness['counts']['landlords'] }} landlords, {{ $readiness['counts']['tax_documents'] }} tax documents so far. Next day to replay: <span class="font-medium text-slate-900">{{ $readiness['resume_from'] }}</span>.</p>
         @foreach ($readiness['blockers'] as $blocker)
-            <div class="mt-3 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800">{{ $blocker }}</div>
+            <div class="mt-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800">{{ $blocker }}</div>
         @endforeach
         @foreach ($readiness['warnings'] as $warning)
-            <div class="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-800">{{ $warning }}</div>
+            <div class="mt-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-800">{{ $warning }}</div>
         @endforeach
         @if ($readiness['ok'] && $readiness['warnings'] === [])
-            <div class="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm text-emerald-800">Ready.</div>
+            <div class="mt-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm text-emerald-800">Ready.</div>
         @endif
     </div>
 

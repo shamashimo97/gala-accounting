@@ -7,9 +7,9 @@
     </x-slot:actions>
 
     <div class="grid gap-4 sm:grid-cols-3">
-        <div class="card p-4"><div class="text-xs text-slate-500">Client money (Gala's books)</div><div class="mt-1 text-2xl font-semibold tabular-nums">{{ Money::format($mirror['client_money']) }}</div></div>
-        <div class="card p-4"><div class="text-xs text-slate-500">Due from Gala Guests (landlord's books)</div><div class="mt-1 text-2xl font-semibold tabular-nums">{{ Money::format($mirror['due_from_gala']) }}</div></div>
-        <div class="card p-4"><div class="text-xs text-slate-500">Mirror check</div><div class="mt-2"><x-mirror-badge :mirror="$mirror" /></div>
+        <div class="kpi tone-blue"><div class="kpi-label">Client money (Gala's books)</div><div class="kpi-value kpi-value-sm">{{ Money::format($mirror['client_money']) }}</div></div>
+        <div class="kpi tone-navy"><div class="kpi-label">Due from Gala Guests (landlord's books)</div><div class="kpi-value kpi-value-sm">{{ Money::format($mirror['due_from_gala']) }}</div></div>
+        <div class="kpi tone-{{ $mirror['ok'] ? 'green' : 'red' }}"><div class="kpi-label">Mirror check</div><div class="mt-2"><x-mirror-badge :mirror="$mirror" /></div>
             @unless ($mirror['ok'])<p class="mt-2 text-xs text-red-700">Conversions for this landlord are on hold until the difference is explained.</p>@endunless
         </div>
     </div>

@@ -94,6 +94,7 @@
     .kpi-icon { @apply absolute top-4 right-4 flex h-10 w-10 items-center justify-center rounded-xl; }
     .kpi-label { @apply pr-12 text-sm font-semibold text-slate-900; }
     .kpi-value { @apply mt-3 text-[30px] leading-none font-bold tracking-[-0.02em] text-slate-900; font-variant-numeric: tabular-nums; }
+    .kpi-value-sm { @apply text-[22px]; }
     .kpi-hint { @apply mt-2.5 text-xs text-slate-500; }
     .tone-blue { border-left-color: #2f7ff0; } .tone-blue .kpi-icon { background: #e2edff; color: #0f4aa8; }
     .tone-amber { border-left-color: #d99a00; } .tone-amber .kpi-icon { background: #fff0c7; color: #775000; }

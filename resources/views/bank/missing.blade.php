@@ -7,9 +7,9 @@
     </x-slot:actions>
 
     <div class="grid gap-4 sm:grid-cols-3">
-        <div class="card p-5"><div class="text-xs font-medium tracking-wide text-slate-500 uppercase">Missing</div><div class="mt-2 text-2xl font-semibold tabular-nums {{ $rows->isEmpty() ? 'text-slate-900' : 'text-red-700' }}">{{ Money::format($total) }}</div><div class="mt-1 text-xs text-slate-500">{{ $rows->count() }} {{ Str::plural('receipt', $rows->count()) }}</div></div>
-        <div class="card p-5"><div class="text-xs font-medium tracking-wide text-slate-500 uppercase">Oldest</div><div class="mt-2 text-2xl font-semibold tabular-nums text-slate-900">{{ $rows->max('days_late') ?? 0 }} days</div><div class="mt-1 text-xs text-slate-500">Since it was expected</div></div>
-        <div class="card p-5"><div class="text-xs font-medium tracking-wide text-slate-500 uppercase">Due, not yet late</div><div class="mt-2 text-2xl font-semibold tabular-nums text-slate-900">{{ $late->count() }}</div><div class="mt-1 text-xs text-slate-500">Expected date has passed, still inside the allowance</div></div>
+        <div class="kpi {{ $rows->isEmpty() ? 'tone-green' : 'tone-red' }}"><div class="kpi-label">Missing</div><div class="kpi-value kpi-value-sm {{ $rows->isEmpty() ? '' : 'text-red-700' }}">{{ Money::format($total) }}</div><div class="kpi-hint">{{ $rows->count() }} {{ Str::plural('receipt', $rows->count()) }}</div></div>
+        <div class="kpi tone-amber"><div class="kpi-label">Oldest</div><div class="kpi-value kpi-value-sm">{{ $rows->max('days_late') ?? 0 }} days</div><div class="kpi-hint">Since it was expected</div></div>
+        <div class="kpi tone-blue"><div class="kpi-label">Due, not yet late</div><div class="kpi-value kpi-value-sm">{{ $late->count() }}</div><div class="kpi-hint">Expected date has passed, still inside the allowance</div></div>
     </div>
 
     <div class="card overflow-x-auto">

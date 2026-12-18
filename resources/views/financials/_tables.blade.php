@@ -46,8 +46,8 @@
 
 {{-- Balance sheet --}}
 <h2 id="bs" class="{{ $pdf ? '' : 'text-lg font-semibold text-brand-950' }}">Balance sheet as at {{ \Carbon\CarbonImmutable::parse($p['period']['to'])->format('j M Y') }}</h2>
-@unless ($p['bs']['balanced'])<div class="{{ $pdf ? 'alert' : 'rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800' }}">The balance sheet does not balance. Check the ledger integrity on the Ledgers page.</div>@endunless
-@if ($p['bs']['suspense'] !== 0)<div class="{{ $pdf ? 'alert' : 'rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900' }}">{{ Money::format(Money::decimal(abs($p['bs']['suspense']))) }} AED sits in Suspense (bank lines not yet categorised). Categorise them in Bank → Match review so expenses and income land in the right account.</div>@endif
+@unless ($p['bs']['balanced'])<div class="{{ $pdf ? 'alert' : 'rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800' }}">The balance sheet does not balance. Check the ledger integrity on the Ledgers page.</div>@endunless
+@if ($p['bs']['suspense'] !== 0)<div class="{{ $pdf ? 'alert' : 'rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900' }}">{{ Money::format(Money::decimal(abs($p['bs']['suspense']))) }} AED sits in Suspense (bank lines not yet categorised). Categorise them in Bank → Match review so expenses and income land in the right account.</div>@endif
 <div class="{{ $pdf ? '' : 'card overflow-x-auto' }}">
 <table class="{{ $pdf ? 'lines' : 'table' }}">
     <thead><tr><th style="width:12%">Code</th><th>Account</th><th class="{{ $num }}">{{ \Carbon\CarbonImmutable::parse($p['period']['to'])->format('j M Y') }}</th>@if ($cmp)<th class="{{ $num }}">{{ \Carbon\CarbonImmutable::parse($p['period']['compare']['to'])->format('j M Y') }}</th>@endif</tr></thead>
@@ -68,7 +68,7 @@
 @if ($pdf)<div class="page-break"></div>@endif
 {{-- Cash flow --}}
 <h2 id="cf" class="{{ $pdf ? '' : 'text-lg font-semibold text-brand-950' }}">Cash flow (direct method)</h2>
-@unless ($p['cf']['ties'])<div class="{{ $pdf ? 'alert' : 'rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800' }}">The cash flow does not tie to the bank balances.</div>@endunless
+@unless ($p['cf']['ties'])<div class="{{ $pdf ? 'alert' : 'rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800' }}">The cash flow does not tie to the bank balances.</div>@endunless
 <div class="{{ $pdf ? '' : 'card overflow-x-auto' }}">
 <table class="{{ $pdf ? 'lines' : 'table' }}">
     <thead>{!! $head !!}</thead>

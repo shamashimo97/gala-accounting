@@ -5,7 +5,7 @@
     </x-slot:actions>
 
     @if ($companyMissing !== [])
-        <div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+        <div class="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
             <span class="font-semibold">Gala Guests' own profile is incomplete:</span> {{ implode(', ', $companyMissing) }}.
             No tax invoice can be issued until the TRN and address are set.
             <a class="underline" href="{{ route('company.edit') }}">Open company profile</a>

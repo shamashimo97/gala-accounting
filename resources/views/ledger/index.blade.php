@@ -7,18 +7,18 @@
     </x-slot:actions>
 
     @if ($problems)
-        <div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">
+        <div class="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">
             <p class="font-semibold">The ledger checks found {{ count($problems) }} problem(s). Conversions for an affected landlord are on hold.</p>
             <ul class="mt-1 list-disc pl-5">@foreach ($problems as $problem)<li>{{ $problem }}</li>@endforeach</ul>
         </div>
     @else
-        <div class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Every journal balances, both sets of books balance, and every landlord's mirror check holds.</div>
+        <div class="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Every journal balances, both sets of books balance, and every landlord's mirror check holds.</div>
     @endif
 
     <div class="grid gap-4 sm:grid-cols-3">
-        <div class="card p-4"><div class="text-xs text-slate-500">Client money held for landlords</div><div class="mt-1 text-2xl font-semibold tabular-nums">{{ Money::format($held) }}</div></div>
-        <div class="card p-4"><div class="text-xs text-slate-500">Gala Guests trial balance, debits</div><div class="mt-1 text-2xl font-semibold tabular-nums">{{ Money::format($gala['debit']) }}</div></div>
-        <div class="card p-4"><div class="text-xs text-slate-500">Gala Guests trial balance, credits</div><div class="mt-1 text-2xl font-semibold tabular-nums">{{ Money::format($gala['credit']) }}</div></div>
+        <div class="kpi tone-blue"><div class="kpi-label">Client money held for landlords</div><div class="kpi-value kpi-value-sm">{{ Money::format($held) }}</div></div>
+        <div class="kpi tone-navy"><div class="kpi-label">Gala Guests trial balance, debits</div><div class="kpi-value kpi-value-sm">{{ Money::format($gala['debit']) }}</div></div>
+        <div class="kpi tone-navy"><div class="kpi-label">Gala Guests trial balance, credits</div><div class="kpi-value kpi-value-sm">{{ Money::format($gala['credit']) }}</div></div>
     </div>
 
     <div class="card overflow-x-auto">

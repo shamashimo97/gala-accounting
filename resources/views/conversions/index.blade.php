@@ -55,7 +55,7 @@
     </form>
 
     @if ($earlierBlocked->isNotEmpty())
-        <div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
+        <div class="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
             <span class="font-medium">{{ $earlierBlocked->count() }} blocked {{ Str::plural('conversion', $earlierBlocked->count()) }} from before {{ $from->format('d M Y') }}:</span>
             @foreach ($earlierBlocked->take(8) as $e)
                 <a class="underline" href="{{ route('reservations.show', $e['reservation']) }}">{{ $e['reservation']->hostaway_reservation_id }}</a>{{ $loop->last ? '' : ',' }}

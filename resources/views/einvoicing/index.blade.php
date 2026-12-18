@@ -1,7 +1,7 @@
 <x-layouts.app title="E-invoicing">
     <x-slot:subtitle>UAE e-invoicing readiness: PINT AE documents over Peppol through an Accredited Service Provider (ASP).</x-slot:subtitle>
 
-    @error('einvoicing')<div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">{{ $message }}</div>@enderror
+    @error('einvoicing')<div class="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">{{ $message }}</div>@enderror
 
     <div class="grid gap-4 lg:grid-cols-3">
         <div class="card p-4 lg:col-span-2">
