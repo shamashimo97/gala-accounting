@@ -44,6 +44,11 @@
 <h2>Summary</h2>
 <div class="half">@include('property-statements._summary', ['s' => $s])</div>
 
+@if ($s['owner_balance'] ?? null)
+<h2>Owner balance</h2>
+<div>@include('property-statements._balance', ['s' => $s])</div>
+@endif
+
 <h2>Still to come from existing bookings</h2>
 @include('property-statements._future', ['s' => $s, 'links' => false])
 

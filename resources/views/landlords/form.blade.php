@@ -38,6 +38,8 @@
                 <x-field name="bank_name" label="Bank" :value="$landlord->bank_name" />
                 <x-field name="bank_iban" label="IBAN" :value="$landlord->bank_iban" />
                 <x-field name="bank_swift" label="SWIFT / BIC" :value="$landlord->bank_swift" />
+                <x-select name="payout_rule" label="Payout rule" :options="\App\Models\Landlord::PAYOUT_RULES" :value="$landlord->payout_rule ?? 'monthly'" help="The owner balance is carried from statement to statement. Held: Gala keeps the balance for the owner and it is not flagged as unpaid." />
+                <x-field name="payout_note" label="Payout note" :value="$landlord->payout_note" help="Shown on the owner balance, e.g. why funds are held." />
             </div>
         </div>
 

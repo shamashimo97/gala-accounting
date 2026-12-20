@@ -10,6 +10,9 @@ return [
 
     'invitation_expiry_days' => 7,
 
+    // Owner balances on the statements are carried from this month (the accounting period in scope).
+    'owner_balance_from' => env('GALA_OWNER_BALANCE_FROM', '2026-10'),
+
     // Financial statements: month the financial year starts (1 = January).
     'financial_year_start_month' => (int) env('GALA_FY_START_MONTH', 1),
 

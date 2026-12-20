@@ -32,6 +32,7 @@
                 <div class="flex justify-between gap-4"><dt class="text-slate-500">Account name</dt><dd>{{ $landlord->bank_account_name ?? '—' }}</dd></div>
                 <div class="flex justify-between gap-4"><dt class="text-slate-500">Bank</dt><dd>{{ $landlord->bank_name ?? '—' }}</dd></div>
                 <div class="flex justify-between gap-4"><dt class="text-slate-500">IBAN</dt><dd class="font-mono">{{ $landlord->bank_iban ? substr($landlord->bank_iban, 0, 4).' •••• '.substr($landlord->bank_iban, -4) : '—' }}</dd></div>
+                <div class="flex justify-between gap-4"><dt class="text-slate-500">Payout rule</dt><dd class="text-right">{{ \App\Models\Landlord::PAYOUT_RULES[$landlord->payout_rule ?? 'monthly'] ?? $landlord->payout_rule }}@if ($landlord->payout_note)<br><span class="text-xs text-slate-500">{{ $landlord->payout_note }}</span>@endif</dd></div>
             </dl>
         </div>
     </div>

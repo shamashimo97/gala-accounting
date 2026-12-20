@@ -17,6 +17,12 @@ class Landlord extends Model
 
     protected $guarded = [];
 
+    /** How the owner balance carried on the statements is settled (Owner, 20 Dec 2026). */
+    public const PAYOUT_RULES = [
+        'monthly' => 'Paid monthly on the 15th',
+        'hold' => 'Held by Gala at the owner\'s instruction',
+    ];
+
     /** ID numbers never reach the audit log; only the fact that they changed does. */
     protected array $auditRedacted = ['id_document_ref'];
 

@@ -51,6 +51,14 @@
         @include('property-statements._expenses', ['s' => $s])
     </div>
 
+    @if ($s['owner_balance'] ?? null)
+        <div class="card overflow-x-auto">
+            <div class="card-header"><h2 class="card-title">Owner balance carried forward</h2>
+                <span class="text-sm text-slate-600">Earlier statements, adjustments to them, this month and payouts</span></div>
+            @include('property-statements._balance', ['s' => $s])
+        </div>
+    @endif
+
     <div class="grid gap-4 lg:grid-cols-2">
         <div class="card overflow-x-auto">
             <div class="card-header"><h2 class="card-title">Summary</h2></div>

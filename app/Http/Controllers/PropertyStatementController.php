@@ -27,7 +27,7 @@ class PropertyStatementController extends Controller
             ->when($landlord, fn ($c) => $c->where('landlord_id', $landlord))
             ->map(function (Property $property) use ($period, $existing) {
                 $statement = $existing->get($property->id);
-                $data = $statement?->data() ?? $this->statements->build($property, $period);
+                $data = $statement?->data() ?? $this->statements->build($property, $period, false);
 
                 return ['property' => $property, 'statement' => $statement, 'totals' => $data['totals'], 'kpis' => $data['kpis'], 'future' => $data['future_totals'],
                     'expenses_total' => $data['expenses_total'] ?? '0.00', 'net_to_owner' => $data['net_to_owner'] ?? $data['totals']['owner_share']];

@@ -1150,3 +1150,15 @@ The Owner chose on 18 Dec 2026 to follow Hostaway's **sound parts only**:
 6. Noted, not built: Booking.com city tax can be paid by the guest at the flat (cash), so the bank receipt is
    that much lower than Hostaway's payout; Expedia pays some stays by virtual card charged from check-in, not
    by bank transfer ~30 days after check-out.
+
+## Owner balance carried between statements (2026-12-20)
+
+Mazen, 19 Dec 2026: "the next owner statement needs to maintain a credit or a debit balance … based on the last owner statement. So we actually pay him more or we pay him less … if we do not pay the owner, then … maintain a credit balance based on the rules for each owner." Decided under standing approval; no fee calculation or tax treatment changed (the figures are the statements' own).
+
+1. **Every property statement now ends with the owner balance** (owner level, all the owner's properties): brought forward + adjustments to earlier statements + net to owner this month + payments made for the owner (ledger, e.g. "Paid for an owner") − paid to the owner = **balance carried forward**. Credit = Gala owes the owner; debit = the owner owes Gala and it comes off the next payout. Shown on screen and on the PDF.
+2. **Brought forward** = what the earlier statements told the owner (a final statement's frozen figures, including the adjustments it carried; a draft is live) plus ledger movements before the month, less payouts before the month.
+3. **Adjustments to earlier statements** are listed per reservation / expense on the property's next statement, with the amount shown before, the amount due now and why: cancelled after the statement, extended or re-priced, booked or invoiced late, expense entered or removed late. Once that statement is final the adjustment is part of what was shown, so it is never deducted or added twice.
+4. **Payouts** are owner level (one transfer can cover several properties), so the balance is per owner, not per property. Payouts and other ledger items come live from the ledger (S8 entries, reversals drop out).
+5. **Payout rule per owner** (landlord page → Edit → Payout rule): *Paid monthly on the 15th* (default) or *Held by Gala at the owner's instruction*. Held owners show "credit balance held" and nothing to pay. The migration sets landlords whose name contains "Haya" to held (Haya PMG, 18 Dec 2026).
+6. **Start**: balances run from `gala.owner_balance_from` (`GALA_OWNER_BALANCE_FROM`, default 2026-10, the accounting period in scope). Nothing before 1 Oct 2026 is carried (no opening balance) unless entered in the ledger.
+7. Kept: the existing "Owner account (ledger check, date of supply)" block, so the statement balance (pro rata by night, includes owner expenses) can be compared with the ledger's Due from Gala. They differ by design where a stay crosses a month end, expenses are not in the ledger, or deductions are still on a pro forma.

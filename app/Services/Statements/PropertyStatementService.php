@@ -62,10 +62,11 @@ class PropertyStatementService
         private DiscrepancyService $discrepancies,
         private DocumentPdf $pdf,
         private OwnerExpenseService $expenses,
+        private OwnerBalance $balances,
     ) {}
 
     /** The statement for a property-month, from the data as it stands now. */
-    public function build(Property $property, string $period): array
+    public function build(Property $property, string $period, bool $withBalance = true): array
     {
         [$from, $to] = $this->window($period);
         $nextDay = $to->addDay()->toDateString();
@@ -164,6 +165,11 @@ class PropertyStatementService
         $days = $from->daysInMonth;
         $landlord = $property->landlord;
 
+        // The owner balance carried between statements (brought forward, adjustments to earlier statements).
+        $balance = $withBalance ? $this->balances->forLandlord($landlord, $period, $this) : null;
+        $adjustments = $balance ? array_values(array_filter($balance['adjustments'], fn ($a) => $a['property_id'] === $property->id)) : [];
+        $adjustmentsTotal = array_sum(array_map(fn ($a) => Money::fils($a['amount']), $adjustments));
+
         return [
             'schema' => 'gala.property_statement.v1',
             'number' => PropertyStatement::numberFor($property, $period),
@@ -192,6 +198,10 @@ class PropertyStatementService
             'expenses' => array_map(fn ($e) => ['amount' => Money::decimal($e['amount'])] + $e, $expenses),
             'expenses_total' => Money::decimal($expensesTotal),
             'net_to_owner' => Money::decimal($month['owner_share'] + $expensesTotal),
+            'adjustments' => array_map(fn ($a) => array_diff_key($a, array_flip(['property_id', 'property'])), $adjustments),
+            'adjustments_total' => Money::decimal($adjustmentsTotal),
+            'net_with_adjustments' => Money::decimal($month['owner_share'] + $expensesTotal + $adjustmentsTotal),
+            'owner_balance' => $balance,
         ];
     }
 
@@ -199,6 +209,7 @@ class PropertyStatementService
     public function open(Property $property, string $period): PropertyStatement
     {
         $this->ownerBuilds = []; // the ledger may change from here: no shared owner build
+        $this->balances->forget();
         $this->window($period);
 
         return PropertyStatement::firstOrCreate(['property_id' => $property->id, 'period' => $period], [
@@ -214,6 +225,7 @@ class PropertyStatementService
     public function reconcile(PropertyStatement $statement, string $source = 'sync', ?int $userId = null, bool $pull = true): PropertyStatement
     {
         $this->ownerBuilds = []; // the ledger may change from here: no shared owner build
+        $this->balances->forget();
         $property = $statement->property;
         [$from, $to] = $this->window($statement->period);
         $listingIds = $property->listings()->pluck('hostaway_listing_id')->all();
@@ -282,6 +294,7 @@ class PropertyStatementService
     public function generate(Property $property, string $period, string $source = 'scheduler', ?User $by = null, bool $pull = true): PropertyStatement
     {
         $this->ownerBuilds = []; // the ledger may change from here: no shared owner build
+        $this->balances->forget();
         $statement = $this->open($property, $period);
 
         if ($statement->status === PropertyStatement::FINAL) {
@@ -302,6 +315,7 @@ class PropertyStatementService
     public function finalise(PropertyStatement $statement, ?User $by, string $source = 'user'): PropertyStatement
     {
         $this->ownerBuilds = []; // the ledger may change from here: no shared owner build
+        $this->balances->forget();
         return DB::transaction(function () use ($statement, $by, $source) {
             $statement = PropertyStatement::whereKey($statement->id)->lockForUpdate()->firstOrFail();
 
@@ -336,6 +350,7 @@ class PropertyStatementService
     public function reopen(PropertyStatement $statement, ?string $reason): PropertyStatement
     {
         $this->ownerBuilds = []; // the ledger may change from here: no shared owner build
+        $this->balances->forget();
         if (blank($reason)) {
             throw ValidationException::withMessages(['reason' => 'Say why the statement is being reopened.']);
         }
@@ -359,6 +374,61 @@ class PropertyStatementService
             ->where(fn ($q) => $q->where('status', 'active')
                 ->orWhereHas('listings', fn ($l) => $l->whereIn('hostaway_listing_id', $withStays)))
             ->orderBy('official_name')->get();
+    }
+
+    /**
+     * Each reservation's and owner expense's share of the net to owner, month by month from $fromPeriod to
+     * $toPeriod, exactly as each month's statement computes it (same reservations, same pro rata split).
+     *
+     * @return array<string, array{meta: array, months: array<string, int>}> keyed "r:<id>" / "e:<id>", fils
+     */
+    public function monthlyShares(Property $property, string $fromPeriod, string $toPeriod): array
+    {
+        [$start] = $this->window($fromPeriod);
+        [, $end] = $this->window($toPeriod);
+        $listingIds = $property->listings()->pluck('hostaway_listing_id')->all();
+        $out = [];
+
+        if ($toPeriod < $fromPeriod) {
+            return $out;
+        }
+
+        $reservations = Reservation::whereIn('hostaway_listing_id', $listingIds ?: [0])
+            ->where(fn ($q) => $q
+                ->where(fn ($q) => $q->where('check_in', '<', $end->addDay()->toDateString())->where('check_out', '>', $start->toDateString()))
+                ->orWhereBetween('cancelled_on', [$start->toDateString(), $end->toDateString()]))
+            ->whereIn('status', [ReservationStatus::Confirmed, ReservationStatus::Cancelled, ReservationStatus::OwnerStay])
+            ->with('lines')->orderBy('check_in')->orderBy('id')->get();
+        $documents = Document::whereIn('reservation_id', $reservations->pluck('id'))->orderBy('id')->get()->groupBy('reservation_id');
+
+        foreach ($reservations as $reservation) {
+            $figures = $this->figures($reservation, $documents[$reservation->id] ?? collect());
+            $months = [];
+            for ($m = $start; $m <= $end; $m = $m->addMonthNoOverflow()) {
+                $mFrom = $m->startOfMonth();
+                $mTo = $mFrom->endOfMonth()->startOfDay();
+                $touches = ($reservation->check_in->toDateString() < $mTo->addDay()->toDateString() && $reservation->check_out->toDateString() > $mFrom->toDateString())
+                    || ($reservation->cancelled_on && $reservation->cancelled_on->toDateString() >= $mFrom->toDateString() && $reservation->cancelled_on->toDateString() <= $mTo->toDateString());
+                if (! $touches || ! $figures['counts']) {
+                    continue;
+                }
+                $months[$mFrom->format('Y-m')] = $this->split($figures['amounts']['owner_share'], $this->nights($reservation, $mFrom, $mTo))[1];
+            }
+            $out['r:'.$reservation->id] = [
+                'meta' => ['label' => 'Reservation '.$reservation->hostaway_reservation_id.' ('.$reservation->check_in->format('d M').' to '.$reservation->check_out->format('d M Y').')',
+                    'hostaway_reservation_id' => $reservation->hostaway_reservation_id, 'status' => $reservation->status->value],
+                'months' => $months,
+            ];
+        }
+
+        foreach ($this->expenses->forStatement($property, $start->toDateString(), $end->toDateString()) as $e) {
+            $out['e:'.$e['id']] = [
+                'meta' => ['label' => $e['concept'].' ('.$e['date'].')', 'kind' => 'expense'],
+                'months' => [substr($e['date'], 0, 7) => $e['amount']],
+            ];
+        }
+
+        return $out;
     }
 
     public function ended(string $period): bool

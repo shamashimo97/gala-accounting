@@ -41,6 +41,8 @@ class LandlordService
             'bank_swift' => ['nullable', 'string', 'regex:/^[A-Z0-9]{8}([A-Z0-9]{3})?$/'],
             'status' => ['nullable', Rule::enum(LandlordStatus::class)],
             'notes' => ['nullable', 'string', 'max:5000'],
+            'payout_rule' => ['nullable', Rule::in(array_keys(Landlord::PAYOUT_RULES))],
+            'payout_note' => ['nullable', 'string', 'max:255'],
         ];
     }
 
@@ -77,6 +79,7 @@ class LandlordService
             $data['gala_files_return'] = false;
         }
         $data['gala_files_return'] = (bool) ($data['gala_files_return'] ?? false);
+        $data['payout_rule'] = ($data['payout_rule'] ?? null) ?: 'monthly';
 
         return DB::transaction(function () use ($data, $landlord) {
             if ($landlord) {
