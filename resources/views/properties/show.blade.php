@@ -27,7 +27,7 @@
                     @foreach ($issues as $issue)
                         <li class="flex items-start gap-2">
                             <span @class(['badge mt-0.5 shrink-0', 'bg-red-100 text-red-800' => $issue['blocking'], 'bg-amber-100 text-amber-800' => ! $issue['blocking']])>{{ $issue['blocking'] ? 'Blocks invoicing' : 'Missing' }}</span>
-                            <span>{{ $issue['label'] }}</span>
+                            <span>@if (($issue['level'] ?? null) === 'landlord')<a class="text-brand-600 hover:underline" href="{{ route('landlords.show', $property->landlord) }}">Landlord</a>: @endif{{ $issue['label'] }}</span>
                         </li>
                     @endforeach
                 </ul>

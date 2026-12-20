@@ -43,6 +43,7 @@ class LandlordController extends Controller
         return view('landlords.show', [
             'landlord' => $landlord->load(['properties.listings', 'attachments.uploader']),
             'bank' => app(BankReports::class)->landlordPosition($landlord),
+            'issues' => app(\App\Services\MasterData\MasterDataCompleteness::class)->forLandlord($landlord),
             'bankChange' => LandlordBankChange::where('landlord_id', $landlord->id)->where('status', 'pending')->with('requestedBy')->first(),
             'attachmentTypes' => [AttachmentType::LandlordId, AttachmentType::TradeLicence, AttachmentType::ManagementAgreement, AttachmentType::Other],
         ]);

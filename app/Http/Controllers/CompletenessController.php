@@ -12,9 +12,16 @@ class CompletenessController extends Controller
     public function index(MasterDataCompleteness $completeness): View
     {
         $rows = $completeness->report();
+        $landlords = $completeness->landlordReport();
+        $units = $completeness->unitReport();
 
         return view('completeness.index', [
-            'rows' => $rows->sortByDesc(fn ($row) => [$row['blocking'], count($row['issues'])])->values(),
+            'rows' => $rows,
+            'landlordRows' => $landlords->filter(fn ($row) => $row['issues'] !== [])
+                ->sortByDesc(fn ($row) => [$row['blocking'], $row['properties']->count(), count($row['issues'])])->values(),
+            'unitRows' => $units->filter(fn ($row) => $row['issues'] !== [])
+                ->sortByDesc(fn ($row) => [$row['blocking'], count($row['issues'])])->values(),
+            'landlordCount' => $landlords->count(),
             'companyMissing' => $completeness->forCompany(),
             'complete' => $rows->filter(fn ($row) => $row['issues'] === [])->count(),
             'blocked' => $rows->filter(fn ($row) => $row['blocking'] > 0)->count(),
@@ -29,9 +36,11 @@ class CompletenessController extends Controller
             $out = fopen('php://output', 'w');
             fputcsv($out, ['landlord_code', 'landlord', 'property', 'status', 'invoice_ready', 'blocking_items', 'other_items'], ',', '"', '');
 
+            $label = fn ($i) => ($i['level'] === 'landlord' ? 'Landlord: ' : '').$i['label'];
+
             foreach ($rows as $row) {
-                $blocking = array_column(array_filter($row['issues'], fn ($i) => $i['blocking']), 'label');
-                $other = array_column(array_filter($row['issues'], fn ($i) => ! $i['blocking']), 'label');
+                $blocking = array_map($label, array_filter($row['issues'], fn ($i) => $i['blocking']));
+                $other = array_map($label, array_filter($row['issues'], fn ($i) => ! $i['blocking']));
 
                 fputcsv($out, [
                     $row['property']->landlord->code,

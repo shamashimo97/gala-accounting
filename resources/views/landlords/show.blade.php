@@ -36,6 +36,13 @@
         </div>
     </div>
 
+    @if ($issues !== [])
+        <div class="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <span class="font-semibold">Missing on this landlord (clears for all {{ $landlord->properties->count() }} {{ Str::plural('unit', $landlord->properties->count()) }}):</span>
+            {{ implode(' · ', array_column($issues, 'label')) }}
+        </div>
+    @endif
+
     @if ($bankChange)
         <div class="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="alert">
             <p class="font-semibold">New payout bank details are waiting for approval. Payouts to this landlord are on hold until then.</p>

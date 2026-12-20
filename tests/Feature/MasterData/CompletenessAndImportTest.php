@@ -75,6 +75,36 @@ class CompletenessAndImportTest extends TestCase
         $this->assertSame(['fee_agreement'], $this->keys($property, true));
     }
 
+    public function test_landlord_items_show_once_and_clear_for_every_unit(): void
+    {
+        $company = Landlord::factory()->create(['legal_name' => 'Haya Example LLC', 'type' => 'company', 'id_document_ref' => null]);
+        $a = Property::factory()->create(['landlord_id' => $company->id, 'official_name' => 'Bay Central 2605']);
+        $b = Property::factory()->create(['landlord_id' => $company->id, 'official_name' => 'Bay Central 3304']);
+        $service = app(MasterDataCompleteness::class);
+
+        $issues = collect($service->forLandlord($company->fresh()));
+        $this->assertSame('Trade licence missing', $issues->firstWhere('key', 'landlord_id_document')['label']);
+        $this->assertTrue($issues->every(fn ($i) => $i['level'] === 'landlord'));
+        $this->assertTrue(collect($service->forUnit($a->fresh()))->every(fn ($i) => $i['level'] === 'unit'));
+
+        $user = $this->userWithRole(Role::ReadOnly);
+        $page = $this->actingAs($user)->get('/completeness')->assertOk();
+        $this->assertSame(1, substr_count($page->getContent(), 'Trade licence missing'));
+
+        // Uploading the trade licence on the landlord clears it for both units.
+        Attachment::create(['attachable_type' => $company->getMorphClass(), 'attachable_id' => $company->id, 'type' => AttachmentType::TradeLicence, 'original_name' => 'tl.pdf', 'disk' => 'local', 'path' => 'x/tl.pdf', 'size' => 1, 'sha256' => str_repeat('a', 64)]);
+        $this->assertNotContains('landlord_id_document', $this->keys($a));
+        $this->assertNotContains('landlord_id_document', $this->keys($b));
+
+        // One management agreement on the landlord covers all units.
+        Attachment::create(['attachable_type' => $company->getMorphClass(), 'attachable_id' => $company->id, 'type' => AttachmentType::ManagementAgreement, 'original_name' => 'ma.pdf', 'disk' => 'local', 'path' => 'x/ma.pdf', 'size' => 1, 'sha256' => str_repeat('b', 64)]);
+        $this->assertNotContains('doc_management_agreement', $this->keys($b));
+
+        // An individual is asked for an Emirates ID or passport, never a trade licence.
+        $person = Landlord::factory()->create(['type' => 'individual', 'id_document_ref' => null]);
+        $this->assertSame('Emirates ID or passport missing', collect($service->forLandlord($person))->firstWhere('key', 'landlord_id_document')['label']);
+    }
+
     public function test_completeness_screen_and_csv_export(): void
     {
         $property = Property::factory()->create(['official_name' => 'Marina Wharf II 201']);
