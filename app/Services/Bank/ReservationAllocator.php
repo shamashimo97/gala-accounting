@@ -139,6 +139,13 @@ class ReservationAllocator
         }
 
         $difference = $amount - $total;
+        // A surcharge on several stays paid together is held apart (not tied to one stay, as some may be advances).
+        $whole = $movements->sum(fn ($m) => Money::fils($m->expected_net));
+        if ($movements->count() > 1 && $difference > $this->matching->tolerance($total) && $difference * 100 <= $whole * self::OVER_PERCENT) {
+            $variances[] = ['category' => 'guest_surcharge', 'amount' => $difference, 'expected_id' => null,
+                'note' => $note ?: 'Guest paid '.Money::format(Money::decimal($difference)).' above the Hostaway total of '.$movements->count().' stays (surcharge, held until its treatment is decided)'];
+            $difference = 0;
+        }
         // With several reservations, one not yet in the ledger takes the difference as its advance.
         $estimate = $movements->first(fn (ExpectedMovement $m) => $m->estimate && $m->journal_entry_id === null);
         if ($difference !== 0 && $estimate) {
