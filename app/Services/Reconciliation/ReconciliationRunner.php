@@ -219,10 +219,11 @@ class ReconciliationRunner
         // Where the Bank module expects the payout, money that has not come is reported once there, as missing money.
         $tracked = ExpectedMovement::where('source', 'channel_payout')->pluck('key')->flip();
         $supply = $this->supplyEntries();
-        $bank = Account::of(Account::GALA, '1000')->id;
+        // Money can land on any of our money accounts (8981, the payment link, cash, crypto), and a direct guest can pay in instalments.
+        $bank = BankAccount::pluck('account_id')->push(Account::of(Account::GALA, '1000')->id)->filter()->unique()->all();
 
         $lines = ChannelPayoutLine::whereNotNull('reservation_id')->get()->groupBy('reservation_id');
-        $receipts = JournalEntry::standing()->posted()->where('book', Account::GALA)->where('stage', 'S4')->whereIn('reservation_id', array_keys($supply))->with('lines')->get()->keyBy('reservation_id');
+        $receipts = JournalEntry::standing()->posted()->where('book', Account::GALA)->where('stage', 'S4')->whereIn('reservation_id', array_keys($supply))->with('lines')->orderBy('entry_date')->get()->groupBy('reservation_id');
         $reservations = Reservation::whereIn('id', array_keys($supply))->where('status', ReservationStatus::Confirmed)->with(['channel', 'lines'])->get();
 
         foreach ($reservations as $reservation) {
@@ -250,8 +251,8 @@ class ReconciliationRunner
 
             $received = $own->isNotEmpty()
                 ? $own->sum(fn (ChannelPayoutLine $l) => Money::fils($l->amount))
-                : (int) $receipt->lines->where('account_id', $bank)->sum(fn ($l) => Money::fils($l->debit) - Money::fils($l->credit));
-            $paidOn = $own->isNotEmpty() ? $own->min('payout_date')->format('Y-m-d') : $receipt->entry_date->format('Y-m-d');
+                : (int) $receipt->sum(fn (JournalEntry $e) => $e->lines->whereIn('account_id', $bank)->sum(fn ($l) => Money::fils($l->debit) - Money::fils($l->credit)));
+            $paidOn = $own->isNotEmpty() ? $own->min('payout_date')->format('Y-m-d') : $receipt->first()->entry_date->format('Y-m-d');
             $details = ['expected' => Money::decimal($expected), 'received' => Money::decimal($received), 'difference' => Money::decimal($received - $expected)];
 
             // The same amount in the same payout twice is a duplicate; equal monthly instalments of a long stay are not.
