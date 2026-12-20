@@ -118,7 +118,7 @@
             <span class="mt-1.5 block pl-[1px] text-[11px] font-semibold tracking-[0.18em] text-white/55 uppercase">Accounting</span>
         </a>
 
-        <nav class="flex-1 space-y-0.5 overflow-y-auto px-3 pt-2 pb-4" data-nav>
+        <nav class="nav-scroll min-h-0 flex-1 space-y-0.5 pt-2 pr-1.5 pb-4 pl-3" data-nav>
             @foreach ($sections as $section)
                 @isset($section['link'])
                     @php($item = $section['link'])
@@ -186,7 +186,7 @@
         <header class="bg-linear-to-b from-navy-tint/80 to-transparent px-5 pt-6 pb-2 md:px-7">
             <div class="flex flex-wrap items-start justify-between gap-4">
                 <div class="min-w-0">
-                    <h1 class="text-[28px] leading-tight font-bold tracking-[-0.03em] text-slate-900 md:text-[32px]">{{ $heading ?? $title }}</h1>
+                    <h1 class="text-[26px] leading-tight font-semibold tracking-[-0.03em] text-slate-900 md:text-[30px]">{{ $heading ?? $title }}</h1>
                     @isset($subtitle)<p class="mt-1 max-w-4xl text-sm text-slate-500">{{ $subtitle }}</p>@endisset
                     <p class="mt-1.5 text-xs text-slate-400">{{ $now->format('l d.m') }} · {{ $now->format('g:i A') }} Dubai time</p>
                 </div>
@@ -259,8 +259,13 @@
                 try { localStorage.setItem(key, JSON.stringify(open)); } catch (e) {}
             });
         });
-        var active = document.querySelector('[data-nav] .is-active');
-        if (active) active.scrollIntoView({ block: 'nearest' });
+        // Bring the current page into view inside the menu only; never scroll the page itself.
+        var nav = document.querySelector('[data-nav]');
+        var active = nav && nav.querySelector('.is-active');
+        if (active) {
+            var top = active.offsetTop - nav.offsetTop;
+            if (top < nav.scrollTop || top + active.offsetHeight > nav.scrollTop + nav.clientHeight) nav.scrollTop = top - nav.clientHeight / 2;
+        }
     })();
 </script>
 </body>

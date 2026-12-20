@@ -1162,3 +1162,20 @@ Mazen, 19 Dec 2026: "the next owner statement needs to maintain a credit or a de
 5. **Payout rule per owner** (landlord page → Edit → Payout rule): *Paid monthly on the 15th* (default) or *Held by Gala at the owner's instruction*. Held owners show "credit balance held" and nothing to pay. The migration sets landlords whose name contains "Haya" to held (Haya PMG, 18 Dec 2026).
 6. **Start**: balances run from `gala.owner_balance_from` (`GALA_OWNER_BALANCE_FROM`, default 2026-10, the accounting period in scope). Nothing before 1 Oct 2026 is carried (no opening balance) unless entered in the ledger.
 7. Kept: the existing "Owner account (ledger check, date of supply)" block, so the statement balance (pro rata by night, includes owner expenses) can be compared with the ledger's Due from Gala. They differ by design where a stay crosses a month end, expenses are not in the ledger, or deductions are still on a pro forma.
+
+## UI polish and "What to do now" (20 Dec 2026)
+
+Asked by Mazen (19 Dec): nicer scrollbars, no sidebar shift, a stronger font, everything aligned, and a to-do page
+that does not ask for a bank statement every day.
+
+1. **Font:** Manrope (text and figures) with Sora for headings and big numbers, self-hosted through npm
+   (`@fontsource-variable/*`), so the build no longer fetches fonts from fonts.bunny.net. Plus Jakarta Sans retired.
+2. **Scrollbars:** slim, brand-tinted scrollbars app-wide; the page and the sidebar reserve their scrollbar space
+   (`scrollbar-gutter: stable`), so opening a menu group (e.g. Bank) no longer squeezes the menu or shifts the page.
+3. **Alignment:** a form row with labelled fields lines its inputs up even when some fields have help text;
+   table cells are vertically centred; file inputs look like buttons.
+4. **What to do now** shows only work that is due today, each with its cadence (Daily, Every ~10 days, Weekly,
+   Month end, 15th monthly, Quarter end). Clear steps fold away under "All clear". A new "Coming up" list gives the
+   date of the next bank statement per account, the 15th payout day, month end and the next VAT return.
+   A bank statement counts as due only once its cycle (1st–10th, 11th–20th, 21st–end) has fully ended
+   (`BankCycles::due()` now uses `to_date < today`). The heads-up email on a cycle's last day is unchanged.

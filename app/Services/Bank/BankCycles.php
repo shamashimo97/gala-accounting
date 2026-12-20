@@ -364,7 +364,7 @@ class BankCycles
         $grace = (int) $this->settings->get('bank_upload_grace_days');
 
         return BankCycle::with('account')->whereNull('uploaded_at')->where('status', '!=', BankCycle::LOCKED)
-            ->whereDate('to_date', '<=', $today->toDateString())
+            ->whereDate('to_date', '<', $today->toDateString())
             ->whereHas('account', fn ($q) => $q->where('active', true)->whereNotIn('type', [BankAccount::CASH, BankAccount::CRYPTO]))
             ->orderBy('to_date')->get()
             ->each(function (BankCycle $cycle) use ($today, $grace) {
