@@ -14,6 +14,7 @@ use App\Services\Ledger\JournalPairService as J;
 use App\Services\MasterData\AttachmentService;
 use App\Services\PeriodLocks;
 use App\Services\Settings;
+use App\Services\Vat\InputVatClaims;
 use App\Support\Dubai;
 use App\Support\Money;
 use App\Support\Sequence;
@@ -42,7 +43,14 @@ class ExpenseService
     /** Supplier VAT may differ from the exact rate by this many fils per line (suppliers round differently). */
     private const VAT_TOLERANCE_FILS = 5;
 
-    public function __construct(private J $journals, private PeriodLocks $locks, private Settings $settings, private AttachmentService $attachments) {}
+    public function __construct(private J $journals, private PeriodLocks $locks, private Settings $settings, private AttachmentService $attachments, private InputVatClaims $claims) {}
+
+    /** Corporate tax treatment of the expense (register only; no tax is computed from it). */
+    public const CT_TREATMENTS = [
+        'deductible' => 'Deductible',
+        'entertainment_50' => 'Client entertainment (50% deductible)',
+        'non_deductible' => 'Not deductible (fines, penalties, personal)',
+    ];
 
     /**
      * Create or update a draft.
@@ -63,10 +71,17 @@ class ExpenseService
             'currency' => ['nullable', 'regex:/^[A-Z]{3}$/'],
             'fx_rate' => ['nullable', 'numeric', 'gt:0', 'max:99999'],
             'cost_centre' => ['nullable', Rule::in(CompanyExpense::COST_CENTRES)],
+            'received_on' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:'.Dubai::today()->toDateString()],
+            'source_url' => ['nullable', 'url', 'max:500'],
+            'ct_treatment' => ['nullable', Rule::in(array_keys(self::CT_TREATMENTS))],
             'notes' => ['nullable', 'string', 'max:2000'],
             'lines' => ['required', 'array', 'min:1'],
             'recurring_expense_rule_id' => ['nullable', 'integer'],
-        ], ['invoice_date.before_or_equal' => 'A supplier invoice cannot be dated in the future.', 'lines.required' => 'Add at least one line.'])->validate();
+        ], ['invoice_date.before_or_equal' => 'A supplier invoice cannot be dated in the future.', 'received_on.before_or_equal' => 'The day the invoice was received cannot be in the future.', 'lines.required' => 'Add at least one line.'])->validate();
+
+        if (filled($data['received_on'] ?? null) && filled($data['invoice_date'] ?? null) && $data['received_on'] < $data['invoice_date']) {
+            throw ValidationException::withMessages(['received_on' => 'The invoice cannot have been received before its date.']);
+        }
 
         $currency = $data['currency'] ?? 'AED';
         $rate = $currency === 'AED' ? '1' : (string) ($data['fx_rate'] ?? '');
@@ -92,6 +107,9 @@ class ExpenseService
                 'currency' => $currency,
                 'fx_rate' => $rate,
                 'cost_centre' => $data['cost_centre'] ?? null,
+                'received_on' => $data['received_on'] ?? null,
+                'source_url' => $data['source_url'] ?? null,
+                'ct_treatment' => $data['ct_treatment'] ?? 'deductible',
                 'notes' => $data['notes'] ?? null,
                 'net' => Money::decimal($net),
                 'vat' => Money::decimal($vat),
@@ -174,6 +192,10 @@ class ExpenseService
             $invoiceDate = $expense->invoice_date->format('Y-m-d');
             $date = $this->locks->isLocked($invoiceDate) ? Dubai::today()->toDateString() : $invoiceDate;
 
+            // Which return the input VAT is claimed in; a later period parks the VAT in 1305 until then.
+            [$claimPeriod, $claimBasis] = $this->claims->default($expense, $date);
+            $vatAccount = $this->claims->postingAccount($claimPeriod, $date);
+
             $journal = [];
             foreach ($expense->lines as $line) {
                 [$net, $vat, $treatment] = [Money::fils($line->net), Money::fils($line->vat), $line->vat_treatment];
@@ -182,7 +204,7 @@ class ExpenseService
                 $journal[] = J::dr($line->account->code, $treatment === VatTreatment::StandardNonRecoverable ? $net + $vat : $net, $tag);
 
                 if ($treatment === VatTreatment::StandardRecoverable) {
-                    $journal[] = J::dr('1300', $vat, $tag);
+                    $journal[] = J::dr($vatAccount, $vat, $tag);
                 } elseif ($treatment->selfAccounted()) {
                     $journal[] = J::dr('1310', $vat, $tag);
                     $journal[] = J::cr('2210', $vat, ['tax_code' => 'RC-OUT', 'description' => $line->description]);
@@ -195,7 +217,13 @@ class ExpenseService
                 'details' => ['invoice_date' => $invoiceDate, 'supplier_trn' => $supplier->trn],
             ]);
 
-            $expense->update(['status' => CompanyExpense::POSTED, 'posted_on' => $date, 'journal_entry_id' => $entry->id, 'posted_by' => auth()->id()]);
+            // [RULE] The purchase register number is issued here, in posting order, and never reused.
+            $expense->update([
+                'status' => CompanyExpense::POSTED, 'posted_on' => $date, 'journal_entry_id' => $entry->id, 'posted_by' => auth()->id(),
+                'register_no' => sprintf('PUR-%06d', Sequence::next('PUR')), 'registered_at' => now(),
+                'vat_claim_period' => $claimPeriod, 'vat_claim_basis' => $claimBasis,
+            ]);
+            $this->claims->afterPosting($expense);
 
             return $expense;
         });
@@ -249,6 +277,7 @@ class ExpenseService
                     $this->journals->reverse($expense->paymentEntry, $today, 'PAY', "{$expense->ref} reversed: payment reversed", $context);
                 }
                 $this->journals->reverse($expense->journalEntry, $today, 'EXP', "{$expense->ref} reversed", $context);
+                $this->claims->reverseMoves($expense, $today);
             });
 
             $expense->update(['status' => CompanyExpense::REVERSED, 'reversal_reason' => mb_substr($reason, 0, 255)]);

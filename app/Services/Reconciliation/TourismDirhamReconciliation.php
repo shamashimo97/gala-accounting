@@ -5,10 +5,12 @@ namespace App\Services\Reconciliation;
 use App\Enums\AttachmentType;
 use App\Enums\ReservationStatus;
 use App\Models\Account;
+use App\Models\BankAccount;
 use App\Models\DtcmRemittance;
 use App\Models\JournalEntry;
 use App\Models\Property;
 use App\Models\Reservation;
+use App\Services\Ledger\JournalPairService as J;
 use App\Services\Ledger\LedgerReports;
 use App\Services\MasterData\AttachmentService;
 use App\Support\Dubai;
@@ -41,7 +43,14 @@ class TourismDirhamReconciliation
 {
     public const CODES = ['tourism_dirham', 'municipality_fee'];
 
-    public function __construct(private AttachmentService $attachments, private LedgerReports $reports) {}
+    /** How a DTCM payment was made (Owner, 2026-12-19: December is usually paid by credit card). */
+    public const METHODS = [
+        'bank' => 'From the bank (ties to the bank line)',
+        'card' => 'Company card',
+        'owner' => 'Owner\'s personal card (owner pays for Gala)',
+    ];
+
+    public function __construct(private AttachmentService $attachments, private LedgerReports $reports, private J $journals) {}
 
     /**
      * @return array{periods: list<array>, properties: array<string, list<array>>, totals: array, unproven: list<array>, unbanked: list<array>, held_in_ledger: int}
@@ -70,7 +79,8 @@ class TourismDirhamReconciliation
         for ($month = $start; $month->lessThanOrEqualTo($end); $month = $month->addMonthNoOverflow()) {
             $key = $month->format('Y-m');
             $rows = $collected->where('period', $key);
-            $paid = $remittances->where('period', $key);
+            $paid = $remittances->where('period', $key)->where('kind', '!=', 'waiver');
+            $waiver = $remittances->where('period', $key)->firstWhere('kind', 'waiver');
             $c = ['tourism_dirham' => (int) $rows->sum('tourism_dirham'), 'municipality_fee' => (int) $rows->sum('municipality_fee'), 'total' => (int) $rows->sum('total')];
             $r = (int) $paid->sum(fn ($p) => Money::fils($p->amount));
             $running += $c['total'] - $r;
@@ -78,7 +88,7 @@ class TourismDirhamReconciliation
             $periods[] = [
                 'period' => $key, 'label' => $month->format('M Y'), 'reservations' => $rows->count(),
                 'collected' => $c, 'remitted' => $r, 'position' => $c['total'] - $r, 'running' => $running,
-                'status' => $this->status($c['total'] - $r), 'payments' => $paid->values(),
+                'status' => $waiver ? 'waived' : $this->status($c['total'] - $r), 'payments' => $remittances->where('period', $key)->values(), 'waiver' => $waiver,
                 'due_by' => $month->addMonthNoOverflow()->day(15)->toDateString(),
             ];
 
@@ -113,7 +123,8 @@ class TourismDirhamReconciliation
             'properties' => $byProperty,
             'totals' => ['collected' => $collectedTotal, 'remitted' => $remittedTotal, 'position' => $collectedTotal - $remittedTotal, 'closing' => $running],
             'unproven' => $this->unproven(),
-            'unbanked' => DtcmRemittance::where('status', DtcmRemittance::RECORDED)->whereNull('journal_entry_id')->orderBy('paid_on')->get()->all(),
+            'unbanked' => DtcmRemittance::where('status', DtcmRemittance::RECORDED)->where('kind', 'payment')->whereNull('journal_entry_id')->orderBy('paid_on')->get()->all(),
+            'waived_collected' => (int) array_sum(array_map(fn ($p) => $p['status'] === 'waived' ? $p['collected']['total'] : 0, $periods)),
             'held_in_ledger' => -$this->reports->balance(Account::GALA, '2100'),
         ];
     }
@@ -144,42 +155,87 @@ class TourismDirhamReconciliation
             });
     }
 
-    /** @param  array<string, mixed>  $input  period, property_id, amount, paid_on, reference, notes */
+    /**
+     * Record a DTCM payment with its proof, or a month DTCM waived with its notice.
+     *
+     * Paid from the bank: nothing is posted here; the bank line books it to 2100 and the two tie up.
+     * Paid by card (company card, or the owner's own card): no bank line will come, so the payment is posted
+     * here: Dr 2100 Govt Fees Payable, Cr the card account, or Cr 3000 Owner Equity when the owner paid personally.
+     * Waived: a record of the month with DTCM's notice, amount nil; nothing is posted.
+     *
+     * @param  array<string, mixed>  $input  kind, method, bank_account_id, period, property_id, amount, paid_on, reference, notes
+     */
     public function record(array $input, ?UploadedFile $proof): DtcmRemittance
     {
+        $kind = ($input['kind'] ?? 'payment') === 'waiver' ? 'waiver' : 'payment';
         $data = Validator::make($input + ['proof' => $proof], [
             'period' => ['required', 'regex:/^\d{4}-(0[1-9]|1[0-2])$/'],
+            'method' => ['nullable', Rule::in(array_keys(self::METHODS))],
+            'bank_account_id' => ['nullable', Rule::exists('bank_accounts', 'id')],
             'property_id' => ['nullable', Rule::exists('properties', 'id')],
-            'amount' => ['required', 'regex:/^\d{1,11}(\.\d{1,2})?$/'],
+            'amount' => [$kind === 'waiver' ? 'nullable' : 'required', 'regex:/^\d{1,11}(\.\d{1,2})?$/'],
             'paid_on' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.Dubai::today()->toDateString()],
-            'reference' => ['required', 'string', 'max:100'],
+            'reference' => [$kind === 'waiver' ? 'nullable' : 'required', 'string', 'max:100'],
             'notes' => ['nullable', 'string', 'max:255'],
             'proof' => ['required', 'file'],
         ], [
-            'proof.required' => 'Attach the DTCM payment proof (receipt or confirmation).',
+            'proof.required' => $kind === 'waiver' ? 'Attach DTCM\'s waiver notice or statement for the month.' : 'Attach the DTCM payment proof (receipt or confirmation).',
             'period.regex' => 'Give the month the payment covers.',
             'amount.regex' => 'The amount is a positive number with at most two decimals.',
         ])->validate();
 
-        if (Money::fils($data['amount']) <= 0) {
+        $method = $kind === 'waiver' ? 'bank' : ($data['method'] ?? 'bank');
+        $amount = $kind === 'waiver' ? 0 : Money::fils($data['amount']);
+
+        if ($kind === 'payment' && $amount <= 0) {
             throw ValidationException::withMessages(['amount' => 'The amount must be more than zero.']);
         }
+        if ($kind === 'waiver' && DtcmRemittance::where('status', DtcmRemittance::RECORDED)->where('kind', 'waiver')->where('period', $data['period'])->exists()) {
+            throw ValidationException::withMessages(['period' => "{$data['period']} is already recorded as waived."]);
+        }
+        $card = null;
+        if ($method === 'card') {
+            $card = BankAccount::find($data['bank_account_id'] ?? null);
+            if ($card === null || $card->type !== 'card') {
+                throw ValidationException::withMessages(['bank_account_id' => 'Choose the company card it was paid with (Bank → Accounts, type Card).']);
+            }
+        }
 
-        return DB::transaction(function () use ($data, $proof) {
+        return DB::transaction(function () use ($data, $proof, $kind, $method, $amount, $card) {
             $remittance = DtcmRemittance::create([
                 'ref' => sprintf('DTCM-%06d', Sequence::next('DTCM')),
                 'period' => $data['period'],
+                'kind' => $kind,
+                'method' => $method,
+                'bank_account_id' => $card?->id,
                 'property_id' => $data['property_id'] ?? null,
-                'amount' => Money::decimal(Money::fils($data['amount'])),
+                'amount' => Money::decimal($amount),
                 'paid_on' => $data['paid_on'],
-                'reference' => trim($data['reference']),
+                'reference' => filled($data['reference'] ?? null) ? trim($data['reference']) : 'Waived by DTCM',
                 'notes' => $data['notes'] ?? null,
                 'status' => DtcmRemittance::RECORDED,
                 'recorded_by' => auth()->id(),
             ]);
 
             $this->attachments->store($proof, $remittance, AttachmentType::DtcmPaymentProof);
-            $this->link($remittance);
+
+            if ($kind === 'waiver') {
+                return $remittance->fresh();
+            }
+
+            if ($method === 'bank') {
+                $this->link($remittance);
+
+                return $remittance->fresh();
+            }
+
+            $credit = $method === 'card' ? $card->glCode() : '3000';
+            $entry = $this->journals->postGala($data['paid_on'], 'S6', "{$remittance->ref}: Tourism Dirham {$data['period']} paid to DTCM by ".($method === 'card' ? "card ({$card->name})" : 'the owner\'s personal card'), [
+                J::dr('2100', $amount, ['description' => "DTCM {$data['period']}"]),
+                J::cr($credit, $amount, ['description' => "DTCM {$data['period']}"]),
+            ], ['source_type' => 'dtcm_remittance', 'source_id' => $remittance->id, 'details' => ['bank_reference' => $remittance->reference, 'method' => $method]]);
+
+            $remittance->update(['journal_entry_id' => $entry->id, 'posted_entry_id' => $entry->id]);
 
             return $remittance->fresh();
         });
@@ -194,9 +250,16 @@ class TourismDirhamReconciliation
             throw ValidationException::withMessages(['reason' => "{$remittance->ref} is already reversed."]);
         }
 
-        $remittance->update(['status' => DtcmRemittance::REVERSED, 'reversal_reason' => mb_substr(trim($reason), 0, 255), 'journal_entry_id' => null]);
+        return DB::transaction(function () use ($remittance, $reason) {
+            // A card or owner payment was posted here, so its entry is reversed too (dated today).
+            if ($remittance->posted_entry_id) {
+                $this->journals->reverse(JournalEntry::findOrFail($remittance->posted_entry_id), Dubai::today()->toDateString(), 'S6', "{$remittance->ref} reversed",
+                    ['source_type' => 'dtcm_remittance', 'source_id' => $remittance->id, 'details' => ['reason' => $reason]]);
+            }
+            $remittance->update(['status' => DtcmRemittance::REVERSED, 'reversal_reason' => mb_substr(trim($reason), 0, 255), 'journal_entry_id' => null]);
 
-        return $remittance;
+            return $remittance;
+        });
     }
 
     /** Link a payment to the ledger entry that paid it: same amount out of 2100, within ten days, not linked yet. */
@@ -226,7 +289,7 @@ class TourismDirhamReconciliation
     public function linkAll(): int
     {
         $linked = 0;
-        DtcmRemittance::where('status', DtcmRemittance::RECORDED)->whereNull('journal_entry_id')->orderBy('paid_on')->get()
+        DtcmRemittance::where('status', DtcmRemittance::RECORDED)->where('kind', 'payment')->where('method', 'bank')->whereNull('journal_entry_id')->orderBy('paid_on')->get()
             ->each(function (DtcmRemittance $r) use (&$linked) {
                 $linked += $this->link($r) ? 1 : 0;
             });

@@ -258,6 +258,7 @@ Route::middleware(['auth', 'active', 'view-as'])->group(function () {
         Route::get('/suppliers', [SupplierController::class, 'index'])->name('suppliers.index');
         Route::get('/expenses', [ExpenseController::class, 'index'])->name('expenses.index');
         Route::get('/expenses/recurring', [ExpenseController::class, 'recurring'])->name('expenses.recurring');
+        Route::get('/expenses/register', [ExpenseController::class, 'register'])->name('expenses.register');
         Route::middleware('can:manage-expenses')->group(function () {
             Route::get('/suppliers/create', [SupplierController::class, 'create'])->name('suppliers.create');
             Route::post('/suppliers', [SupplierController::class, 'store'])->name('suppliers.store');
@@ -279,6 +280,8 @@ Route::middleware(['auth', 'active', 'view-as'])->group(function () {
             Route::post('/expenses/{expense}/post', [ExpenseController::class, 'post'])->name('expenses.post');
             Route::post('/expenses/{expense}/pay', [ExpenseController::class, 'pay'])->name('expenses.pay');
             Route::post('/expenses/{expense}/reverse', [ExpenseController::class, 'reverse'])->name('expenses.reverse');
+            Route::post('/expenses/{expense}/vat-claim', [ExpenseController::class, 'changeClaim'])->name('expenses.vat-claim');
+            Route::post('/expenses/{expense}/register-details', [ExpenseController::class, 'updateRegisterDetails'])->name('expenses.register-details');
         });
         Route::get('/expenses/{expense}', [ExpenseController::class, 'show'])->name('expenses.show');
 

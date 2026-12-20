@@ -33,6 +33,8 @@ class SettingsTest extends TestCase
             'fee_basis_default' => 'net_of_ota_and_pass_through',
             'vat_rate' => '5.00',
             'vat_stagger' => 'jan_mar',
+            'input_vat_claim_rule' => 'fta_window',
+            'vat_first_return_in_app' => '2026-Q4',
             'vat_threshold_mandatory' => '375000.00',
             'vat_threshold_voluntary' => '187500.00',
             'payout_tolerance' => '1.00',

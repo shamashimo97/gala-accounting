@@ -10,18 +10,21 @@ use App\Models\BankLine;
 use App\Models\CompanyExpense;
 use App\Models\RecurringExpenseRule;
 use App\Models\Supplier;
+use App\Services\Expenses\ExpenseRegister;
 use App\Services\Expenses\ExpenseService;
 use App\Services\Expenses\RecurringExpenses;
 use App\Services\MasterData\AttachmentService;
+use App\Services\Vat\InputVatClaims;
 use App\Support\Dubai;
 use App\Support\Money;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\Response;
 
 class ExpenseController extends Controller
 {
-    private const FIELDS = ['supplier_id', 'supplier_invoice_no', 'invoice_date', 'currency', 'fx_rate', 'cost_centre', 'notes', 'lines'];
+    private const FIELDS = ['supplier_id', 'supplier_invoice_no', 'invoice_date', 'received_on', 'currency', 'fx_rate', 'cost_centre', 'source_url', 'ct_treatment', 'notes', 'lines'];
 
     public function index(Request $request): View
     {
@@ -55,9 +58,56 @@ class ExpenseController extends Controller
         return redirect()->route('expenses.show', $expense)->with('status', "{$expense->ref} saved as a draft. Check it, then post it.");
     }
 
-    public function show(CompanyExpense $expense): View
+    public function show(CompanyExpense $expense, InputVatClaims $claims): View
     {
-        return view('expenses.show', ['expense' => $expense->load(['supplier', 'lines.account', 'attachments.uploader', 'journalEntry', 'paymentEntry', 'postedBy'])]);
+        $expense->load(['supplier', 'lines.account', 'attachments.uploader', 'journalEntry', 'paymentEntry', 'postedBy', 'vatClaimReturn']);
+
+        return view('expenses.show', [
+            'expense' => $expense,
+            'claim' => $expense->register_no ? [
+                'status' => $claims->status($expense), 'recoverable' => $claims->recoverable($expense), 'eligible_from' => $claims->eligibleFrom($expense),
+                'options' => $expense->status === CompanyExpense::POSTED && ! $claims->isFiled($expense) ? $claims->options($expense) : [],
+                'locked' => $claims->isFiled($expense), 'unpaid_too_long' => $claims->unpaidTooLong($expense),
+                'moves' => \App\Models\JournalEntry::where('source_type', 'input_vat_claim')->where('source_id', $expense->id)->orderBy('id')->get(),
+            ] : null,
+            'ctTreatments' => ExpenseService::CT_TREATMENTS,
+        ]);
+    }
+
+    /** The company expense register: register number, VAT claim period and status, corporate tax. */
+    public function register(Request $request, ExpenseRegister $register): View|Response
+    {
+        $filters = $request->only(['claim_period', 'claim_status', 'from', 'to', 'year']);
+        $rows = $register->rows($filters);
+
+        if ($request->query('format') === 'csv') {
+            return response($register->csv($rows), 200, ['Content-Type' => 'text/csv', 'Content-Disposition' => 'attachment; filename="expense-register.csv"']);
+        }
+
+        return view('expenses.register', [
+            'rows' => $rows, 'filters' => $filters, 'summary' => $register->summary($rows),
+            'problems' => $register->numberingProblems(),
+            'periods' => CompanyExpense::whereNotNull('vat_claim_period')->distinct()->orderByDesc('vat_claim_period')->pluck('vat_claim_period'),
+            'ctTreatments' => ExpenseService::CT_TREATMENTS,
+        ]);
+    }
+
+    public function changeClaim(Request $request, CompanyExpense $expense, InputVatClaims $claims): RedirectResponse
+    {
+        $expense = $claims->change($expense, (string) $request->input('target'), $request->input('note'));
+
+        return back()->with('status', 'VAT claim updated: '.$claims->status($expense)['label'].'.');
+    }
+
+    public function updateRegisterDetails(Request $request, CompanyExpense $expense): RedirectResponse
+    {
+        $data = $request->validate([
+            'ct_treatment' => ['required', 'in:'.implode(',', array_keys(ExpenseService::CT_TREATMENTS))],
+            'source_url' => ['nullable', 'url', 'max:500'],
+        ]);
+        $expense->update($data);
+
+        return back()->with('status', 'Register details saved.');
     }
 
     public function edit(CompanyExpense $expense): View
@@ -189,6 +239,7 @@ class ExpenseController extends Controller
             'accounts' => Account::where('book', Account::GALA)->where('type', 'expense')->where('code', '>=', '6000')->where('code', '<', '6900')->orderBy('code')->get(),
             'treatments' => VatTreatment::cases(),
             'costCentres' => CompanyExpense::COST_CENTRES,
+            'ctTreatments' => ExpenseService::CT_TREATMENTS,
             'today' => Dubai::today()->toDateString(),
         ];
     }

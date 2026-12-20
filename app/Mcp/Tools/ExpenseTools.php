@@ -12,8 +12,10 @@ use App\Mcp\Uploads;
 use App\Models\CompanyExpense;
 use App\Models\RecurringExpenseRule;
 use App\Models\Supplier;
+use App\Services\Expenses\ExpenseRegister;
 use App\Services\Expenses\ExpenseService;
 use App\Services\Expenses\SupplierService;
+use App\Services\Vat\InputVatClaims;
 use Illuminate\Validation\ValidationException;
 
 /** Follow-up 5 §3: Gala Guests' own company expenses. There are no landlord or property expenses. */
@@ -36,6 +38,9 @@ final class ExpenseTools
             'supplier_id' => S::int('Supplier (see list_suppliers / upsert_supplier)'),
             'supplier_invoice_no' => S::string('', 100),
             'invoice_date' => S::date('Supplier invoice date'),
+            'received_on' => S::date('Day the tax invoice was received, if later: opens the input VAT claim window'),
+            'source_url' => S::string('Link to the bill in Google Drive', 500),
+            'ct_treatment' => S::enum(array_keys(ExpenseService::CT_TREATMENTS), 'Corporate tax deductibility'),
             'currency' => S::string('ISO code, default AED', 3),
             'fx_rate' => S::string('AED per unit on the invoice date, required for non-AED', 12),
             'cost_centre' => S::enum(CompanyExpense::COST_CENTRES),
@@ -52,6 +57,8 @@ final class ExpenseTools
             'supplier_name' => S::string('', 255), 'supplier_trn' => S::string('', 15), 'supplier_country' => S::string('ISO code', 2),
             'supplier_emirate' => S::enum(Supplier::EMIRATES, 'Needed to create a UAE supplier'),
             'supplier_invoice_no' => S::string('', 100), 'invoice_date' => S::date(),
+            'received_on' => S::date('Day the invoice was received, if later'), 'source_url' => S::string('Link to the bill in Google Drive', 500),
+            'ct_treatment' => S::enum(array_keys(ExpenseService::CT_TREATMENTS)),
             'currency' => S::string('', 3), 'fx_rate' => S::string('', 12), 'cost_centre' => S::enum(CompanyExpense::COST_CENTRES), 'notes' => S::string('', 2000),
             'lines!' => S::list(self::lineSchema(), 'The checked lines'),
             'post' => S::bool('Post to the ledger straight away (two-step). Default: save as a draft.'),
@@ -75,7 +82,7 @@ final class ExpenseTools
             ], fn ($v) => $v !== null));
         }
 
-        $input = array_intersect_key($a, array_flip(['supplier_invoice_no', 'invoice_date', 'currency', 'fx_rate', 'cost_centre', 'notes', 'lines'])) + ['supplier_id' => $supplier->id];
+        $input = array_intersect_key($a, array_flip(['supplier_invoice_no', 'invoice_date', 'received_on', 'source_url', 'ct_treatment', 'currency', 'fx_rate', 'cost_centre', 'notes', 'lines'])) + ['supplier_id' => $supplier->id];
         $service = app(ExpenseService::class);
         $expense = $service->saveDraft($input, null, $upload->asUploadedFile());
         $upload->update(['attachment_id' => $expense->attachments()->latest('id')->value('id')]);
@@ -124,8 +131,8 @@ final class ExpenseTools
                     $file = isset($a['upload_id']) ? app(Uploads::class)->find($a['upload_id'])->asUploadedFile() : null;
                     $input = array_intersect_key($a, self::headerArgs());
                     if ($existing) {
-                        $input += $existing->only(['supplier_id', 'supplier_invoice_no', 'currency', 'fx_rate', 'cost_centre', 'notes'])
-                            + ['invoice_date' => $existing->invoice_date?->toDateString(), 'lines' => $existing->lines->map(fn ($l) => [
+                        $input += $existing->only(['supplier_id', 'supplier_invoice_no', 'currency', 'fx_rate', 'cost_centre', 'notes', 'source_url', 'ct_treatment'])
+                            + ['invoice_date' => $existing->invoice_date?->toDateString(), 'received_on' => $existing->received_on?->toDateString(), 'lines' => $existing->lines->map(fn ($l) => [
                                 'description' => $l->description, 'account' => $l->account->code, 'vat_treatment' => $l->vat_treatment->value,
                                 'net' => (string) ($l->net_fcy ?? $l->net), 'vat' => (string) ($l->vat_fcy ?? $l->vat)])->all()];
                     }
@@ -178,6 +185,36 @@ final class ExpenseTools
                 ->scope('write:finance')->can('manage-expenses')->confirm()->covers('ExpenseController@reverse')
                 ->args(['expense_id!' => S::int(), 'reason!' => S::string('', 255)])
                 ->handle(fn (array $a) => Result::ok(app(ExpenseService::class)->reverse($expense($a), $a['reason']), 'Reversed.')),
+
+            Tool::make('get_expense_register', 'The company expense register: every posted expense under its PUR register number (gapless, in recording order), with the VAT return its input VAT is claimed in, whether that return is filed, and corporate tax treatment. Also the numbering check.')
+                ->covers('ExpenseController@register')
+                ->args(['claim_period' => S::string('e.g. 2026-Q4', 10), 'claim_status' => S::enum(['scheduled', 'filed', 'disclosure', 'claimed_outside', 'no_vat', 'reversed']), 'from' => S::date('Invoice date from'), 'to' => S::date('Invoice date to'), 'year' => S::int('Corporate tax year')])
+                ->handle(function (array $a) {
+                    $register = app(ExpenseRegister::class);
+                    $rows = $register->rows($a)->map(fn ($r) => array_diff_key($r, ['expense' => true]) + ['expense_id' => $r['expense']->id, 'ref' => $r['expense']->ref])->values();
+
+                    return Result::ok(['rows' => $rows, 'summary' => $register->summary($register->rows($a)), 'numbering_problems' => $register->numberingProblems()], $rows->count().' register line(s).');
+                }),
+
+            Tool::make('set_expense_vat_claim', 'Choose the VAT return a posted expense\'s input VAT is claimed in (a period such as 2026-Q4 from its window), or voluntary_disclosure, or claimed_outside (already claimed in a return filed outside this system). Refused once the claim\'s return is filed.')
+                ->scope('write:finance')->can('manage-expenses')->confirm()->covers('ExpenseController@changeClaim')
+                ->args(['expense_id!' => S::int(), 'target!' => S::string('A period like 2026-Q4, voluntary_disclosure or claimed_outside', 30), 'note' => S::string('Why (needed outside the normal window)', 255)])
+                ->handle(function (array $a) use ($expense) {
+                    $claims = app(InputVatClaims::class);
+                    $e = $claims->change($expense($a), $a['target'], $a['note'] ?? null);
+
+                    return Result::ok($e, 'VAT claim: '.$claims->status($e)['label'].'.');
+                }),
+
+            Tool::make('set_expense_register_details', 'Set a posted expense\'s corporate tax treatment and its Google Drive link.')
+                ->scope('write:finance')->can('manage-expenses')->covers('ExpenseController@updateRegisterDetails')
+                ->args(['expense_id!' => S::int(), 'ct_treatment!' => S::enum(array_keys(ExpenseService::CT_TREATMENTS)), 'source_url' => S::string('', 500)])
+                ->handle(function (array $a) use ($expense) {
+                    $e = $expense($a);
+                    $e->update(['ct_treatment' => $a['ct_treatment'], 'source_url' => $a['source_url'] ?? $e->source_url]);
+
+                    return Result::ok($e, 'Saved.');
+                }),
 
             Tool::make('discard_expense_draft', 'Discard a draft that was never posted.')
                 ->scope('write:finance')->can('manage-expenses')->destructive()->covers('ExpenseController@destroy')

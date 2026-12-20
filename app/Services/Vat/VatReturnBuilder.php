@@ -103,7 +103,7 @@ class VatReturnBuilder
         '5' => 'Exempt supplies (e.g. residential leases, bare land, some financial services): value only. Short-stay holiday-home lets are standard-rated, not exempt. Here: lines coded EX.',
         '6' => 'Goods imported through UAE customs. EmaraTax pre-fills this from customs declarations linked to the TRN; check it against this figure.',
         '7' => 'Corrections to Box 6 where the pre-filled customs figure is wrong. Normally 0.',
-        '9' => 'Standard-rated purchases and expenses with a valid tax invoice: full value, and only the VAT you may recover. Blocked VAT (entertainment, some motor vehicle costs) is in the amount but not in the VAT. Here: expense lines coded P-SR and P-SR-NR, by posting date.',
+        '9' => 'Standard-rated purchases and expenses with a valid tax invoice: full value, and only the VAT you may recover. Blocked VAT (entertainment, some motor vehicle costs) is in the amount but not in the VAT. Here: expense lines coded P-SR and P-SR-NR, in the return their input VAT is claimed in (see the expense register).',
         '10' => 'Recoverable side of the reverse charge in Box 3 (and imported goods in Box 6), to the extent the VAT is recoverable.',
     ];
 
@@ -231,23 +231,20 @@ class VatReturnBuilder
             }
         }
 
-        // ---- Inputs: company expenses, by posting date; a reversal comes off in the period it was reversed ----
+        // ---- Inputs: company expenses. Standard-rated lines go in the return their input VAT is claimed in
+        // (InputVatClaims); other lines by posting date. A reversal comes off in the period it was reversed ----
+        $claims = app(InputVatClaims::class);
         $expenses = CompanyExpense::whereIn('status', [CompanyExpense::POSTED, CompanyExpense::REVERSED])
             ->with(['lines', 'supplier', 'journalEntry.reversal'])->orderBy('posted_on')->orderBy('id')->get();
 
         foreach ($expenses as $expense) {
-            $dates = [[$expense->posted_on?->format('Y-m-d'), 1, false]];
-            if ($expense->status === CompanyExpense::REVERSED && $expense->journalEntry?->reversal) {
-                $dates[] = [$expense->journalEntry->reversal->entry_date->format('Y-m-d'), -1, true];
-            }
-
-            foreach ($dates as [$date, $sign, $reversal]) {
-                if ($date === null || $date < $from || $date > $to) {
-                    continue;
-                }
-                foreach ($expense->lines as $line) {
+            foreach ($expense->lines as $line) {
+                foreach ($claims->events($expense, $line->vat_treatment) as [$date, $sign, $reversal]) {
+                    if ($date < $from || $date > $to) {
+                        continue;
+                    }
                     $lines[] = [[
-                        'kind' => 'expense', 'id' => $expense->id, 'date' => $date, 'ref' => $expense->ref.($reversal ? ' (reversed)' : ''),
+                        'kind' => 'expense', 'id' => $expense->id, 'date' => $date, 'ref' => ($expense->register_no ?? $expense->ref).($reversal ? ' (reversed)' : ''),
                         'party' => $expense->supplier->name, 'description' => $line->description, 'tax_code' => $line->tax_code,
                         'supplier_invoice_no' => $expense->supplier_invoice_no, 'reversal' => $reversal,
                     ], $sign * Money::fils($line->net), $sign * Money::fils($line->vat)];

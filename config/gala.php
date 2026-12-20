@@ -157,6 +157,24 @@ return [
             'options' => ['jan_mar' => 'Jan–Mar, Apr–Jun, Jul–Sep, Oct–Dec', 'feb_apr' => 'Feb–Apr, May–Jul, Aug–Oct, Nov–Jan', 'mar_may' => 'Mar–May, Jun–Aug, Sep–Nov, Dec–Feb'],
             'default' => 'jan_mar',
         ],
+        'input_vat_claim_rule' => [
+            'label' => 'Which return input VAT may be claimed in',
+            'help' => 'FTA rule: input VAT is recovered in the return for the period the tax invoice was received, or the next one. Later than that needs a voluntary disclosure.',
+            'type' => 'enum',
+            'options' => [
+                'fta_window' => 'The period the invoice was received or the next one (FTA rule); older ones need a voluntary disclosure',
+                'any_later_open' => 'Any later open period (warning shown: the FTA may refuse a late claim)',
+                'posting_period' => 'Always the period the expense is posted in',
+            ],
+            'default' => 'fta_window',
+        ],
+        'vat_first_return_in_app' => [
+            'label' => 'First VAT return prepared in this system',
+            'help' => 'Earlier returns were filed outside this system: nothing can be claimed in them here, so an older invoice is claimed in the first open period it may still go in.',
+            'type' => 'enum',
+            'options' => ['2026-Q4' => 'Oct–Dec 2026', '2027-Q1' => 'Jan–Mar 2027', '2027-Q2' => 'Apr–Jun 2027'],
+            'default' => '2026-Q4',
+        ],
         'vat_threshold_mandatory' => [
             'label' => 'Mandatory VAT registration threshold (AED)',
             'help' => 'Taxable supplies over 12 months above which a landlord must register for VAT. Used by the threshold monitor.',

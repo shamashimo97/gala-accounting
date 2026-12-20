@@ -53,12 +53,13 @@ final class ReconcileTools
                     ], 'Tourism Dirham position '.$d($r['totals']['closing']).' ('.($r['totals']['closing'] >= 0 ? 'surplus' : 'deficit').').');
                 }),
 
-            Tool::make('record_dtcm_payment', 'Record a Tourism Dirham / govt fee payment to DTCM with its proof (an upload), for a month and one property or all. Posts nothing: it ties to the bank payment in the ledger by amount and date.')
+            Tool::make('record_dtcm_payment', 'Monthly DTCM upload: a Tourism Dirham / govt fee payment to DTCM with its proof, or a month DTCM waived with its notice (kind waiver), for a month and one property or all. A bank payment posts nothing and ties to the bank line; a card payment (method card with bank_account_id, or owner for the owner\'s personal card) is posted: Dr 2100, Cr the card or 3000.')
                 ->scope('write:finance')->can('record-payouts')->covers('ReconcileController@storeRemittance')
-                ->args(['upload_id!' => S::string('The DTCM payment proof'), 'period!' => S::month('Month of stays the payment covers'), 'property_id' => S::int('Leave out for all properties'),
-                    'amount!' => S::money(), 'paid_on!' => S::date(), 'reference!' => S::string('DTCM payment reference', 100), 'notes' => S::string('', 255)])
+                ->args(['upload_id!' => S::string('The DTCM receipt or waiver notice'), 'kind' => S::enum(['payment', 'waiver']), 'method' => S::enum(array_keys(TourismDirhamReconciliation::METHODS)),
+                    'bank_account_id' => S::int('The company card, for method card'), 'period!' => S::month('Month of stays the payment covers'), 'property_id' => S::int('Leave out for all properties'),
+                    'amount' => S::money('Required for a payment'), 'paid_on!' => S::date(), 'reference' => S::string('DTCM payment reference (required for a payment)', 100), 'notes' => S::string('', 255)])
                 ->handle(function (array $a) {
-                    $r = app(TourismDirhamReconciliation::class)->record(array_intersect_key($a, array_flip(['period', 'property_id', 'amount', 'paid_on', 'reference', 'notes'])),
+                    $r = app(TourismDirhamReconciliation::class)->record(array_intersect_key($a, array_flip(['kind', 'method', 'bank_account_id', 'period', 'property_id', 'amount', 'paid_on', 'reference', 'notes'])),
                         app(Uploads::class)->find($a['upload_id'])->asUploadedFile());
 
                     return Result::ok($r, "{$r->ref} recorded".($r->journal_entry_id ? ' and tied to the bank payment.' : '; no bank payment to tie to yet.'));

@@ -198,6 +198,11 @@ class VatFilingService
                 'pdf_path' => "{$folder}/vat201.pdf", 'pdf_sha256' => hash('sha256', $pdf),
             ]);
 
+            // [RULE] Every input VAT claim in this return is stamped with it: it can never move or be claimed again.
+            if ($return->entity_type === VatReturn::GALA) {
+                app(InputVatClaims::class)->stampFiled($return);
+            }
+
             AuditLog::record('vat_return.filed', $return, meta: ['period' => $return->period, 'entity' => $return->landlord?->code ?? 'gala',
                 'fta_reference' => $data['fta_reference'], 'payable' => Money::decimal($payable), 'payload_sha256' => $return->payload_sha256]);
 

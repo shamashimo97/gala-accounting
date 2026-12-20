@@ -22,6 +22,7 @@
         ['Conversion calendar', 'conversions.index', null, 'conversions.*'],
         [null, 'Money', null, null],
         ['Company expenses', 'expenses.index', null, ['expenses.index', 'expenses.create', 'expenses.show', 'expenses.edit']],
+        ['Expense register', 'expenses.register', null, 'expenses.register'],
         ['Recurring bills', 'expenses.recurring', null, 'expenses.recurring*'],
         ['Suppliers', 'suppliers.index', null, 'suppliers.*'],
         ['Owner statements', 'statements.index', null, 'statements.*'],

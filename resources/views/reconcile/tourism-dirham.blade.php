@@ -1,8 +1,8 @@
 @php
     use App\Support\Money;
     $f = fn (int $fils) => Money::format(Money::decimal($fils));
-    $badge = ['surplus' => 'bg-amber-100 text-amber-800', 'deficit' => 'bg-red-100 text-red-800', 'balanced' => 'bg-emerald-100 text-emerald-800'];
-    $word = ['surplus' => 'Surplus: owed to DTCM', 'deficit' => 'Deficit: overpaid', 'balanced' => 'Balanced'];
+    $badge = ['surplus' => 'bg-amber-100 text-amber-800', 'deficit' => 'bg-red-100 text-red-800', 'balanced' => 'bg-emerald-100 text-emerald-800', 'waived' => 'bg-sky-100 text-sky-800'];
+    $word = ['surplus' => 'Surplus: owed to DTCM', 'deficit' => 'Deficit: overpaid', 'balanced' => 'Balanced', 'waived' => 'Waived by DTCM'];
     $t = $report['totals'];
 @endphp
 <x-layouts.app title="Tourism Dirham reconciliation">
@@ -44,7 +44,9 @@
                     <td class="text-right tabular-nums">{{ $f($p['remitted']) }}</td>
                     <td class="text-right font-medium tabular-nums">{{ $f($p['position']) }}</td>
                     <td class="text-right tabular-nums">{{ $f($p['running']) }}</td>
-                    <td><span class="badge {{ $badge[$p['status']] }}">{{ $word[$p['status']] }}</span></td>
+                    <td><span class="badge {{ $badge[$p['status']] }}">{{ $word[$p['status']] }}</span>
+                        @if ($p['waiver'] && $p['collected']['total'] > 0)<div class="text-xs text-amber-800">{{ $f($p['collected']['total']) }} collected from guests in a waived month</div>@endif
+                        @foreach ($p['payments'] as $pay)<div class="text-xs text-slate-500">{{ $pay->ref }} · {{ $pay->kind === 'waiver' ? 'notice' : ($methods[$pay->method] ?? $pay->method) }}@foreach ($pay->attachments as $a) · <a class="text-brand-600 hover:underline" href="{{ route('attachments.download', $a) }}">proof</a>@endforeach</div>@endforeach</td>
                     <td class="text-right"><a class="text-brand-600 hover:underline" href="{{ request()->fullUrlWithQuery(['period' => $open === $p['period'] ? null : $p['period']]) }}#month">{{ $open === $p['period'] ? 'Hide' : 'Properties' }}</a></td>
                 </tr>
             @endforeach
@@ -128,19 +130,35 @@
 
     @can('record-payouts')
         <div class="card p-5">
-            <h2 class="card-title mb-3">Record a DTCM payment</h2>
+            <h2 class="card-title mb-1">Monthly DTCM upload</h2>
+            <p class="mb-3 text-sm text-slate-600">Each month, upload what DTCM issued: the payment receipt, or the waiver notice for a month DTCM waived. A bank payment ties to its bank line; a card payment is posted here (no bank line will come).</p>
             <form method="POST" action="{{ route('reconcile.tourism-dirham.store') }}" enctype="multipart/form-data" class="grid gap-3 sm:grid-cols-6">@csrf
+                <div><label class="label" for="kind">What</label>
+                    <select class="input" id="kind" name="kind">
+                        <option value="payment" @selected(old('kind') !== 'waiver')>Payment to DTCM</option>
+                        <option value="waiver" @selected(old('kind') === 'waiver')>Month waived by DTCM</option>
+                    </select></div>
                 <div><label class="label" for="period">Month it covers</label><input class="input" type="month" id="period" name="period" value="{{ old('period', $open ?? now()->subMonth()->format('Y-m')) }}" required></div>
                 <div class="sm:col-span-2"><label class="label" for="property_id">Property</label>
                     <select class="input" id="property_id" name="property_id"><option value="">All properties (one payment)</option>
                         @foreach ($properties as $p)<option value="{{ $p->id }}" @selected(old('property_id') == $p->id)>{{ $p->official_name }}</option>@endforeach
                     </select></div>
-                <x-field name="amount" label="Amount (AED)" inputmode="decimal" required />
-                <x-field name="paid_on" label="Paid on" type="date" :value="$today" required />
-                <x-field name="reference" label="DTCM reference" required />
-                <div class="sm:col-span-3"><label class="label" for="proof">Payment proof</label><input class="input" type="file" id="proof" name="proof" required></div>
+                <div class="sm:col-span-2"><label class="label" for="method">Paid by</label>
+                    <select class="input" id="method" name="method">
+                        @foreach ($methods as $k => $l)<option value="{{ $k }}" @selected(old('method') === $k)>{{ $l }}</option>@endforeach
+                    </select></div>
+                <div class="sm:col-span-2"><label class="label" for="bank_account_id">Company card (if paid by card)</label>
+                    <select class="input" id="bank_account_id" name="bank_account_id"><option value="">—</option>
+                        @foreach ($cards as $c)<option value="{{ $c->id }}" @selected(old('bank_account_id') == $c->id)>{{ $c->name }}</option>@endforeach
+                    </select>
+                    @if ($cards->isEmpty())<p class="help">No card set up yet: add one under Bank → Accounts (type Card), or choose the owner's personal card.</p>@endif
+                    @error('bank_account_id')<p class="error">{{ $message }}</p>@enderror</div>
+                <x-field name="amount" label="Amount (AED, blank if waived)" inputmode="decimal" />
+                <x-field name="paid_on" label="Paid on / notice date" type="date" :value="$today" required />
+                <x-field name="reference" label="DTCM reference" />
+                <div class="sm:col-span-3"><label class="label" for="proof">Receipt or waiver notice</label><input class="input" type="file" id="proof" name="proof" required>@error('proof')<p class="error">{{ $message }}</p>@enderror</div>
                 <div class="sm:col-span-2"><x-field name="notes" label="Notes (optional)" /></div>
-                <div class="flex items-end"><button class="btn btn-primary">Record payment</button></div>
+                <div class="flex items-end"><button class="btn btn-primary">Record</button></div>
             </form>
         </div>
     @endcan

@@ -15,7 +15,8 @@
                 @can('manage-expenses')<p class="help"><a class="text-brand-600 hover:underline" href="{{ route('suppliers.create') }}">Add a new supplier</a></p>@endcan
             </div>
             <x-field name="supplier_invoice_no" label="Supplier invoice no." :value="$expense->supplier_invoice_no" />
-            <x-field name="invoice_date" label="Invoice date" type="date" :value="$expense->invoice_date?->format('Y-m-d')" max="{{ $today }}" help="The expense and its VAT are recorded on this date." />
+            <x-field name="invoice_date" label="Invoice date" type="date" :value="$expense->invoice_date?->format('Y-m-d')" max="{{ $today }}" help="The expense is recorded on this date." />
+            <x-field name="received_on" label="Invoice received on" type="date" :value="$expense->received_on?->format('Y-m-d')" max="{{ $today }}" help="If it arrived late. Its input VAT is claimed in the period it was received, or the next one." />
             <x-field name="currency" label="Currency" :value="$expense->currency" maxlength="3" />
             <x-field name="fx_rate" label="AED per unit (if not AED)" :value="$expense->currency === 'AED' ? '' : rtrim(rtrim($expense->fx_rate, '0'), '.')" inputmode="decimal" help="Use the UAE Central Bank rate for the invoice date." />
             <x-select name="cost_centre" label="Cost centre (optional)" :options="array_combine($costCentres, $costCentres)" :value="$expense->cost_centre" placeholder="None" />
@@ -24,6 +25,8 @@
                 <input class="input" type="file" id="file" name="file" accept=".pdf,.jpg,.jpeg,.png,.heic">
                 @error('file')<p class="error">{{ $message }}</p>@enderror
             </div>
+            <x-select name="ct_treatment" label="Corporate tax" :options="$ctTreatments" :value="$expense->ct_treatment ?? 'deductible'" />
+            <div class="sm:col-span-2"><x-field name="source_url" label="Bill in Google Drive (link, optional)" :value="$expense->source_url" /></div>
             <div class="sm:col-span-2 lg:col-span-4"><x-field name="notes" label="Notes" :value="$expense->notes" /></div>
         </div>
 

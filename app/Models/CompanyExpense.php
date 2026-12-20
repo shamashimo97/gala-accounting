@@ -27,7 +27,7 @@ class CompanyExpense extends Model
     protected function casts(): array
     {
         return [
-            'invoice_date' => 'date', 'posted_on' => 'date', 'paid_on' => 'date',
+            'invoice_date' => 'date', 'received_on' => 'date', 'posted_on' => 'date', 'paid_on' => 'date', 'registered_at' => 'datetime',
             'net' => 'decimal:2', 'vat' => 'decimal:2', 'gross' => 'decimal:2', 'fx_rate' => 'decimal:6',
         ];
     }
@@ -74,6 +74,11 @@ class CompanyExpense extends Model
     public function recurringRule(): BelongsTo
     {
         return $this->belongsTo(RecurringExpenseRule::class, 'recurring_expense_rule_id');
+    }
+
+    public function vatClaimReturn(): BelongsTo
+    {
+        return $this->belongsTo(VatReturn::class, 'vat_claim_return_id');
     }
 
     public function postedBy(): BelongsTo

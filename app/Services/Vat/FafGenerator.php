@@ -102,19 +102,17 @@ class FafGenerator
         $expenses = CompanyExpense::whereIn('status', [CompanyExpense::POSTED, CompanyExpense::REVERSED])
             ->with(['lines', 'supplier', 'journalEntry.reversal'])->orderBy('posted_on')->orderBy('id')->get();
 
+        $claims = app(InputVatClaims::class);
+
         foreach ($expenses as $expense) {
-            $events = [[$expense->posted_on?->format('Y-m-d'), 1, $expense->journalEntry?->ref]];
-            if ($expense->status === CompanyExpense::REVERSED && $expense->journalEntry?->reversal) {
-                $events[] = [$expense->journalEntry->reversal->entry_date->format('Y-m-d'), -1, $expense->journalEntry->reversal->ref];
-            }
+            $foreign = $expense->currency !== 'AED';
 
-            foreach ($events as [$date, $sign, $transaction]) {
-                if ($date === null || $date < $from || $date > $to) {
-                    continue;
-                }
-                $foreign = $expense->currency !== 'AED';
-
-                foreach ($expense->lines->values() as $i => $line) {
+            foreach ($expense->lines->values() as $i => $line) {
+                foreach ($claims->events($expense, $line->vat_treatment) as [$date, $sign, $reversal]) {
+                    if ($date < $from || $date > $to) {
+                        continue;
+                    }
+                    $transaction = $reversal ? $expense->journalEntry?->reversal?->ref : $expense->journalEntry?->ref;
                     $rows[] = [
                         $expense->supplier->name, $this->country($expense->supplier->country, $expense->supplier->emirate), $expense->supplier->trn,
                         $expense->invoice_date?->format('Y-m-d') ?? $date, $expense->supplier_invoice_no, '', $transaction ?? $expense->ref, $i + 1, $line->description,

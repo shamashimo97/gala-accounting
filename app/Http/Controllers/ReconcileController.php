@@ -34,12 +34,21 @@ class ReconcileController extends Controller
             'ledgerPayments' => $td->ledgerPayments()->reject(fn ($e) => $e['linked'])->values(),
             'open' => $request->query('period'),
             'today' => Dubai::today()->toDateString(),
+            'methods' => TourismDirhamReconciliation::METHODS,
+            'cards' => \App\Models\BankAccount::where('type', 'card')->orderBy('name')->get(),
         ]);
     }
 
     public function storeRemittance(Request $request, TourismDirhamReconciliation $td): RedirectResponse
     {
-        $r = $td->record($request->only(['period', 'property_id', 'amount', 'paid_on', 'reference', 'notes']), $request->file('proof'));
+        $r = $td->record($request->only(['kind', 'method', 'bank_account_id', 'period', 'property_id', 'amount', 'paid_on', 'reference', 'notes']), $request->file('proof'));
+
+        if ($r->kind === 'waiver') {
+            return back()->with('status', "{$r->ref}: {$r->period} recorded as waived by DTCM, with the notice attached.");
+        }
+        if ($r->method !== 'bank') {
+            return back()->with('status', "{$r->ref}: DTCM payment of ".Money::format($r->amount).' recorded and posted (paid by card, no bank line expected).');
+        }
 
         return back()->with('status', "{$r->ref}: DTCM payment of ".Money::format($r->amount).' recorded'
             .($r->journal_entry_id ? ' and tied to the bank payment in the ledger.' : '. No matching bank payment in the ledger yet: it will tie up when the bank statement is imported.'));

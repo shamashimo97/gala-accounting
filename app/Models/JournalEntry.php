@@ -43,6 +43,7 @@ class JournalEntry extends Model
         'S12' => 'VAT return paid',
         'VATC' => 'VAT return filed',
         'VATA' => 'VAT adjustment',
+        'VATR' => 'Input VAT claim period',
         'TRF' => 'Transfer between bank accounts',
         'BNK' => 'Bank charges and differences',
         'SUSP' => 'Suspense',

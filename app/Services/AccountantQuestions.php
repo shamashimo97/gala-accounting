@@ -105,6 +105,24 @@ class AccountantQuestions
                 'options' => ['confirmed' => 'Yes, the codes are right', 'changes' => 'Some need changing (say which in the note)'],
                 'recommended' => null,
             ],
+            'dtcm_waived_collected' => [
+                'topic' => 'Tourism Dirham',
+                'question' => 'DTCM waived Tourism Dirham for August to November 2026, but guests may still have been charged it on some bookings. Where does that money go?',
+                'context' => 'It sits in 2100 Govt Fees Payable as owed to DTCM. Mazen (2026-12-19): Aug–Nov were waived, December was paid by card. '
+                    .'The Tourism Dirham screen shows how much was collected in each waived month. Say whether it is refunded to guests, kept by the owner as rent, or kept by Gala Guests (and with what VAT).',
+                'target' => null,
+                'options' => ['refund_guests' => 'Refund it to the guests', 'owner_rent' => 'It belongs to the owner as part of the rent', 'gala_income' => 'Gala Guests keeps it as income'],
+                'recommended' => null,
+            ],
+            'input_vat_late_claim' => [
+                'topic' => 'VAT',
+                'question' => 'Input VAT on a supplier invoice that was not claimed in the period it was received or the next one: voluntary disclosure, or corrected in the next return?',
+                'context' => 'The expense register keeps such VAT out of Box 9 and lists it as "needs a voluntary disclosure" (FTA rule: recover in the period the invoice is received or the next one). '
+                    .'Errors of AED 10,000 or less may be corrected in the next return instead. Say how Gala should handle them.',
+                'target' => null,
+                'options' => ['voluntary_disclosure' => 'Always a voluntary disclosure', 'next_return_if_small' => 'Next return adjustment if AED 10,000 or less, else voluntary disclosure'],
+                'recommended' => 'next_return_if_small',
+            ],
             'foreign_saas_reverse_charge' => [
                 'topic' => 'VAT',
                 'question' => 'Gala pays foreign software suppliers monthly (Hostaway, PriceLabs). Does UAE reverse charge VAT apply to them?',

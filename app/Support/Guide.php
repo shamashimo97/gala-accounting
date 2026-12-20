@@ -134,6 +134,20 @@ class Guide
                 ],
                 'books' => '"Mark paid" books the month\'s expense and its payment in one step.',
             ],
+            'expense-register' => [
+                'title' => 'Expense register',
+                'routes' => ['expenses.register'],
+                'link' => 'expenses.register',
+                'for' => 'Every posted company expense under its permanent register number (PUR-000001 upwards, gapless, in the order it was recorded), the VAT return its input VAT is claimed in, and whether that return is filed. For the VAT return, corporate tax and an FTA audit.',
+                'when' => 'Before preparing each VAT return, and at year end for corporate tax.',
+                'steps' => [
+                    'Book each bill under Company expenses with its file (and the Google Drive link). If it arrived late, fill "Invoice received on".',
+                    'On posting, the input VAT goes to the first open return it may go in: the period the invoice was received, or the next one (FTA rule). Older VAT is listed as "needs a voluntary disclosure" and is never put in Box 9.',
+                    'To move a claim, open the expense and use "Input VAT claim". Once its return is filed the claim is locked: it cannot move or be claimed twice.',
+                    'The numbering check at the top must say passed. Download the CSV for the accountant.',
+                ],
+                'books' => 'A claim in a later period parks the VAT in 1305 Input VAT – awaiting claim, then moves it to 1300 inside the claim period, so Box 9 always ties to the ledger.',
+            ],
             'owner-expenses' => [
                 'title' => 'Owner expenses',
                 'routes' => ['owner-expenses.*', 'expense-sheets.*'],

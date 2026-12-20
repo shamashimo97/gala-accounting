@@ -1205,3 +1205,47 @@ what to do next (headline count, flagged → resolved, one next action per item,
 4. **Discrepancies → Road to zero**: one card per open kind in working order (count, who acts — You /
    Accountant / System — and the next action), and a **Next step** button per row; a bank credit shows its most
    likely guest and the difference.
+## Expense register, input VAT claim period, DTCM monthly upload (2026-12-19)
+
+Asked by Mazen on 2026-12-19: a company expense register showing which VAT period each expense's VAT is claimed in
+(including older eligible invoices), whether it was already filed so nothing is claimed twice, register numbers always
+in chronological order, FTA-audit ready, usable for corporate tax; and a monthly DTCM upload (Aug–Nov 2026 waived,
+December paid by card).
+
+1. ⚠ **Input VAT claim period** (asked on a decision card; built on the recommended option, setting
+   `input_vat_claim_rule`, default `fta_window`). The window opens in the period of the later of the invoice date and
+   "Invoice received on", and covers that period and the next one (FTA: recover in the period the tax invoice is
+   received, or the following period). On posting the VAT goes to the first open period in the window; returns before
+   `vat_first_return_in_app` (2026-Q4) count as filed outside the system. Nothing open in the window = "needs a
+   voluntary disclosure": kept out of Box 9, VAT stays in 1305. `any_later_open` allows any later open period with a
+   warning; `posting_period` is the old behaviour.
+2. **Ledger**: claim period = posting period → Dr 1300 as before. Otherwise Dr 1305 Input VAT – Awaiting claim at
+   posting, and a `VATR` entry Dr 1300 / Cr 1305 dated the later of the claim period's first day and the posting date.
+   Box 9 follows the claim, so it still ties to 1300. Other lines (reverse charge, zero-rated…) stay on the posting date.
+   The expense itself stays on its invoice date (P&L, corporate tax).
+3. **Changing a claim** (expense page or MCP `set_expense_vat_claim`): withdraw (reverse the VATR on its own date, or
+   Dr 1305 / Cr 1300 on the posting date) then claim again. Late period, voluntary disclosure or "claimed outside this
+   system" need a note. "Claimed outside" moves the VAT Dr 3900 Opening Balances / Cr 1305 (it was recovered before
+   these books). Refused when the month to withdraw from is locked.
+4. **[RULE] No double claim**: when a Gala return is filed every claim in it is stamped with the return
+   (`vat_claim_return_id`); a claim in a filed return cannot move. A closed period can't be chosen. The duplicate
+   invoice guard (same supplier/TRN + invoice no) is unchanged.
+5. ⚠ **Register numbers** `PUR-000001…`: issued at posting under the gapless sequence, so numbers run in recording
+   order (`registered_at`); reversed expenses keep theirs. The EXP ref stays as the draft id. Existing postings were
+   numbered in posting order by the migration. The register page runs a numbering check (gaps, duplicates, order,
+   posted without a number). Purchase numbering is internal: supplier invoice numbers are the supplier's.
+6. **Six-month payment rule**: a claimed expense still unpaid six months after its invoice date is flagged (the input
+   VAT must be repaid unless paid). Flag only; nothing is posted.
+7. **Corporate tax**: `ct_treatment` per expense (deductible / client entertainment 50% / not deductible), CT year =
+   invoice year. Register column and CSV only; no corporate tax is computed.
+8. **Google Drive**: each expense can carry the bill's Drive link (`source_url`). The file itself must still be
+   attached. Pulling a Drive folder automatically needs a Google service account on the server (not set up); until
+   then bills can be booked from Drive through the MCP tools (`book_company_expense_from_upload` takes
+   `received_on`, `source_url`, `ct_treatment`).
+9. **DTCM monthly upload**: a month can be recorded as **waived by DTCM** with the notice (amount nil, posts nothing,
+   status "Waived by DTCM"; one waiver per month). A payment can be **by card**: company card (a bank account of type
+   Card) → Dr 2100 / Cr the card; the owner's personal card → Dr 2100 / Cr 3000 Owner Equity. Card payments post
+   immediately and never wait for a bank line; reversing one reverses its entry. ⚠ Money collected from guests in a
+   waived month stays in 2100: question `dtcm_waived_collected` is on the Accountant questions page.
+10. ⚠ Accountant question `input_vat_late_claim`: voluntary disclosure always, or next-return adjustment when the
+    error is AED 10,000 or less.
