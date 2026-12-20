@@ -262,7 +262,11 @@ class ReconciliationRunner
                 $this->flag('channel_payouts', 'payout_duplicate', Discrepancy::MEDIUM,
                     sprintf('Reservation %s: the same payout of %s appears %d times on channel statements.', $reservation->hostaway_reservation_id, $repeats->first()->first()->amount, $repeats->first()->count()),
                     $context + ['details' => $details + ['line_ids' => $repeats->first()->pluck('id')->all()]]);
-            } elseif ($received < $expected - $tolerance && abs($expected - $channelVat - $received) > $tolerance && $reservation->check_out->format('Y-m-d') < $today->toDateString()) {
+            } elseif ($received < $expected - $tolerance && abs($expected - $channelVat - $received) > $tolerance
+                // Hostaway is the source of truth: a payout equal to its current expected payout (with the channel's fee VAT taken off
+                // since 18 Dec) is not short, even where the date-of-supply entry was booked before that rule. The ledger side shows as ledger_behind_hostaway.
+                && abs(Money::fils($reservation->expected_payout) - $received) > $tolerance
+                && $reservation->check_out->format('Y-m-d') < $today->toDateString()) {
                 // A long stay still in progress is paid in instalments (Airbnb pays monthly): short only once it has ended.
                 $this->flag('channel_payouts', 'payout_partial', Discrepancy::MEDIUM,
                     sprintf('Reservation %s: %s received of %s expected (%s short).', $reservation->hostaway_reservation_id, Money::decimal($received), Money::decimal($expected), Money::decimal($expected - $received)),
