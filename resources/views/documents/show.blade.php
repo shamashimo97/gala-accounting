@@ -29,7 +29,6 @@
             <div class="text-sm font-medium text-slate-900">{{ $data['supplier']['name'] }}</div>
             <div class="text-sm text-slate-600">{{ $data['supplier']['address'] }}</div>
             <div class="text-sm text-slate-600">{{ $data['supplier']['trn'] ? 'TRN '.$data['supplier']['trn'] : 'Not VAT-registered: no TRN' }}</div>
-            @if ($data['agent_statement'])<p class="mt-3 text-xs text-slate-500">{{ $data['agent_statement'] }}</p>@endif
         </div>
         <div class="card p-5">
             <h2 class="card-title mb-3">{{ $data['side'] === 'guest' ? 'Guest' : 'Customer' }}</h2>
@@ -83,6 +82,10 @@
         </table>
         <p class="border-t border-slate-200 px-5 py-3 text-xs text-slate-500">{{ $data['vat_note'] }}</p>
     </div>
+
+    @if ($waterfall)
+        <x-settlement-waterfall :w="$waterfall" />
+    @endif
 
     @if ($data['fee'])
         <div class="card p-5">

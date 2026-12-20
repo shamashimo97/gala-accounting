@@ -629,7 +629,6 @@ class InvoiceEngineTest extends TestCase
         foreach ([
             'Tax Invoice', 'LL0001-INV-000001', 'Issue date 11 Dec 2026', 'Date of supply 05 Oct 2026',
             'Supplier '.$landlord->legal_name, $property->invoiceAddress(), 'TRN '.$landlord->trn,
-            'Issued by Gala Guests Vacation Homes (TRN 100200300400003), Dubai, as disclosed agent, in the name and on behalf of the Supplier below.',
             'Guest Amira Guest', 'Hostaway reservation ID 5001', 'Channel: Airbnb', 'Confirmation code HM5001', $property->official_name,
             '05 Oct 2026 to 09 Oct 2026', '4 nights', 'Description', 'Qty', 'Unit price', 'Discount', 'Net (AED)', 'VAT rate', 'VAT (AED)', 'Gross (AED)',
             'Accommodation, 4 nights', '5%', 'No VAT', 'Total excluding VAT AED 2,260.00', 'VAT AED 110.00', 'Total payable including VAT AED 2,370.00',
@@ -637,6 +636,9 @@ class InvoiceEngineTest extends TestCase
         ] as $needle) {
             $this->assertStringContainsString($needle, $guest);
         }
+        // [RULE] No "Issued by … as disclosed agent" statement (accountant, 20 Dec 2026).
+        $this->assertStringNotContainsString('Issued by', $guest);
+        $this->assertStringNotContainsString('disclosed agent', $guest);
 
         $fee = $text($this->invoice($reservation, 'tax_invoice_fee'));
         foreach ([
@@ -644,6 +646,11 @@ class InvoiceEngineTest extends TestCase
             'Office 12, Bay Square, Business Bay, Dubai, UAE', 'TRN 100200300400003', 'Customer '.$landlord->legal_name, $property->invoiceAddress(),
             'TRN '.$landlord->trn, 'Management fee 20.00% of 1700.00 AED', 'exclusive of VAT', 'Total excluding VAT AED 340.00', 'VAT AED 17.00',
             'Total payable including VAT AED 357.00', 'How the management fee was calculated', 'Verification:',
+            // From guest paid to zero: 2,370 − 300 channel = 2,070 paid out − 60 TD − 200 cleaning − 110 VAT = 1,700 − 357 fee − 1,343 owner = 0.
+            'From guest paid to zero', 'Guest paid 2,370.00', 'Less Airbnb host / channel fee 12.66% -300.00 2,070.00', '= Paid out to Gala Guests 2,070.00',
+            'Less Tourism Dirham and municipality fee -60.00 2,010.00', 'Less Cleaning fee -200.00 1,810.00', 'Less VAT on the guest invoice -110.00 1,700.00',
+            '= Gross rental revenue to share 1,700.00', 'Less Management fee (Gala Guests) 21% -357.00 1,343.00', 'Less Owner rental share 79% -1,343.00 0.00',
+            '= Balance 0.00', 'Owner receives AED 1,453.00',
         ] as $needle) {
             $this->assertStringContainsString($needle, $fee);
         }

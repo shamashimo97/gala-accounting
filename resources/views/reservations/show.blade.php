@@ -99,6 +99,10 @@
         </table>
     </div>
 
+    @if (! empty($assessment['fee']))
+        <x-settlement-waterfall :w="\App\Services\Documents\SettlementWaterfall::fromFee($assessment['fee'], $reservation->channel->name)" />
+    @endif
+
     @if ($reservation->discrepancies->isNotEmpty())
         <div class="card overflow-hidden">
             <div class="card-header"><h2 class="card-title">Discrepancies</h2><a class="text-sm text-brand-600 hover:underline" href="{{ route('discrepancies.index', ['status' => 'all']) }}">All discrepancies</a></div>

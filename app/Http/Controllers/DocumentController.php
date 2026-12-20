@@ -9,6 +9,7 @@ use App\Models\Landlord;
 use App\Models\Reservation;
 use App\Services\Documents\CreditNoteService;
 use App\Services\Documents\DocumentPdf;
+use App\Services\Documents\SettlementWaterfall;
 use App\Services\Documents\InvoiceReadiness;
 use App\Services\Documents\ProFormaService;
 use Illuminate\Database\Eloquent\Builder;
@@ -69,15 +70,34 @@ class DocumentController extends Controller
     {
         $document->load(['lines', 'landlord', 'property', 'reservation', 'proForma', 'creditedDocument', 'creditNotes', 'issuedBy']);
 
+        $data = $document->data();
+
         return view('documents.show', [
             'document' => $document,
-            'data' => $document->data(),
+            'data' => $data,
+            'waterfall' => $this->waterfall($document, $data),
             'versions' => $document->type->isProForma()
                 ? Document::where('series', $document->series)->where('number', $document->number)->orderByDesc('version')->get()
                 : collect(),
             'issuedFrom' => Document::where('pro_forma_id', $document->id)->first(),
             'blockers' => $document->type->isProForma() && $document->status === Document::CURRENT ? $readiness->assess($document->reservation)['blockers'] : [],
         ]);
+    }
+
+    /** The guest-paid-to-zero waterfall, from this document's fee or the reservation's fee document. */
+    private function waterfall(Document $document, array $data): ?array
+    {
+        $fee = $data['fee'] ?? null;
+
+        if ($fee === null && $document->reservation_id) {
+            $sibling = Document::where('reservation_id', $document->reservation_id)
+                ->whereIn('type', [DocumentType::TaxInvoiceFee, DocumentType::ProFormaFee])
+                ->whereIn('status', [Document::ISSUED, Document::CURRENT])
+                ->orderByRaw('type = ? desc', [DocumentType::TaxInvoiceFee->value])->orderByDesc('id')->first();
+            $fee = $sibling?->data()['fee'] ?? null;
+        }
+
+        return $fee ? SettlementWaterfall::fromFee($fee, $data['stay']['channel'] ?? 'Channel') : null;
     }
 
     /**

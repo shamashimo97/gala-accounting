@@ -56,6 +56,13 @@ class FeeCalculator
             'expected_payout' => Money::fils($reservation->expected_payout),
         ];
 
+        // Shown in the settlement waterfall only; not part of any fee base. Added only when present, so
+        // existing documents keep their content.
+        $resolution = $reservation->lines->where('code', BreakdownCode::OtaResolution)->sum(fn ($l) => Money::fils($l->amount));
+        if ($resolution !== 0) {
+            $inputs['ota_resolution'] = $resolution;
+        }
+
         $revenue = $inputs['accommodation'] + $inputs['other_revenue_fees'] + $inputs['discounts'];
         $allGuestLines = $revenue + $inputs['cleaning_fee'] + $inputs['pass_through_fees'];
 

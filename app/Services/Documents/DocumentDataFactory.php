@@ -34,7 +34,8 @@ class DocumentDataFactory
             'currency' => 'AED',
             'date_of_supply' => $dateOfSupply,
             'agent' => $this->agent($company),
-            'agent_statement' => 'Issued by '.$company->legal_name.(filled($company->trn) ? ' (TRN '.$company->trn.')' : '').', Dubai, as disclosed agent, in the name and on behalf of the Supplier below.',
+            // [RULE] No "Issued by … as disclosed agent" statement on the invoice (accountant, 20 Dec 2026).
+            'agent_statement' => null,
             'supplier' => [
                 'name' => $landlord->legal_name,
                 'address' => $property->invoiceAddress(),

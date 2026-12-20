@@ -28,6 +28,8 @@
     .lines { margin-top: 16px; }
     .lines th { background: #E8EEF2; text-align: left; font-size: 8px; text-transform: uppercase; letter-spacing: .5px; padding: 6px; color: #2E4457; }
     .lines td { padding: 6px; border-bottom: 1px solid #E6E4E0; }
+    .waterfall td, .waterfall th { padding: 2px 6px; font-size: 9px; line-height: 1.3; }
+    .waterfall .item td { padding: 1px 6px 1px 18px; font-size: 8px; color: #6A7581; border-bottom: none; }
     .num { text-align: right; white-space: nowrap; }
     .totals { margin-top: 10px; width: 46%; margin-left: 54%; }
     .totals td { padding: 3px 6px; }
@@ -84,10 +86,6 @@
         @if (! empty($d['credit']['credits_master_serial']) && $d['credit']['credits_master_serial'] !== $d['credit']['credits_serial']) (Gala register no. {{ $d['credit']['credits_master_serial'] }}) @endif
         dated {{ $date($d['credit']['credits_issue_date']) }}. Reason: {{ $d['credit']['reason'] }}
     </div>
-@endif
-
-@if (! empty($d['agent_statement']))
-    <div class="agent">{{ $d['agent_statement'] }}</div>
 @endif
 
 <table>
@@ -179,6 +177,33 @@
         less OTA host commission {{ $money($d['fee']['inputs']['ota_host_commission']) }}
         less OTA payment processing {{ $money($d['fee']['inputs']['ota_payment_processing']) }}.
         <span class="small">Basis: {{ str_replace('_', ' ', $d['fee']['basis']) }}. Total guest paid {{ $money($d['fee']['inputs']['total_guest_paid']) }}; cleaning fee {{ $money($d['fee']['inputs']['cleaning_fee']) }}; pass-through government fees {{ $money($d['fee']['inputs']['pass_through_fees']) }}; guest VAT {{ $money($d['fee']['inputs']['guest_vat']) }} ({{ $d['fee']['guest_vat_in_base'] }}).</span>
+    </div>
+@endif
+
+@if (! empty($d['fee']) && ! $isCredit)
+    @php $w = \App\Services\Documents\SettlementWaterfall::fromFee($d['fee'], $d['stay']['channel'] ?? 'Channel'); @endphp
+    <div class="note">
+        <div class="label">From guest paid to zero</div>
+        <table class="lines waterfall" style="margin-top: 4px">
+            <thead><tr><th>Step</th><th class="num">%</th><th class="num">Amount (AED)</th><th class="num">Balance (AED)</th><th>Note</th></tr></thead>
+            <tbody>
+            @foreach ($w['rows'] as $row)
+                <tr @if ($row['kind'] !== 'less') style="font-weight: bold; background: #F4F6F8" @endif>
+                    <td>{{ $row['kind'] === 'less' ? 'Less ' : ($row['kind'] === 'total' ? '= ' : '') }}{{ $row['label'] }}</td>
+                    <td class="num">{{ $row['percent'] !== null ? $row['percent'].'%' : '' }}</td>
+                    <td class="num">{{ $row['kind'] === 'total' ? '' : $money($row['amount']) }}</td>
+                    <td class="num">{{ $money($row['balance']) }}</td>
+                    <td class="small">{{ $row['note'] }}</td>
+                </tr>
+                @if ($row['kind'] === 'start')
+                    @foreach ($w['guest_items'] as $item)
+                        <tr class="item"><td>{{ $item['label'] }}</td><td></td><td class="num">{{ $money($item['amount']) }}</td><td></td><td></td></tr>
+                    @endforeach
+                @endif
+            @endforeach
+            </tbody>
+        </table>
+        <div class="small" style="margin-top: 4px">Owner receives AED {{ $money($w['owner_receives']) }} for this reservation.@if ($w['payout_check']) Channel payout figure AED {{ $money($w['payout_check']['channel_figure']) }} (difference {{ $money($w['payout_check']['difference']) }}).@endif</div>
     </div>
 @endif
 

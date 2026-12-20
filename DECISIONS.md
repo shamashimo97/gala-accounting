@@ -1250,3 +1250,24 @@ December paid by card).
    waived month stays in 2100: question `dtcm_waived_collected` is on the Accountant questions page.
 10. ⚠ Accountant question `input_vat_late_claim`: voluntary disclosure always, or next-return adjustment when the
     error is AED 10,000 or less.
+
+## Tax invoice: no "Issued by" line, guest-paid-to-zero waterfall (20 Dec 2026)
+
+Asked by Mazen 20 Dec 2026 after Crest Visions reviewed the tax invoice.
+1. **"Issued by Gala Guests … as disclosed agent" removed** from the guest invoice (payload `agent_statement` is now
+   null and the PDF and document screen no longer print it). Supplier (landlord) name, address and TRN stay as before.
+   Tax invoices already issued keep their stored PDF byte for byte (hash chain); only new documents change. Guest pro
+   formas get a new version on their next sync because their content changed.
+2. **Line items rechecked**: guest invoice lines (accommodation incl. discount column, extra fees, cleaning, Tourism
+   Dirham / municipality with no VAT, VAT split) and the management fee line are unchanged; their totals already tie
+   to total guest paid and to the fee calculation (tests).
+3. **Settlement waterfall** (`SettlementWaterfall::fromFee`), printed on the management fee tax invoice / pro forma
+   and shown on the document and reservation screens, as a running balance:
+   guest paid (itemised) − channel host fee (% of guest paid) − payment processing − resolution = paid out to Gala
+   Guests (checked against the channel's payout figure) − Tourism Dirham & municipality (DTCM) − cleaning (kept by
+   Gala) − guest VAT (owner's VAT) − booking agent commission = gross rental revenue to share − management fee −
+   owner rental share = **0.00**. Built only from the fee calculation, so nothing is recalculated and the fee rules
+   are unchanged; the owner's share is the remainder, the same rule as the owner statement. OTA resolution lines are
+   now listed in the fee inputs (only when present) so they show in the waterfall; still not in the fee base.
+4. ⚠ The waterfall is on the management fee document (to the owner), not the guest invoice, so the guest-facing
+   document does not show the owner/fee split. Change on request.
