@@ -23,6 +23,7 @@ use App\Services\Bank\BankReports;
 use App\Services\Bank\BankStatements;
 use App\Services\Bank\ExpectedMovements;
 use App\Services\Bank\HandRecords;
+use App\Services\Bank\ReservationAllocator;
 use App\Support\Dubai;
 use App\Support\Money;
 use Illuminate\Support\Facades\Storage;
@@ -247,6 +248,35 @@ final class BankTools
                     $confirmed = app(BankMatching::class)->confirm($l, $plan, $call->user);
 
                     return Result::ok($confirmed->load('matches'), 'Matched and posted at the bank date '.$confirmed->booked_on->format('Y-m-d').'.');
+                }),
+
+            Tool::make('rank_reservations_for_line', 'For a money-in bank line: the reservations it is most likely for, best first, scored on the guest name in the narrative, the amount (a card or link surcharge allowed) and the date.')
+                ->covers('BankController@review')
+                ->args(['line_id!' => S::int(), 'search' => S::string('Guest, booking number or amount', 100)])
+                ->handle(function (array $a) use ($line) {
+                    $ranked = app(ReservationAllocator::class)->rank($line($a), (string) ($a['search'] ?? ''), 10)->map(fn ($r) => [
+                        'expected_id' => $r['movement']->id, 'reservation_id' => $r['movement']->reservation_id, 'description' => $r['movement']->description,
+                        'score' => $r['score'], 'open' => Money::decimal($r['remaining']), 'difference' => Money::decimal($r['difference']), 'reasons' => $r['reasons'],
+                    ]);
+
+                    return Result::ok($ranked, $ranked->count().' reservation(s) could fit.');
+                }),
+
+            Tool::make('allocate_to_reservation', 'Allocate a money-in bank line to one or more reservations (expected movements) and post it at the bank date. A surcharge above the Hostaway total is held on 2470; a shortfall becomes a variance. Without line_id: allocate every open credit whose guest name and amount point at exactly one reservation.')
+                ->scope('write:finance')->can('manage-bank')->confirm()->covers('BankController@allocate', 'BankController@allocateConfident')
+                ->args(['line_id' => S::int(), 'expected_ids' => S::list(S::int()), 'note' => S::string('', 255)])
+                ->handle(function (array $a, Call $call) use ($line) {
+                    $allocator = app(ReservationAllocator::class);
+                    if (isset($a['line_id'])) {
+                        $done = $allocator->allocate($line($a), $a['expected_ids'] ?? [], $call->user, $a['note'] ?? null);
+
+                        return Result::ok($done->load('matches'), 'Allocated and posted at the bank date '.$done->booked_on->format('Y-m-d').'.');
+                    }
+                    $lines = BankLine::whereNotNull('bank_account_id')->where('status', '!=', 'matched')->where('amount', '>', 0)
+                        ->whereHas('cycle', fn ($q) => $q->where('status', '!=', 'locked'))->orderBy('booked_on')->orderBy('id')->get();
+                    $result = $allocator->allocateConfident($lines, $call->user);
+
+                    return Result::ok($result, count($result['allocated']).' allocated, '.$result['skipped'].' left for a person.');
                 }),
 
             Tool::make('confirm_suggested_matches', 'Confirm several suggested lines at once, each exactly as suggested. Lines that cannot be confirmed in bulk are listed.')

@@ -129,6 +129,13 @@ class BankMatching
             }
         }
 
+        // 2b. A guest paying for their own stay: the guest's name on the transfer and an amount that fits (a card or link surcharge allowed).
+        if ($amount > 0 && ($best = app(ReservationAllocator::class)->confident($line)) && ! isset($reserved[$best['movement']->id])) {
+            $plan = app(ReservationAllocator::class)->plan($line, [$best['movement']->id]);
+
+            return array_merge($plan, ['confidence' => min(99, $best['score']), 'reason' => implode('; ', $best['reasons'])]);
+        }
+
         // 3. Amount and date: one expected movement of this size, within the date window.
         $near = $candidates->where('source', '!=', 'fee_transfer')->filter(fn ($m) => abs($date->diffInDays($m->expected_date, false)) <= $m->tolerance_days
             && abs($this->remaining($m) - abs($amount)) <= $this->tolerance($this->remaining($m)))
@@ -508,6 +515,8 @@ class BankMatching
         [$code, $dimension] = match ($category) {
             'bank_charges' => ['6080', []],
             'fx_difference' => ['6810', []],
+            'guest_surcharge' => ['2470', []],
+            'processing_fee' => ['6080', []],
             default => ['6900', ['channel_id' => $m?->channel_id ?? ($v['channel_id'] ?? null)]],
         };
         if ($code === '6900' && empty($dimension['channel_id'])) {

@@ -4,6 +4,7 @@
     <x-slot:actions>
         @can('manage-bank')
             <form method="POST" action="{{ route('bank.lines.suggest') }}">@csrf<input type="hidden" name="account" value="{{ $account?->id }}"><button class="btn btn-secondary">Run matching again</button></form>
+            <form method="POST" action="{{ route('bank.lines.allocate-confident') }}">@csrf<input type="hidden" name="account" value="{{ $account?->id }}"><button class="btn btn-primary" title="Allocates every credit where the guest's name and the amount point at one reservation">Allocate clear guest payments</button></form>
         @endcan
         <a class="btn btn-secondary" href="{{ route('bank.index') }}">Bank cycles</a>
     </x-slot:actions>
@@ -71,7 +72,7 @@
                     @endforelse
                 </div>
             </form>
-            <div class="border-t border-slate-200 bg-slate-50 px-4 py-2 text-xs text-slate-500">Keys: <kbd>J</kbd> next · <kbd>K</kbd> previous · <kbd>X</kbd> select · <kbd>C</kbd> confirm this line · <kbd>A</kbd> confirm selected · <kbd>/</kbd> search</div>
+            <div class="border-t border-slate-200 bg-slate-50 px-4 py-2 text-xs text-slate-500">Keys: <kbd>J</kbd> next · <kbd>K</kbd> previous · <kbd>X</kbd> select · <kbd>C</kbd> confirm this line · <kbd>L</kbd> allocate to the top reservation · <kbd>A</kbd> confirm selected · <kbd>/</kbd> search</div>
         </div>
 
         {{-- Right: what the selected line is --}}
@@ -140,6 +141,39 @@
                     @endif
 
                     @can('manage-bank')
+                    @if ($line->amount > 0)
+                        <div class="card overflow-hidden ring-2 ring-brand-500/30" id="allocate">
+                            <div class="card-header">
+                                <div>
+                                    <h2 class="card-title">Allocate to reservation</h2>
+                                    <p class="mt-0.5 text-xs text-slate-500">Money in is almost always a guest's payment. Best guesses from the name on the transfer, the amount and the date. Any difference is booked for you.</p>
+                                </div>
+                                <form method="GET" action="{{ route('bank.review') }}">@foreach ($filters + ['line' => $line->id] as $key => $value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach
+                                    <input class="input w-56 py-1.5" name="q" value="{{ $search }}" placeholder="Guest, booking or amount" aria-label="Search reservations"></form>
+                            </div>
+                            <div class="divide-y divide-slate-100">
+                                @forelse ($likely as $i => $r)
+                                    @php $m = $r['movement']; $res = $m->reservation; @endphp
+                                    <form method="POST" action="{{ route('bank.lines.allocate', $line) }}" class="flex flex-wrap items-center gap-3 px-5 py-3 text-sm @if ($i === 0 && $r['score'] >= 70) bg-emerald-50/60 @endif">@csrf
+                                        @foreach ($filters as $key => $value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach
+                                        <input type="hidden" name="reservations[]" value="{{ $m->id }}">
+                                        <span @class(['badge shrink-0', 'bg-emerald-100 text-emerald-800' => $r['score'] >= 85, 'bg-amber-100 text-amber-800' => $r['score'] >= 60 && $r['score'] < 85, 'bg-slate-100 text-slate-700' => $r['score'] < 60])>{{ $r['score'] }}%</span>
+                                        <div class="min-w-0 flex-1">
+                                            <div class="font-medium text-slate-900">{{ $res?->guest_name ?? $m->description }} <span class="font-normal text-slate-500">· {{ $m->channel?->name }} · {{ $res?->hostaway_reservation_id }}@if ($res?->check_in) · {{ $res->check_in->format('d M') }}–{{ $res->check_out?->format('d M Y') }}@endif</span></div>
+                                            <div class="text-xs text-slate-500">{{ implode(' · ', $r['reasons']) }}</div>
+                                        </div>
+                                        <div class="text-right tabular-nums">
+                                            <div class="font-semibold text-slate-900">{{ Money::format(Money::decimal($r['remaining'])) }}</div>
+                                            @if ($r['difference'] !== 0)<div class="text-xs {{ $r['difference'] > 0 ? 'text-sky-700' : 'text-amber-700' }}">{{ $r['difference'] > 0 ? '+' : '−' }}{{ Money::format(Money::decimal(abs($r['difference']))) }}</div>@endif
+                                        </div>
+                                        <button class="btn {{ $i === 0 ? 'btn-primary' : 'btn-secondary' }} shrink-0 px-3 py-1.5 text-xs" @if ($i === 0) data-allocate-first @endif>Allocate</button>
+                                    </form>
+                                @empty
+                                    <div class="px-5 py-4 text-sm text-slate-500">No reservation waiting for money fits{{ $search ? ' the search' : '' }}. Search by guest name, booking number or amount, or explain the line below (rent, owner money, refund).</div>
+                                @endforelse
+                            </div>
+                        </div>
+                    @endif
                     <form method="POST" enctype="multipart/form-data" action="{{ route('bank.lines.confirm', $line) }}" id="match" data-total="{{ Money::fils($line->amount) }}" class="space-y-4">@csrf
                         @foreach ($filters as $key => $value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach
 
@@ -300,6 +334,7 @@
                 else if (key === 'k' && prev) { window.location = prev; }
                 else if (key === 'x' && current) { var box = current.querySelector('.bulk'); if (box) box.checked = ! box.checked; }
                 else if (key === 'c' && form) { e.preventDefault(); form.requestSubmit(); }
+                else if (key === 'l') { var first = document.querySelector('[data-allocate-first]'); if (first) { e.preventDefault(); first.closest('form').requestSubmit(); } }
                 else if (key === 'a' && bulk && document.querySelector('.bulk:checked')) { e.preventDefault(); bulk.requestSubmit(); }
                 else if (key === '/') { var s = document.getElementById('search'); if (s) { e.preventDefault(); s.focus(); } }
             });

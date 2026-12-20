@@ -1,6 +1,33 @@
 <x-layouts.app title="Discrepancies">
     <x-slot:subtitle>{{ $activeCount }} open or under investigation. An open high-severity discrepancy blocks conversion of its reservation and locking of its month.</x-slot:subtitle>
 
+    @if ($plays->isNotEmpty())
+        <div class="card p-5">
+            <div class="flex flex-wrap items-baseline justify-between gap-3">
+                <div>
+                    <div class="text-xs font-medium tracking-wide text-slate-500 uppercase">Road to zero</div>
+                    <div class="mt-1 text-2xl font-semibold text-slate-900 tabular-nums">{{ number_format($activeCount) }} open</div>
+                </div>
+                <p class="max-w-xl text-xs text-slate-500">Work top to bottom: allocating bank credits closes most "money expected" items by itself, and re-pulling Hostaway closes most statement differences.</p>
+            </div>
+            <div class="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                @foreach ($plays as $play)
+                    <a href="{{ $play['url'] }}" class="group rounded-2xl border border-slate-200 p-4 hover:border-brand-500 hover:bg-brand-50/40">
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="text-sm font-medium text-slate-900">{{ $play['label'] }}</div>
+                            <div class="text-lg font-semibold tabular-nums text-slate-900">{{ $play['count'] }}</div>
+                        </div>
+                        <div class="mt-2 flex items-center gap-2 text-xs">
+                            <span @class(['badge', 'bg-orange-100 text-orange-800' => $play['actor'] === 'You', 'bg-sky-100 text-sky-800' => $play['actor'] === 'Accountant', 'bg-slate-100 text-slate-700' => $play['actor'] === 'System'])>{{ $play['actor'] }}</span>
+                            <span class="font-medium text-brand-700 group-hover:underline">{{ $play['action'] }} →</span>
+                        </div>
+                        @if ($play['why'])<div class="mt-1 text-xs text-slate-500">{{ $play['why'] }}</div>@endif
+                    </a>
+                @endforeach
+            </div>
+        </div>
+    @endif
+
     <form method="GET" class="flex flex-wrap items-end gap-3">
         <div class="w-48">
             <label class="label" for="status">Status</label>
@@ -29,7 +56,7 @@
 
     <div class="card overflow-x-auto">
         <table class="table">
-            <thead><tr><th>Detected</th><th>Discrepancy</th><th>About</th><th>Severity</th><th>Status</th><th></th></tr></thead>
+            <thead><tr><th>Detected</th><th>Discrepancy</th><th>About</th><th>Severity</th><th>Status</th><th>Next step</th><th></th></tr></thead>
             <tbody>
             @forelse ($discrepancies as $discrepancy)
                 <tr>
@@ -56,6 +83,14 @@
                         <span @class(['badge', 'bg-red-100 text-red-800' => $discrepancy->status->isActive(), 'bg-slate-100 text-slate-600' => ! $discrepancy->status->isActive()])>{{ $discrepancy->status->label() }}</span>
                         <div class="text-xs text-slate-500">{{ $discrepancy->owner?->name }}</div>
                     </td>
+                    <td class="whitespace-nowrap">
+                        @if ($step = $steps[$discrepancy->id] ?? null)
+                            @if ($discrepancy->status->isActive())
+                                <a class="btn {{ $step['label'] === 'Allocate to reservation' ? 'btn-primary' : 'btn-secondary' }} px-3 py-1.5 text-xs" href="{{ $step['url'] }}">{{ $step['label'] }}</a>
+                                @if ($step['hint'])<div class="mt-1 max-w-56 truncate text-xs text-slate-500" title="{{ $step['hint'] }}">{{ $step['hint'] }}</div>@endif
+                            @endif
+                        @endif
+                    </td>
                     <td>
                         @can('resolve-discrepancies')
                             <form method="POST" action="{{ route('discrepancies.update', $discrepancy) }}" class="flex justify-end gap-2">
@@ -70,7 +105,7 @@
                     </td>
                 </tr>
             @empty
-                <tr><td colspan="6" class="text-slate-500">Nothing here. Every synced breakdown ties.</td></tr>
+                <tr><td colspan="7" class="text-slate-500">Nothing here. Every synced breakdown ties.</td></tr>
             @endforelse
             </tbody>
         </table>

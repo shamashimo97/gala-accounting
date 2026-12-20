@@ -20,6 +20,7 @@ class BankLineMatch extends Model
     public const VARIANCES = [
         'short_payment' => 'Short payment', 'over_payment' => 'Over payment', 'fx_difference' => 'FX difference',
         'bank_charges' => 'Bank charges', 'ota_adjustment' => 'OTA adjustment or resolution', 'chargeback' => 'Chargeback',
+        'guest_surcharge' => 'Guest paid more than Hostaway (surcharge, held)', 'processing_fee' => 'Payment link or card fee',
     ];
 
     /** What a bank line nobody expected can be. */

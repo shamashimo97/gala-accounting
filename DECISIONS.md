@@ -1179,3 +1179,29 @@ that does not ask for a bank statement every day.
    date of the next bank statement per account, the 15th payout day, month end and the next VAT return.
    A bank statement counts as due only once its cycle (1st–10th, 11th–20th, 21st–end) has fully ended
    (`BankCycles::due()` now uses `to_date < today`). The heads-up email on a cycle's last day is unchanged.
+## Allocate to reservation, guest surcharges, payment link (2026-12-20)
+
+Asked by Mazen 19 Dec 2026: every credit is almost always a reservation, so give unexplained credits an
+"Allocate to reservation" action, drive open discrepancies to zero, and borrow ClearSplit's way of showing
+what to do next (headline count, flagged → resolved, one next action per item, who acts).
+
+1. **Allocate to reservation** (Bank → Match review, money-in lines; also MCP `rank_reservations_for_line` /
+   `allocate_to_reservation`; CLI `bank:allocate --rank=LINE | --auto | --plan=FILE [--dry-run]`). Open
+   reservations are ranked on the guest's name in the narrative (all of it 45, part of it 18–30), a booking
+   code/Hostaway id named (60), the amount (exact 40, within tolerance 35, up to 15% more = surcharge 22,
+   up to 12% less on a payment link = processor fee 25) and the date (≤3 days 15, ≤10 days 10, ≤30 days 4).
+   **Allocate clear guest payments** (and the matching engine's new step 2b) only acts when the guest is named,
+   the score is ≥ 85 and no second reservation scores within 10 points (same guest, monthly stays → a person
+   picks). Hostaway stays the source of truth for the amount expected.
+2. **Guest surcharge** (decided by the build, pending Mazen's call on treatment): what a guest pays above the
+   Hostaway total (Nomod/Tabby ~8–14%, the ~5.26% on some direct transfers, e.g. Matthew Harris 11,000 vs
+   10,450 and Dana Lewis 11,100 vs 10,545) is a variance `guest_surcharge` posted to new liability **2470
+   Guest Surcharges Held (treatment pending)**. It never touches owner revenue, OTA variance or VAT until Mazen
+   decides (recommended: Gala-kept card surcharge = Gala income with 5% output VAT). Reclassify 2470 then.
+3. **Payment link (Nomod) account** (type `card`) now holds guest money in transit like cash/crypto (mixed):
+   each Nomod charge is allocated to its reservation at the gross the guest paid; the Nomod payout on 8981 is a
+   transfer from Payment link to 8981. What stays on Payment link after all payouts = Nomod's fees (to be booked
+   as bank charges, `processing_fee` variance → 6080, once Nomod's payout report gives them per payout).
+4. **Discrepancies → Road to zero**: one card per open kind in working order (count, who acts — You /
+   Accountant / System — and the next action), and a **Next step** button per row; a bank credit shows its most
+   likely guest and the difference.

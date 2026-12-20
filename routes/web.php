@@ -192,6 +192,8 @@ Route::middleware(['auth', 'active', 'view-as'])->group(function () {
                 Route::post('/lines/{line}/confirm', [BankController::class, 'confirmLine'])->name('lines.confirm');
                 Route::post('/lines/{line}/unmatch', [BankController::class, 'unmatch'])->name('lines.unmatch');
                 Route::post('/lines/{line}/expect', [BankController::class, 'expectFromLine'])->name('lines.expect');
+                Route::post('/lines/{line}/allocate', [BankController::class, 'allocate'])->name('lines.allocate');
+                Route::post('/lines/allocate-confident', [BankController::class, 'allocateConfident'])->name('lines.allocate-confident');
                 Route::post('/expected', [BankController::class, 'storeExpected'])->name('expected.store');
                 Route::post('/expected/{movement}/write-off', [BankController::class, 'writeOff'])->name('expected.write-off');
                 Route::post('/expected/{movement}/by-hand', [BankController::class, 'settleByHand'])->name('expected.by-hand');

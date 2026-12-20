@@ -18,6 +18,7 @@ use App\Services\Bank\BankAccounts;
 use App\Services\Bank\BankAi;
 use App\Services\Bank\BankCycles;
 use App\Services\Bank\BankMatching;
+use App\Services\Bank\ReservationAllocator;
 use App\Services\Bank\BankReports;
 use App\Services\Bank\BankStatements;
 use App\Services\Bank\ExpectedMovements;
@@ -260,6 +261,7 @@ class BankController extends Controller
             ->take(80)->values();
 
         return [
+            'likely' => Money::fils($line->amount) > 0 ? app(ReservationAllocator::class)->rank($line, $search, 6) : collect(),
             'suggestion' => $suggestion, 'picked' => $picked, 'candidates' => $candidates, 'search' => $search,
             'locked' => $line->cycle?->isLocked() ?? false,
             'otherAccounts' => BankAccount::where('active', true)->where('id', '!=', $line->bank_account_id)->orderBy('id')->get(),
@@ -364,6 +366,28 @@ class BankController extends Controller
         BankAccount::where('active', true)->get()->each(fn (BankAccount $a) => $this->cycles->refreshAccount($a));
 
         return back()->with('status', "Matching ran again: {$found} open ".str('line')->plural($found).' now have a suggestion.');
+    }
+
+    /** "Allocate to reservation": the money is a guest's payment for one (or more) reservations. */
+    public function allocate(Request $request, BankLine $line, ReservationAllocator $allocator): RedirectResponse
+    {
+        $data = $request->validate(['reservations' => ['required', 'array', 'min:1', 'max:40'], 'reservations.*' => ['integer'], 'note' => ['nullable', 'string', 'max:255']]);
+        $allocator->allocate($line, $data['reservations'], $request->user(), $data['note'] ?? null);
+
+        return $this->next($request, $line, 'Allocated to the reservation and posted at the bank date '.$line->booked_on->format('d M Y').'.');
+    }
+
+    /** Allocate every open credit whose guest and amount clearly point at one reservation. */
+    public function allocateConfident(Request $request, ReservationAllocator $allocator): RedirectResponse
+    {
+        $lines = BankLine::whereNotNull('bank_account_id')->where('status', '!=', 'matched')->where('amount', '>', 0)
+            ->when($request->input('account'), fn ($q, $id) => $q->where('bank_account_id', $id))
+            ->whereHas('cycle', fn ($q) => $q->where('status', '!=', 'locked'))->orderBy('booked_on')->orderBy('id')->get();
+        $result = $allocator->allocateConfident($lines, $request->user());
+        $done = count($result['allocated']);
+        $back = back()->with('status', "{$done} ".str('credit')->plural($done).' allocated to reservations. '.$result['skipped'].' need a person to choose.');
+
+        return $result['failed'] === [] ? $back : $back->with('warning', count($result['failed']).' could not be allocated: '.collect($result['failed'])->unique()->take(3)->implode(' '));
     }
 
     public function expectFromLine(Request $request, BankLine $line): RedirectResponse

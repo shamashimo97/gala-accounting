@@ -25,9 +25,12 @@ class BankAccount extends Model
 
     public const CRYPTO = 'crypto';
 
+    /** A payment link / card processor (Nomod, Tabby): guests' money in transit before it is paid out to the bank. */
+    public const CARD = 'card';
+
     public const TYPES = [
         'combined' => 'Client money and Gala Guests\' own (one account)', 'client_money' => 'Client money', 'operating' => 'Operating',
-        'cash' => 'Cash in hand', 'crypto' => 'Crypto wallet', 'card' => 'Card', 'other' => 'Other',
+        'cash' => 'Cash in hand', 'crypto' => 'Crypto wallet', 'card' => 'Payment link / card processor (guest money in transit)', 'other' => 'Other',
     ];
 
     protected $guarded = [];
@@ -79,13 +82,13 @@ class BankAccount extends Model
      */
     public function holdsClientMoney(): bool
     {
-        return in_array($this->type, [self::CLIENT_MONEY, self::COMBINED, self::CASH, self::CRYPTO], true);
+        return in_array($this->type, [self::CLIENT_MONEY, self::COMBINED, self::CASH, self::CRYPTO, self::CARD], true);
     }
 
     /** Takes both landlords' money and Gala Guests' own, so no segregation rule applies inside it. */
     public function isMixed(): bool
     {
-        return in_array($this->type, [self::COMBINED, self::CASH, self::CRYPTO], true);
+        return in_array($this->type, [self::COMBINED, self::CASH, self::CRYPTO, self::CARD], true);
     }
 
     /** Cash and crypto: there is no statement, every movement is recorded by a person. */
