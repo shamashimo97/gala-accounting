@@ -1198,6 +1198,7 @@ what to do next (headline count, flagged → resolved, one next action per item,
    10,450 and Dana Lewis 11,100 vs 10,545) is a variance `guest_surcharge` posted to new liability **2470
    Guest Surcharges Held (treatment pending)**. It never touches owner revenue, OTA variance or VAT until Mazen
    decides (recommended: Gala-kept card surcharge = Gala income with 5% output VAT). Reclassify 2470 then.
+   **Mazen 20 Dec 2026: keep holding for the accountant.** Asked on Accountant questions (`guest_surcharge_treatment`).
 3. **Payment link (Nomod) account** (type `card`) now holds guest money in transit like cash/crypto (mixed):
    each Nomod charge is allocated to its reservation at the gross the guest paid; the Nomod payout on 8981 is a
    transfer from Payment link to 8981. What stays on Payment link after all payouts = Nomod's fees (to be booked

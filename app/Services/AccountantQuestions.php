@@ -132,6 +132,15 @@ class AccountantQuestions
                 'options' => ['out_of_scope' => 'Out of scope is right', 'reverse_charge' => 'Reverse charge applies (rebook as reverse charge)'],
                 'recommended' => null,
             ],
+            'guest_surcharge_treatment' => [
+                'topic' => 'VAT',
+                'question' => 'Guests often pay more than the Hostaway total: about 5.26% on some bank transfers and 8–14% through Nomod / Tabby payment links. How should that surcharge be booked?',
+                'context' => 'Mazen (2026-12-20): hold it for the accountant. Until answered it sits on 2470 Guest Surcharges Held (a liability), outside owner revenue, the management fee base and VAT. '
+                    .'Examples: Matthew Harris paid 11,000 for a 10,450 stay; Vitalii Antonenko paid 12,300 by Nomod for 11,304.73. Gala pays the processor fees.',
+                'target' => null,
+                'options' => ['gala_income_vat' => 'Gala income (card surcharge), with 5% output VAT', 'owner_revenue' => 'Part of the stay: owner revenue and fee base', 'other' => 'Other (explain in the note)'],
+                'recommended' => 'gala_income_vat',
+            ],
         ];
     }
 
