@@ -409,7 +409,10 @@ class BankMatching
         }
 
         $open = Money::fils($m->expected_net) - Money::fils($m->matched_amount);
-        $whole = in_array($m->source, self::WHOLE, true) || $m->journal_entry_id !== null;
+        // An OTA pays a reservation in one go. A guest paying Gala directly can pay in instalments (several transfers,
+        // several payment-link charges), so a person may settle a direct / agent / other booking in parts.
+        $guestPays = $m->source === 'channel_payout' && in_array(Channel::find($m->channel_id)?->kind, [Channel::DIRECT, Channel::AGENT, Channel::OTHER], true);
+        $whole = (in_array($m->source, self::WHOLE, true) && ! $guestPays) || $m->journal_entry_id !== null;
         $advance = $m->source === 'channel_payout' && $m->journal_entry_id === null
             && ! JournalEntry::standing()->posted()->where('reservation_id', $m->reservation_id)->where('stage', 'S2')->where('book', Account::GALA)->exists();
 
@@ -419,6 +422,7 @@ class BankMatching
         if (abs($amount) > $open && ! $advance) {
             throw ValidationException::withMessages(['line' => "\"{$m->description}\" has only ".Money::format(Money::decimal($open)).' left to match.']);
         }
+        $instalment = $guestPays && ! $advance && (abs($amount) < $open || Money::fils($m->matched_amount) > 0);
         if ($advance && $tiedVariance !== 0) {
             throw ValidationException::withMessages(['line' => 'This reservation has not reached its date of supply, so there is nothing to measure a variance against yet. Take the whole receipt as the advance.']);
         }
@@ -436,11 +440,13 @@ class BankMatching
             $posted = false;
         } else {
             $entry = match ($m->source) {
-                'channel_payout' => $advance
-                    ? $this->journals->postGala($date, 'S4', "Channel payout received before the date of supply, reservation {$m->reference}", [
+                'channel_payout' => match (true) {
+                    $advance => $this->journals->postGala($date, 'S4', "Channel payout received before the date of supply, reservation {$m->reference}", [
                         J::dr($gl, $amount), J::cr('1100', $amount, ['channel_id' => $m->channel_id]),
-                    ], ['reservation_id' => $m->reservation_id, 'source_type' => 'bank', 'details' => ['bank_reference' => $reference, 'advance' => true]])
-                    : $this->money->channelPayoutReceived(Reservation::findOrFail($m->reservation_id), $amount, $date, $reference, $gl),
+                    ], ['reservation_id' => $m->reservation_id, 'source_type' => 'bank', 'details' => ['bank_reference' => $reference, 'advance' => true]]),
+                    $instalment => $this->instalment($m, $amount, $date, $reference, $gl),
+                    default => $this->money->channelPayoutReceived(Reservation::findOrFail($m->reservation_id), $amount, $date, $reference, $gl),
+                },
                 'owner_payout' => $this->payOut($line, $m, abs($amount), $reference, $details),
                 'agent_commission' => $this->journals->postGala($date, 'AGT', "Commission paid: {$m->description}", [
                     J::dr('2450', abs($amount), ['channel_id' => $m->channel_id]), J::cr($gl, abs($amount)),
@@ -463,8 +469,25 @@ class BankMatching
         $matched = Money::fils($m->matched_amount) + abs($amount);
         $m->update([
             'matched_amount' => Money::decimal($matched),
-            'status' => $whole || $advance || $matched >= Money::fils($m->expected_net) ? ExpectedMovement::MATCHED : ExpectedMovement::PARTIAL,
+            'status' => $whole || $matched >= Money::fils($m->expected_net) || ($advance && $matched >= Money::fils($m->bankAmount())) ? ExpectedMovement::MATCHED : ExpectedMovement::PARTIAL,
         ]);
+    }
+
+    /** One instalment of a stay: the receivable comes down by what arrived, the rest stays expected. */
+    private function instalment(ExpectedMovement $m, int $amount, string $date, string $reference, string $gl): JournalEntry
+    {
+        $reservation = Reservation::findOrFail($m->reservation_id);
+        $entry = $this->journals->postGala($date, 'S4', "Part payment received, reservation {$reservation->hostaway_reservation_id}", [
+            J::dr($gl, $amount), J::cr('1100', $amount, ['channel_id' => $m->channel_id]),
+        ], ['reservation_id' => $reservation->id, 'source_type' => 'bank', 'details' => ['bank_reference' => $reference, 'instalment' => true]]);
+
+        $supply = JournalEntry::standing()->posted()->where('reservation_id', $reservation->id)->where('stage', 'S2')->where('book', Account::GALA)->latest('id')->first();
+        if ($landlord = $supply?->lines->firstWhere('landlord_id')?->landlord) {
+            $this->journals->memo(Account::LANDLORD, $landlord, $date, 'S4', "Part of the funds for reservation {$reservation->hostaway_reservation_id} received by the agent",
+                ['reservation_id' => $reservation->id, 'amount' => $amount]);
+        }
+
+        return $entry;
     }
 
     /** A payout the bank shows before anyone recorded it: recorded now, with the statement itself as the proof of transfer. */

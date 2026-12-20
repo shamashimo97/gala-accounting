@@ -8,6 +8,7 @@ use App\Models\Discrepancy;
 use App\Models\ExpectedMovement;
 use App\Services\Bank\BankAccounts;
 use App\Services\Bank\ReservationAllocator;
+use App\Support\Money;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Tests\TestCase;
@@ -130,5 +131,27 @@ class ReservationAllocatorTest extends TestCase
         $this->artisan('bank:allocate', ['--plan' => $path])->assertSuccessful();
         $this->assertSame('matched', $line->fresh()->status);
         File::delete($path);
+    }
+
+    public function test_a_direct_guest_can_pay_in_instalments_and_the_last_one_carries_the_surcharge(): void
+    {
+        $link = app(BankAccounts::class)->create(['name' => 'Payment link', 'bank' => 'Nomod', 'currency' => 'AED', 'type' => 'card', 'opening_balance' => '0', 'opening_date' => '2026-10-01'], $this->accountant);
+        $this->stay(9109, overrides: ['guestName' => 'Vitalii Antonenko', 'channelId' => 2000, 'channelName' => 'direct']);
+        app(\App\Services\Bank\ExpectedMovements::class)->sync();
+        $movement = $this->movementFor(9109);
+        $expected = $movement->expected_net;
+        $this->at('2026-10-11 09:00');
+        $this->upload($link, '0.00', [['2026-10-06', 'Nomod #526 Vitalii Antonenko', 'N526', '700.00'], ['2026-10-07', 'Nomod #527 Vitalii Antonenko', 'N527', '700.00'],
+            ['2026-10-08', 'Nomod #528 Vitalii Antonenko', 'N528', Money::decimal(Money::fils($expected) - 140000 + 24000)]]);
+
+        $this->allocator()->allocate($this->line($link, '700.00', '2026-10-06'), [$movement->id], $this->accountant);
+        $this->assertSame(ExpectedMovement::PARTIAL, $movement->fresh()->status);
+        $this->allocator()->allocate($this->line($link, '700.00', '2026-10-07'), [$movement->id], $this->accountant);
+        $this->assertSame([ExpectedMovement::PARTIAL, '1400.00'], [$movement->fresh()->status, $movement->fresh()->matched_amount]);
+
+        $this->allocator()->allocate($this->line($link, Money::decimal(Money::fils($expected) - 140000 + 24000)), [$movement->id], $this->accountant);
+
+        $this->assertSame(ExpectedMovement::MATCHED, $movement->fresh()->status);
+        $this->assertSame(['0.00', '-240.00'], [$this->gl('1100'), $this->gl('2470')]);
     }
 }

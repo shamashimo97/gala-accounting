@@ -5,6 +5,7 @@ namespace App\Services\Bank;
 use App\Models\BankAccount;
 use App\Models\BankLine;
 use App\Models\BankMatchRule;
+use App\Models\Channel;
 use App\Models\ExpectedMovement;
 use App\Models\User;
 use App\Support\Money;
@@ -87,7 +88,7 @@ class ReservationAllocator
         if ($amount <= 0) {
             throw ValidationException::withMessages(['line' => 'Only money coming in can be allocated to a reservation.']);
         }
-        $movements = ExpectedMovement::whereIn('id', $expectedIds)->with('reservation')->get()->sortBy(fn ($m) => array_search($m->id, $expectedIds, true))->values();
+        $movements = ExpectedMovement::whereIn('id', $expectedIds)->with(['reservation', 'channel'])->get()->sortBy(fn ($m) => array_search($m->id, $expectedIds, true))->values();
         if ($movements->isEmpty() || $movements->count() !== count(array_unique($expectedIds))) {
             throw ValidationException::withMessages(['line' => 'Choose the reservation(s) this money is for.']);
         }
@@ -111,6 +112,17 @@ class ReservationAllocator
                 'variances' => $surcharge ? [['category' => 'guest_surcharge', 'amount' => $over, 'expected_id' => null,
                     'note' => $note ?: 'Guest paid '.round($over * 100 / max(1, $expected), 1).'% above the Hostaway total (surcharge, held until its treatment is decided)']] : [],
                 'explanations' => []];
+        }
+
+        // One reservation, and the guest sent clearly less than what is left: an instalment, the rest stays expected.
+        if ($movements->count() === 1 && in_array($movements->first()->channel?->kind, [Channel::DIRECT, Channel::AGENT, Channel::OTHER], true)) {
+            $m = $movements->first();
+            $open = Money::fils($m->expected_net) - Money::fils($m->matched_amount);
+            $fee = $line->account->type === BankAccount::CARD && ($open - $amount) * 100 <= $open * self::FEE_PERCENT;
+            if ($amount < $open - $this->matching->tolerance($open) && ! $fee) {
+                return ['method' => 'reservation', 'reason' => 'Part payment for reservation '.$m->reference.', '.Money::format(Money::decimal($open - $amount)).' still expected',
+                    'parts' => [['expected_id' => $m->id, 'amount' => $amount]], 'variances' => [], 'explanations' => []];
+            }
         }
 
         $parts = $movements->map(fn (ExpectedMovement $m) => ['expected_id' => $m->id, 'amount' => Money::fils($m->expected_net) - Money::fils($m->matched_amount)])->all();
@@ -140,14 +152,14 @@ class ReservationAllocator
                 $difference < 0 && abs($difference) <= $tolerance => 'bank_charges',
                 $difference < 0 && $line->account->type === BankAccount::CARD && abs($difference) * 100 <= $total * self::FEE_PERCENT => 'processing_fee',
                 $difference < 0 => 'short_payment',
-                $difference * 100 <= $total * self::OVER_PERCENT => 'guest_surcharge',
+                $difference * 100 <= $movements->sum(fn ($m) => Money::fils($m->expected_net)) * self::OVER_PERCENT => 'guest_surcharge', // of the whole stay, not what was left
                 default => 'over_payment',
             };
             $variances[] = ['category' => $category, 'amount' => $difference, 'expected_id' => $first->id, 'note' => $note ?: match ($category) {
                 'processing_fee' => 'Payment link / card fee kept by the processor ('.round(abs($difference) * 100 / max(1, $total), 1).'%)',
                 'bank_charges' => 'Bank charge on the incoming transfer',
                 'short_payment' => 'Guest paid less than the Hostaway total',
-                'guest_surcharge' => 'Guest paid '.round($difference * 100 / max(1, $total), 1).'% above the Hostaway total (surcharge, held until its treatment is decided)',
+                'guest_surcharge' => 'Guest paid '.Money::format(Money::decimal($difference)).' above the Hostaway total (surcharge, held until its treatment is decided)',
                 default => 'Guest paid more than the Hostaway total',
             }];
         }
@@ -237,7 +249,7 @@ class ReservationAllocator
         } elseif ($difference < 0 && -$difference * 100 <= $remaining * self::FEE_PERCENT) {
             $score += 25;
             $reasons[] = Money::format(Money::decimal(-$difference)).' less ('.round(-$difference * 100 / $remaining, 1).'%): looks like a payment link or card fee';
-        } elseif ($difference > 0 && $difference * 100 <= $remaining * self::OVER_PERCENT) {
+        } elseif ($difference > 0 && $difference * 100 <= Money::fils($m->expected_net) * self::OVER_PERCENT) {
             $score += 22;
             $reasons[] = Money::format(Money::decimal($difference)).' more ('.round($difference * 100 / $remaining, 1).'%): card or link surcharge';
         } elseif ($difference < 0) {

@@ -173,7 +173,9 @@ class ExpectedMovements
     {
         $receivable = Account::of(Account::GALA, '1100')->id;
         $supplies = JournalEntry::standing()->posted()->where('book', Account::GALA)->where('stage', 'S2')->whereNotNull('reservation_id')->with('lines')->get()->keyBy('reservation_id');
-        $receipts = JournalEntry::standing()->posted()->where('book', Account::GALA)->where('stage', 'S4')->whereNotNull('reservation_id')->pluck('id', 'reservation_id');
+        // Receipts a person recorded by hand. What the bank module posted itself (advances, instalments) is already on its bank line.
+        $receipts = JournalEntry::standing()->posted()->where('book', Account::GALA)->where('stage', 'S4')->whereNotNull('reservation_id')
+            ->whereNotIn('id', BankLineMatch::whereNotNull('journal_entry_id')->select('journal_entry_id'))->pluck('id', 'reservation_id');
         $reported = ChannelPayoutLine::whereNotNull('reservation_id')->orderBy('id')->get()->groupBy('reservation_id');
         $expediaDays = (int) $this->settings->get('missing_money_days_expedia');
         $otherDays = (int) $this->settings->get('missing_money_days');
